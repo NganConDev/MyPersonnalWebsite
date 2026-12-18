@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -89,3 +89,38 @@ e2e: ## Playwright smoke, a11y and degraded-mode tests against make up
 e2e-prod: ## Playwright header tests against make prod-up (TLS verified via make trust)
 	@test -f .local/caddy-root.crt || { echo "Run 'make trust' first."; exit 1; }
 	cd e2e && E2E_BASE_URL=https://localhost:8443 NODE_EXTRA_CA_CERTS=../.local/caddy-root.crt $(PNPM) exec playwright test
+
+audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit (high+)
+	$(API) cargo deny check
+	$(PNPM) audit --audit-level=high
+
+GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1
+secrets: ## Scan the full git history for committed secrets
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner
+
+PERF_URL ?= https://localhost:8443
+PERF_P95_MS ?= 50
+perf: ## p95 latency of status endpoints (quickstart workload); needs make prod-up + make trust
+	@mkdir -p .local/perf
+	@set -e; for path in /api/v1/health/live /api/v1/health/ready; do \
+	  oha --no-tui --ipv4 -z 10s --cacert .local/caddy-root.crt "$(PERF_URL)$$path" >/dev/null; \
+	  for c in 1 10; do \
+	    out=.local/perf/$$(echo $$path | tr / _)-c$$c.json; \
+	    oha --no-tui --ipv4 --output-format json -n 2000 -c $$c --cacert .local/caddy-root.crt "$(PERF_URL)$$path" > $$out; \
+	    printf "%-22s c=%-3s " "$$path" "$$c"; \
+	    node scripts/perf-summary.mjs "$$out" $(PERF_P95_MS); \
+	  done; \
+	done
+
+check: ## Every local quality gate (constitution: Development Workflow)
+	$(PNPM) format:check
+	$(API) cargo fmt --check
+	$(API) SQLX_OFFLINE=true cargo clippy --all-targets -- -D warnings
+	$(MAKE) test
+	$(API) set -a && . ../../.env && set +a && cargo sqlx prepare --check -- --all-targets
+	$(PNPM) --filter web lint
+	$(PNPM) -r typecheck
+	$(PNPM) --filter @platform/api-client test
+	$(MAKE) contract-check
+	$(MAKE) audit
+	$(MAKE) secrets

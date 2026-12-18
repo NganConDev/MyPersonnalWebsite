@@ -293,9 +293,9 @@ phase). Check that the page at :3000 shows `ready`.
   CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and `frame-ancestors`
   headers are present, with no `Server` header. → AT-11
 - [X] T048 [US1] Add `e2e` and `e2e-prod` targets to `Makefile`.
-- [ ] T049 [P] [US3] Create `apps/api/deny.toml` (R12): advisories, bans, a dependency license
+- [X] T049 [P] [US3] Create `apps/api/deny.toml` (R12): advisories, bans, a dependency license
   allowlist, and `[licenses.private] ignore = true`.
-- [ ] T050 [US3] Add the following targets to `Makefile`:
+- [X] T050 [US3] Add the following targets to `Makefile`:
   - `audit`: `cargo deny check` and `pnpm audit --audit-level=high`;
   - `secrets`: a pinned `gitleaks` image running `detect` over the git history;
   - `perf`: a pinned `oha` image running the quickstart workload, writing JSON to `.local/perf/`;

@@ -65,7 +65,7 @@ during the setup task and recorded in lockfiles and toolchain files, not here.
     `-- no-transaction` migrations are prohibited unless justified in a plan.
   - **Migration failure and recovery**:
     - *Transient* errors (connection refused, timeout): the state stays `pending`, and the task
-      retries with exponential backoff from 1 s up to a 30 s cap.
+      retries with exponential backoff from 1 s up to a 5 s cap. The cap keeps recovery within the 10 s readiness target (SC-005): at most a 5 s wait plus the 2 s acquire timeout.
     - *Permanent* errors (an SQL error in a migration, a checksum mismatch, or an applied
       version missing from the binary): the state becomes `failed`, which is terminal for the
       process. The error is logged once at `ERROR` with the version, and retries stop.

@@ -4,7 +4,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use api::config::Config;
-use api::core::{db, telemetry};
+use api::core::db::{self, MigrationStatus};
+use api::core::telemetry;
 use api::{AppState, build_app};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -69,25 +70,24 @@ async fn serve() -> ExitCode {
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let app = build_app(AppState::new(pool.clone()));
+    let migrations = MigrationStatus::new();
+    let migrator = db::spawn_migrator(pool.clone(), migrations.clone(), shutdown_rx.clone());
+    let app = build_app(AppState::with_migrations(pool.clone(), migrations));
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
-    let server = axum::serve(listener, app).with_graceful_shutdown(wait_for(shutdown_rx));
-    let server = tokio::spawn(async move { server.await });
+    let server = tokio::spawn(api::run(listener, app, pool, migrator, shutdown_rx));
 
     shutdown_signal().await;
     tracing::info!("shutdown signal received; draining requests");
     let _ = shutdown_tx.send(true);
 
-    let drained = tokio::time::timeout(SHUTDOWN_DEADLINE, server).await;
-    pool.close().await;
-    match drained {
+    match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");
             ExitCode::SUCCESS
         }
         Ok(_) => {
-            tracing::error!("server task failed during shutdown");
+            tracing::error!("server failed during shutdown");
             ExitCode::FAILURE
         }
         Err(_) => {
@@ -95,11 +95,6 @@ async fn serve() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// Resolves once the shutdown flag is set.
-async fn wait_for(mut rx: watch::Receiver<bool>) {
-    let _ = rx.wait_for(|stop| *stop).await;
 }
 
 async fn shutdown_signal() {

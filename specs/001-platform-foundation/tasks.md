@@ -110,30 +110,30 @@ cargo test`.
 
 ## Phase 3: PostgreSQL & Migration Infrastructure
 
-- [ ] T016 [US1] Create `infra/compose.yaml` with a `db` service only (pinned `postgres:18.x`
+- [X] T016 [US1] Create `infra/compose.yaml` with a `db` service only (pinned `postgres:18.x`
   tag, `pg_isready` health check, named volume, no published ports) and
   `infra/compose.deps.yaml` (publishes `127.0.0.1:5432` only). Add the `up-deps` and `down`
   targets to `Makefile`.
-- [ ] T017 [P] [US1] Create the fixture sets `apps/api/tests/fixtures/migrations/ok/`
+- [X] T017 [P] [US1] Create the fixture sets `apps/api/tests/fixtures/migrations/ok/`
   (2 ordered migrations) and `apps/api/tests/fixtures/migrations/broken/` (second migration has
   an SQL error), plus `apps/api/migrations/.gitkeep`.
-- [ ] T018 [P] [US1] Write failing integration tests in `apps/api/tests/migrations.rs`:
+- [X] T018 [P] [US1] Write failing integration tests in `apps/api/tests/migrations.rs`:
   - the `ok` set applies once and in order, and re-running it does nothing;
   - the `broken` set ends in state `failed`, the migrator does not retry, and the schema has no
     partial changes. → AT-04, AT-20
-- [ ] T019 [P] [US1] Write failing integration tests in `apps/api/tests/health_ready.rs`
+- [X] T019 [P] [US1] Write failing integration tests in `apps/api/tests/health_ready.rs`
   (`#[sqlx::test]`). Readiness returns:
   - 200 `ready` when the database is reachable and migrations are `ok`;
   - 503 while migrations are `pending` or `failed`;
   - 503 with `database: unavailable` when the database is unreachable, while liveness still
     returns 200.
   No body contains `postgres://`, a hostname or driver text. → AT-03 (API part), AT-21
-- [ ] T020 [P] [US1] Write failing unit tests in `apps/api/src/core/db.rs` (`tokio::time::pause`):
+- [X] T020 [P] [US1] Write failing unit tests in `apps/api/src/core/db.rs` (`tokio::time::pause`):
   - transient errors keep the state `pending`, with backoff of 1 s, 2 s, 4 s and so on, capped
     at 30 s;
   - permanent errors move to `failed`;
   - shutdown stops the retry loop. → AT-20
-- [ ] T021 [US1] Implement `apps/api/src/core/db.rs` (R5):
+- [X] T021 [US1] Implement `apps/api/src/core/db.rs` (R5):
   - a lazy, bounded pool (`acquire_timeout` 2 s, `max_connections` 10, `idle_timeout`
     5 min);
   - a `MigrationState` holding data-model.md `Readiness.checks.migrations`;
@@ -141,18 +141,18 @@ cargo test`.
     version once at `ERROR`;
   - the shutdown-aware retry loop.
   Dep: T015.
-- [ ] T022 [US1] Implement the readiness route in `apps/api/src/features/health/routes.rs` and
+- [X] T022 [US1] Implement the readiness route in `apps/api/src/features/health/routes.rs` and
   `model.rs`. It covers data-model.md `Readiness.status`, `Readiness.checks.database`
   (`sqlx::query!("SELECT 1")` with a 1 s timeout), `Readiness.checks.migrations` and
   `Readiness.version`, and returns 200 or 503. Implement `healthcheck --ready` in
   `apps/api/src/main.rs`.
-- [ ] T023 [P] [US4] Write a failing integration test in `apps/api/tests/shutdown.rs`. The test
+- [X] T023 [P] [US4] Write a failing integration test in `apps/api/tests/shutdown.rs`. The test
   serves on an ephemeral port, holds a slow test-only request in flight (raw HTTP/1.1 over
   `TcpStream`) and sends the shutdown signal. The request completes, the migrator task is joined, the pool is closed, and the
   server returns within 10 s. → AT-22
-- [ ] T024 [US4] Complete shutdown sequencing in `apps/api/src/main.rs`: drain requests, join the
+- [X] T024 [US4] Complete shutdown sequencing in `apps/api/src/main.rs`: drain requests, join the
   migrator, `pool.close().await`, apply a hard 10 s deadline, then exit 0 (R15). Dep: T021.
-- [ ] T025 [US1] Add a `sqlx-prepare` target to `Makefile`, generate and commit
+- [X] T025 [US1] Add a `sqlx-prepare` target to `Makefile`, generate and commit
   `apps/api/.sqlx/`, and add a `test` target to `Makefile` that runs `cargo test`.
 
 **Verify**: `make up-deps && make test`, `cd apps/api && cargo sqlx prepare --check`,

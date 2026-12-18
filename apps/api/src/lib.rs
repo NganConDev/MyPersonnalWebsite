@@ -8,7 +8,11 @@ use std::time::Duration;
 
 use axum::Router;
 use sqlx::PgPool;
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
 
+use crate::core::db::MigrationStatus;
 use crate::core::{error, telemetry};
 
 /// Build version: short git SHA injected at build time, `dev` otherwise.
@@ -23,11 +27,17 @@ pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub migrations: MigrationStatus,
 }
 
 impl AppState {
+    /// State with migrations still `pending`.
     pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self::with_migrations(pool, MigrationStatus::new())
+    }
+
+    pub fn with_migrations(pool: PgPool, migrations: MigrationStatus) -> Self {
+        Self { pool, migrations }
     }
 }
 
@@ -44,4 +54,26 @@ pub fn build_app(state: AppState) -> Router {
         .layer(axum::middleware::from_fn(telemetry::timeout))
         .layer(telemetry::trace_layer())
         .layer(axum::middleware::from_fn(telemetry::request_id))
+}
+
+/// Serves until `shutdown` flips to true, then (research R15): drains in-flight requests,
+/// waits for the migrator task to stop, and closes the pool. Callers bound this with a deadline.
+pub async fn run(
+    listener: TcpListener,
+    app: Router,
+    pool: PgPool,
+    migrator: JoinHandle<()>,
+    shutdown: watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let mut signal = shutdown.clone();
+    let served = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            let _ = signal.wait_for(|stop| *stop).await;
+        })
+        .await;
+    if let Err(err) = migrator.await {
+        tracing::error!(error = %err, "migrator task ended abnormally");
+    }
+    pool.close().await;
+    served
 }

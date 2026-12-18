@@ -1,0 +1,22 @@
+# Full stack. Only caddy publishes a port (added with the app services).
+# Run through the Makefile (make up / make up-deps), which passes --env-file ../.env.
+name: platform
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make env}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 15s
+
+volumes:
+  db-data:

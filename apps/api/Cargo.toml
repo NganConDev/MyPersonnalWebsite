@@ -34,5 +34,7 @@ utoipa-axum = "0.3.0"
 uuid = { version = "1.29.3", features = ["v4"] }
 
 [dev-dependencies]
+# Same crate as above; test-util enables paused-clock tests only in test builds.
+tokio = { version = "1.54.2", features = ["test-util"] }
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }

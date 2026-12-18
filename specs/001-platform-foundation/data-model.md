@@ -23,7 +23,7 @@ configuration.
 State transitions for `migrations` (research R5):
 
 - `pending` → `ok`: success.
-- `pending` → `pending`: transient error; retried with backoff from 1 s to a 30 s cap.
+- `pending` → `pending`: transient error; retried with backoff from 1 s to a 5 s cap (research R5).
 - `pending` → `failed`: permanent error. This state is terminal until restart or redeploy.
 
 The response is HTTP 200 when `status=ready` and 503 otherwise, with the same body. Only these

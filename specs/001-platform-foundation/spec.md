@@ -200,7 +200,10 @@ Check the response bodies and the matching log lines.
 - **FR-011**: The frontend MUST provide one non-product placeholder page that shows the API's
   readiness status, fetched through the generated client, and handles an unavailable API
   gracefully. Internationalization (English/Vietnamese locale routing, `lang`/`hreflang`) is
-  deferred to the first public-site feature (decision 2026-12-18).
+  deferred to the first public-site feature (decision 2026-12-18). The placeholder is **not a
+  public route**: it is marked `noindex`, it is never deployed publicly (deployment is out of
+  scope), and the first public-site feature MUST replace it before any public deployment, so
+  constitution Principle V budgets apply from that feature onward.
 
 **Infrastructure and configuration**
 
@@ -275,8 +278,9 @@ Check the response bodies and the matching log lines.
 
 ## Assumptions
 
-- The owner is the only developer and operator. Docker and Git are the only host prerequisites
-  beyond the documented toolchain installers.
+- The owner is the only developer and operator. Running the stack needs only Docker, Git and
+  `make`. Development tasks (tests, contract regeneration) also need the pinned Rust and Node
+  toolchains (see quickstart prerequisites).
 - Internationalization and image publishing are deferred (see FR-011 and FR-019).
 - Choosing a hosting provider and deploying are out of scope. Production mode is verified
   locally and in CI.

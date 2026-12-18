@@ -33,6 +33,10 @@ Design rationale: [research.md](research.md).
 - Web: `next`, `react`, `tailwindcss`.
 - Client: `openapi-fetch` at runtime, `openapi-typescript` as a dev dependency.
 - E2E: `@playwright/test`, `@axe-core/playwright`.
+- API dev-only: `tower` (`util`, for `oneshot` in router tests) and `http-body-util` (reading
+  bodies in tests).
+- Not added: a Rust HTTP client. `api healthcheck` and the shutdown test use a minimal HTTP/1.1
+  request over `tokio::net::TcpStream`.
 
 The justification for each dependency is in research.md (R2, R4, R11). No other runtime
 dependencies are added.
@@ -82,7 +86,7 @@ workflow.
 | II Separation | Web never touches the database. Separate Dockerfiles, images and CI jobs. The contract is the only coupling. | ✅ | ✅ (R1, R10, R13) |
 | III Contracts | OpenAPI generated from Rust and committed. Client generated from it. Drift check in CI. SQLx offline with `prepare --check`. Strict TypeScript. `clippy -D warnings`. | ✅ | ✅ (R3, R4, R5) |
 | IV Security | Environment-only secrets, `.env.example`, gitleaks, cargo-deny and pnpm audit. HTTPS, HSTS, CSP and the other headers. Config `Debug` redacted. No auth in scope. | ✅ | ✅ (R8, R9, R12) |
-| V Perf/A11y/SEO | p95 targets measured on a documented workload. The placeholder page passes axe. Internationalization and SEO are deferred because there is no public content (spec decision). | ✅ | ✅ |
+| V Perf/A11y/SEO | p95 targets measured on a documented workload. The placeholder page passes axe and is **not a public route** (`noindex`, never deployed, replaced before any public deployment; FR-011), so the public-route rules for internationalization, SEO and Lighthouse apply from the first public-site feature. | ✅ | ✅ |
 | VI Testing | Unit, integration (real database), Playwright smoke. Evidence is recorded in the quickstart. | ✅ | ✅ |
 | VII Modules | API code is organized as feature modules (`health`), with shared `core` kept minimal. | ✅ | ✅ |
 | VIII Reproducible | Pinned toolchains, lockfiles and image tags. One `make up`. CI builds the images. | ✅ | ✅ |

@@ -2,11 +2,12 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
 API := cd apps/api &&
+PNPM := COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm
 
 # Fail early with an actionable message instead of a Docker bind error.
 define require_free_port
@@ -41,3 +42,11 @@ sqlx-prepare: ## Refresh committed .sqlx offline query metadata (needs make up-d
 
 .env:
 	@echo "Missing .env: run 'make env' first."; exit 1
+
+contract: ## Regenerate openapi.json (from Rust) and schema.d.ts (from openapi.json)
+	$(API) SQLX_OFFLINE=true cargo run -q -- openapi > ../../packages/api-client/openapi.json
+	$(PNPM) --filter @platform/api-client generate
+	$(PNPM) exec prettier --log-level warn --write packages/api-client/openapi.json packages/api-client/src/schema.d.ts
+
+contract-check: contract ## Fail if the committed contract or client is stale
+	@git diff --exit-code -- packages/api-client || { echo "Contract drift: run 'make contract' and commit the result."; exit 1; }

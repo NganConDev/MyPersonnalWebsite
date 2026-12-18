@@ -26,8 +26,8 @@ pub fn connect_lazy(url: &Secret) -> Result<PgPool, sqlx::Error> {
         .connect_lazy(url.expose())
 }
 
-/// data-model.md `Readiness.checks.migrations`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// State of the startup migrator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MigrationState {
     Pending,

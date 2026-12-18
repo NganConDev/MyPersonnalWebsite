@@ -28,9 +28,15 @@ fn main() -> ExitCode {
     };
     match args.first().map(String::as_str) {
         None | Some("serve") => runtime.block_on(serve()),
+        Some("openapi") => {
+            print!("{}", api::openapi::json());
+            ExitCode::SUCCESS
+        }
         Some("healthcheck") => runtime.block_on(healthcheck(args.iter().any(|a| a == "--ready"))),
         Some(other) => {
-            eprintln!("unknown command `{other}`; expected serve | healthcheck [--ready]");
+            eprintln!(
+                "unknown command `{other}`; expected serve | healthcheck [--ready] | openapi"
+            );
             ExitCode::from(2)
         }
     }

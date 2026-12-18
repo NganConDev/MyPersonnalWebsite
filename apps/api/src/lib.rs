@@ -3,6 +3,7 @@
 pub mod config;
 pub mod core;
 pub mod features;
+pub mod openapi;
 
 use std::time::Duration;
 
@@ -44,7 +45,7 @@ impl AppState {
 /// Assembles the HTTP application. Layer order (outermost first):
 /// request id → trace → timeout → routes.
 pub fn build_app(state: AppState) -> Router {
-    let api = Router::new().nest("/health", features::health::router());
+    let (api, _) = openapi::split();
 
     Router::new()
         .nest("/api/v1", api)

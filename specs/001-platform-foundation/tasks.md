@@ -164,24 +164,24 @@ cargo test`.
 
 ## Phase 4: OpenAPI & TypeScript Client Generation
 
-- [ ] T026 [P] [US2] Write a failing integration test in `apps/api/tests/openapi.rs`. The
+- [X] T026 [P] [US2] Write a failing integration test in `apps/api/tests/openapi.rs`. The
   generated document has both health paths, readiness 200 and 503 responses, and the
   `Liveness`, `Readiness` and `Problem` schemas, with the `x-request-id` header and the
   `/api/v1` server. → AT-05
-- [ ] T027 [US2] Implement `apps/api/src/openapi.rs`: `utoipa` derives on health models and
+- [X] T027 [US2] Implement `apps/api/src/openapi.rs`: `utoipa` derives on health models and
   `Problem`, `#[utoipa::path]` on routes, and registration through
   `utoipa_axum::OpenApiRouter` in `lib.rs`. Wire `api openapi` in `main.rs` to print JSON with
   no server and no database (R3).
-- [ ] T028 [P] [US2] Create `packages/api-client/package.json` (`private`, name
+- [X] T028 [P] [US2] Create `packages/api-client/package.json` (`private`, name
   `@platform/api-client`, dependency `openapi-fetch`, dev dependency `openapi-typescript`, a
   `generate` script and a `test` script using `node --test`) and `tsconfig.json` (strict).
-- [ ] T029 [US2] Write a failing unit test in `packages/api-client/src/index.test.ts`
+- [X] T029 [US2] Write a failing unit test in `packages/api-client/src/index.test.ts`
   (`node:test`). A `problem+json` response becomes a typed `Problem` error, and a network
   failure becomes an `unavailable` result. → FR-018
-- [ ] T030 [US2] Implement `packages/api-client/src/index.ts`, the thin wrapper:
+- [X] T030 [US2] Implement `packages/api-client/src/index.ts`, the thin wrapper:
   `createApiClient(baseUrl)` plus Problem mapping. It uses only generated types from
   `src/schema.d.ts` (R4).
-- [ ] T031 [US2] Add a `contract` target to `Makefile` that writes `cargo run -- openapi` output to
+- [X] T031 [US2] Add a `contract` target to `Makefile` that writes `cargo run -- openapi` output to
   `packages/api-client/openapi.json`, then runs `pnpm --filter @platform/api-client generate`,
   which writes `src/schema.d.ts`. Add a `contract-check` target: `make contract` followed by
   `git diff --exit-code packages/api-client`. Commit both generated files.

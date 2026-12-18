@@ -21,16 +21,19 @@ pub enum ApiError {
     Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
-/// Problem Details body (data-model.md § Problem).
-#[derive(Debug, Serialize)]
+/// RFC 9457 Problem Details, returned as `application/problem+json` for every error.
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct Problem {
+    /// Always `about:blank` in this version.
     #[serde(rename = "type")]
     pub kind: &'static str,
     pub title: &'static str,
     pub status: u16,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<&'static str>,
+    /// Stable machine-readable snake_case code.
     pub code: &'static str,
+    /// Equals the `x-request-id` response header.
     pub request_id: String,
 }
 

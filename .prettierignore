@@ -1,0 +1,16 @@
+node_modules/
+.next/
+target/
+pnpm-lock.yaml
+packages/api-client/openapi.json
+packages/api-client/src/schema.d.ts
+apps/api/.sqlx/
+specs/
+.specify/
+.claude/
+.gemini/
+playwright-report/
+test-results/
+PRODUCT.md
+DESIGN.md
+.impeccable/

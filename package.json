@@ -1,0 +1,16 @@
+{
+  "name": "personal-engineering-platform",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=24.24.0 <25"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

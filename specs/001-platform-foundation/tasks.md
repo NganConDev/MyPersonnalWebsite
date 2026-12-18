@@ -29,24 +29,24 @@ Generated contract and client: `packages/api-client/`. Stack tests: `e2e/`. Infr
 
 ## Phase 1: Repository & Toolchain Setup
 
-- [ ] T001 Create root `.gitignore` covering `.env`, `.local/`, `target/`, `node_modules/`,
+- [X] T001 Create root `.gitignore` covering `.env`, `.local/`, `target/`, `node_modules/`,
   `.next/`, `playwright-report/` and `test-results/`, and `.dockerignore` excluding the same plus
   `.git/` and `specs/`.
-- [ ] T002 [P] Create `.nvmrc` (exact Node 24 LTS version), root `package.json` (`private: true`,
+- [X] T002 [P] Create `.nvmrc` (exact Node 24 LTS version), root `package.json` (`private: true`,
   `license: "UNLICENSED"`, exact `packageManager: pnpm@x.y.z`, `engines.node`) and
   `pnpm-workspace.yaml` (`apps/web`, `packages/*`, `e2e`) (R1, R2).
-- [ ] T003 [P] Create `apps/api/rust-toolchain.toml` (exact stable version, with `rustfmt` and
+- [X] T003 [P] Create `apps/api/rust-toolchain.toml` (exact stable version, with `rustfmt` and
   `clippy`), and `apps/api/Cargo.toml` (`publish = false`, no `license` field; dependencies and dev
   dependencies only from the plan's Technical Context, with sqlx features `postgres`, `runtime-tokio`,
   `tls-rustls`, `migrate`, `macros`). Create a minimal `apps/api/src/main.rs` and generate
   `apps/api/Cargo.lock`.
-- [ ] T004 [P] Create `.env.example` listing every variable in data-model.md § Environment
+- [X] T004 [P] Create `.env.example` listing every variable in data-model.md § Environment
   variables (`APP_ENV`, `DATABASE_URL`, `API_BIND_ADDR`, `RUST_LOG`, `LOG_FORMAT`,
   `API_INTERNAL_URL`, `POSTGRES_PASSWORD`, `POSTGRES_USER`, `POSTGRES_DB`, `SITE_ADDRESS`,
   `HTTP_PORT`, `HTTPS_PORT`), with empty values for secrets.
-- [ ] T005 [P] Create `.prettierrc.json`, plus `format` and `format:check` scripts in root
+- [X] T005 [P] Create `.prettierrc.json`, plus `format` and `format:check` scripts in root
   `package.json`.
-- [ ] T006 Create `Makefile` with `help` and `env` targets. `env` copies `.env.example` to `.env`,
+- [X] T006 Create `Makefile` with `help` and `env` targets. `env` copies `.env.example` to `.env`,
   fills `POSTGRES_PASSWORD` from `openssl rand -hex 24` and refuses to overwrite an existing
   file (R8). Dep: T004.
 

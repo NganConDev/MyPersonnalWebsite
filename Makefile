@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf check
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -112,6 +112,11 @@ perf: ## p95 latency of status endpoints (quickstart workload); needs make prod-
 	  done; \
 	done
 
+ACTIONLINT_IMAGE := rhysd/actionlint:1.7.12
+ci-lint: ## Lint GitHub Actions workflows (actionlint + shellcheck, in a container)
+	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT_IMAGE) -no-color -oneline
+	node --test scripts/*.test.mjs
+
 check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) format:check
 	$(API) cargo fmt --check
@@ -124,3 +129,4 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(MAKE) contract-check
 	$(MAKE) audit
 	$(MAKE) secrets
+	$(MAKE) ci-lint

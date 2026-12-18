@@ -312,30 +312,32 @@ phase). Check that the page at :3000 shows `ready`.
 
 ## Phase 8: GitHub Actions CI
 
-- [ ] T051 [US3] Create `.github/workflows/ci.yml` (R13):
+- [X] T051 [US3] Create `.github/workflows/ci.yml` (R13):
   - triggers on `pull_request`, `push: main` and a weekly `schedule`; `permissions: contents:
     read`; all actions pinned by SHA;
   - a `changes` job using `dorny/paths-filter`, with the `api`, `web` and shared filters, and
     forcing both flags on for push to `main` and the schedule.
-- [ ] T052 [US3] Add the `api` and `web` jobs to `.github/workflows/ci.yml`:
+- [X] T052 [US3] Add the `api` and `web` jobs to `.github/workflows/ci.yml`:
   - `api`: Postgres service, `rust-cache`, fmt, clippy, test and `cargo sqlx prepare --check`,
     with builds using `SQLX_OFFLINE=true`;
   - `web`: pnpm cache, `--frozen-lockfile`, format check, lint, typecheck, api-client tests and
     build.
-- [ ] T053 [US3] Add the always-run jobs to `.github/workflows/ci.yml`:
+- [X] T053 [US3] Add the always-run jobs to `.github/workflows/ci.yml`:
   - `contract` (`make contract-check`);
   - `secrets` (gitleaks, full history);
   - `audit`;
   - `stack`: build both images with `GIT_SHA`, `make prod-up`, `make trust`, then `make e2e`,
     `make e2e-prod` and the degraded suite. No image push (FR-019).
-- [ ] T054 [US3] Add a `ci-ok` job to `.github/workflows/ci.yml` (`if: always()`, `needs:` all).
+- [X] T054 [US3] Add a `ci-ok` job to `.github/workflows/ci.yml` (`if: always()`, `needs:` all).
   It fails on any `failure` or `cancelled` result. It also fails on `skipped`, except for `api`
-  and `web` when their `changes` flag is `false` (R13). → AT-24
-- [ ] T055 [US3] Lint the workflow locally with a pinned `rhysd/actionlint` container image (no
+  and `web` when their `changes` flag is `false` (R13). The decision lives in
+  `scripts/ci-gate.mjs` (CLI `scripts/ci-gate-cli.mjs`) with `node:test` cases in
+  `scripts/ci-gate.test.mjs`, replacing a desk-check. → AT-24
+- [X] T055 [US3] Lint the workflow locally with a pinned `rhysd/actionlint` container image (no
   installation), using a `ci-lint` target in `Makefile`.
 
-**Verify**: `make ci-lint`, plus a desk-check of the `ci-ok` expression against the
-success, failure, cancelled, expected-skip and unexpected-skip cases.
+**Verify**: `make ci-lint` (actionlint with shellcheck, plus the `ci-ok` gate tests covering
+success, failure, cancelled, expected-skip, unexpected-skip and missing-job cases).
 
 **BLOCKED until remote**: AT-06, AT-08, AT-09, AT-18 and AT-24 need a private GitHub remote. Its
 creation needs the owner's explicit authorization.

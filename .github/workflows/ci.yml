@@ -68,7 +68,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:18.7-bookworm
+        image: postgres:18.7-bookworm@sha256:d61945156bb80d74caf2b77220d826eca2c1bc4e28fc8d9a4b3b7addd490ad3d
         env:
           # Ephemeral CI database: trust auth, no credential.
           POSTGRES_HOST_AUTH_METHOD: trust

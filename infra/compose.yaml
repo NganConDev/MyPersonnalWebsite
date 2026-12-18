@@ -4,7 +4,7 @@ name: platform
 
 services:
   db:
-    image: postgres:18.7-bookworm
+    image: postgres:18.7-bookworm@sha256:d61945156bb80d74caf2b77220d826eca2c1bc4e28fc8d9a4b3b7addd490ad3d
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set in .env}
@@ -66,7 +66,7 @@ services:
     stop_grace_period: 15s
 
   caddy:
-    image: caddy:2.11.9-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost:8080}
     # Loopback by default; a real host sets CADDY_PUBLISH_HOST=0.0.0.0 and HTTP_PORT=80.

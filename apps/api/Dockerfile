@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # API image (research R10). Build context: apps/api. No database needed: SQLX_OFFLINE.
-FROM rust:1.100.1-slim-bookworm AS build
+FROM rust:1.100.1-slim-bookworm@sha256:2894403668800b13e1f4fb1bc7ef3e24698c7521f25881f689eca511ee1a961e AS build
 WORKDIR /src
 ENV SQLX_OFFLINE=true CARGO_TERM_COLOR=never
 ARG GIT_SHA=dev
@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     GIT_SHA="$GIT_SHA" cargo build --release --locked \
     && cp target/release/api /api
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 COPY --from=build /api /usr/local/bin/api
 USER nonroot:nonroot
 EXPOSE 8080

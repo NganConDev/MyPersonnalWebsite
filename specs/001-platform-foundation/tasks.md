@@ -348,10 +348,10 @@ creation needs the owner's explicit authorization.
 
 ## Phase 9: Documentation & Final Acceptance
 
-- [ ] T056 [P] Rewrite `README.md`: purpose, prerequisites, `make env && make up`, a link to
+- [X] T056 [P] Rewrite `README.md`: purpose, prerequisites, `make env && make up`, a link to
   `specs/001-platform-foundation/quickstart.md` for commands (no duplicate table), and a
   "Branch protection: pending GitHub remote" note.
-- [ ] T057 [P] Pin the base image digests in `apps/api/Dockerfile`, `apps/web/Dockerfile` and
+- [X] T057 [P] Pin the base image digests in `apps/api/Dockerfile`, `apps/web/Dockerfile` and
   `infra/compose.yaml` (R10).
 - [ ] T058 Run every local acceptance test (AT-01 to AT-05, AT-07, AT-10 to AT-17 and AT-19 to
   AT-23), including timing AT-01 on a fresh clone, plus the manual a11y checks (quickstart §

@@ -49,6 +49,7 @@ Every command, the acceptance tests and the performance workload are documented 
 
 - Acceptance evidence: [`specs/001-platform-foundation/acceptance.md`](specs/001-platform-foundation/acceptance.md)
 - **Branch protection: pending GitHub remote.** The CI workflow (`.github/workflows/ci.yml`,
-  required check `ci-ok`) has not run on GitHub yet. No remote exists.
+  required check `ci-ok`) has not run on GitHub yet. Branch protection on `main` is not
+  configured.
 
 Private project. No license is granted.

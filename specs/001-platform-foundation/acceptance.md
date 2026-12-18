@@ -2,8 +2,9 @@
 
 **Recorded**: 2026-12-18, at commit `30535c8` (code) on branch `001-platform-foundation`.
 **Definitions**: [quickstart.md § Acceptance tests](quickstart.md). Every result below comes from a
-command that was actually run. Remote-dependent tests are `PENDING: remote`; no GitHub remote
-exists and creating one needs the owner's authorization.
+command that was actually run. Remote-dependent tests are `PENDING: remote`: the workflow has
+not run on GitHub, because pushing these commits was not authorized during implementation.
+Branch protection is not configured.
 
 ## Host
 

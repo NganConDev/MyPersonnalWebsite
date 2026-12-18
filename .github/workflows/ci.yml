@@ -1,5 +1,5 @@
 # Path-aware CI with a single fail-closed required check: `ci-ok` (research R13).
-# Branch protection requiring `ci-ok` is PENDING until a GitHub remote exists.
+# Branch protection requiring `ci-ok` is PENDING until this workflow has run on GitHub.
 name: CI
 
 on:

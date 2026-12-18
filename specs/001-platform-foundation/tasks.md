@@ -201,7 +201,7 @@ cargo test`.
 
 ## Phase 5: Next.js Frontend Foundation
 
-- [ ] T033 [P] [US1] Create `apps/web/package.json` with:
+- [X] T033 [P] [US1] Create `apps/web/package.json` with:
   - `name: "web"`, `private: true`;
   - dependencies `next`, `react`, `react-dom` and `@platform/api-client: workspace:*`;
   - dev dependencies `typescript`, `tailwindcss`, `@tailwindcss/postcss`, `eslint` and
@@ -210,22 +210,22 @@ cargo test`.
   Also create `apps/web/tsconfig.json` (`strict`, `noUncheckedIndexedAccess`),
   `apps/web/next.config.ts` (`output: 'standalone'`, `poweredByHeader: false`),
   `apps/web/postcss.config.mjs` and `apps/web/src/app/globals.css`.
-- [ ] T034 [P] [US2] Create `apps/web/eslint.config.mjs` with two rules:
+- [X] T034 [P] [US2] Create `apps/web/eslint.config.mjs` with two rules:
   - `no-restricted-imports` bans `openapi-fetch` and `**/schema` deep imports outside
     `@platform/api-client`;
   - `no-restricted-syntax` bans `TSInterfaceDeclaration` and `TSTypeAliasDeclaration` in
     `src/lib/api.ts`. → AT-07
-- [ ] T035 [US1] Implement `apps/web/src/lib/api.ts`, a server-only module that creates the
+- [X] T035 [US1] Implement `apps/web/src/lib/api.ts`, a server-only module that creates the
   client from data-model.md env `API_INTERNAL_URL` and exposes `getReadiness()`, which returns
   a readiness result or `unavailable`. Implement `apps/web/src/instrumentation.ts`, whose
   `register()` validates the required web variables (data-model.md env `APP_ENV` and
   `API_INTERNAL_URL`) at server start and fails fast naming any missing one, without printing
   values (FR-014).
-- [ ] T036 [US1] Implement `apps/web/src/app/layout.tsx` (`lang="en"`, metadata
+- [X] T036 [US1] Implement `apps/web/src/app/layout.tsx` (`lang="en"`, metadata
   `robots: noindex` for the placeholder) and `apps/web/src/app/page.tsx` (dynamic, shows
   readiness and a degraded state, semantic and keyboard-accessible). The page is temporary and
   non-product; Impeccable direction applies with the public-site feature.
-- [ ] T037 [US4] Implement `apps/web/src/middleware.ts`: a per-request nonce CSP for HTML
+- [X] T037 [US4] Implement `apps/web/src/proxy.ts` (Next 16 renamed `middleware.ts` to `proxy.ts`): a per-request nonce CSP for HTML
   responses (R9).
 
 **Verify**: `pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web build`,

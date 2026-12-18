@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -50,3 +50,9 @@ contract: ## Regenerate openapi.json (from Rust) and schema.d.ts (from openapi.j
 
 contract-check: contract ## Fail if the committed contract or client is stale
 	@git diff --exit-code -- packages/api-client || { echo "Contract drift: run 'make contract' and commit the result."; exit 1; }
+
+dev-api: .env ## Run the API natively against make up-deps (http://127.0.0.1:8080)
+	$(API) set -a && . ../../.env && set +a && API_BIND_ADDR=127.0.0.1:8080 LOG_FORMAT=pretty cargo run
+
+dev-web: .env ## Run Next.js natively (http://localhost:3000) against make dev-api
+	set -a && . ./.env && set +a && API_INTERNAL_URL=http://127.0.0.1:8080 NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter web dev

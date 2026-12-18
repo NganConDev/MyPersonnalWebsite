@@ -128,7 +128,7 @@ apps/
     tests/                     # integration tests (#[sqlx::test], tower oneshot)
   web/                         # Next.js App Router: own package.json and Dockerfile
     src/app/                   # layout.tsx, page.tsx (status placeholder)
-    src/middleware.ts          # nonce-based CSP for HTML
+    src/proxy.ts               # nonce-based CSP for HTML (Next 16 name for middleware)
     src/lib/                   # server-side API access via @platform/api-client
 packages/
   api-client/                  # openapi.json (generated from api), schema.d.ts (generated), index.ts (thin wrapper)

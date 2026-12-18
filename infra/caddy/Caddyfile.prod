@@ -1,0 +1,18 @@
+# Production: HTTPS only, HSTS, explicit HTTP -> HTTPS redirect (keeps non-standard ports).
+{
+	http_port {$CADDY_HTTP_PORT:80}
+	https_port {$CADDY_HTTPS_PORT:443}
+	auto_https disable_redirects
+}
+
+import /etc/caddy/common.caddy
+
+{$SITE_ADDRESS} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import app
+}
+
+http:// {
+	header -Server
+	redir https://{host}:{$CADDY_HTTPS_PORT:443}{uri} 308
+}

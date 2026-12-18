@@ -238,37 +238,39 @@ phase). Check that the page at :3000 shows `ready`.
 
 ## Phase 6: Docker & Caddy Infrastructure
 
-- [ ] T038 [P] [US4] Create `apps/api/Dockerfile` (R10): a multi-stage build with a pinned
+- [X] T038 [P] [US4] Create `apps/api/Dockerfile` (R10): a multi-stage build with a pinned
   `rust` builder, `SQLX_OFFLINE=true`, BuildKit cache mounts, the `GIT_SHA` build argument and a
   distroless `cc:nonroot` runtime.
-- [ ] T039 [P] [US4] Create `apps/web/Dockerfile` (R10): a multi-stage build on a pinned
+- [X] T039 [P] [US4] Create `apps/web/Dockerfile` (R10): a multi-stage build on a pinned
   `node:24` slim image, a pnpm `--frozen-lockfile` filtered install, the standalone output and a
   non-root `node` user.
-- [ ] T040 [P] [US1] Create `infra/caddy/Caddyfile` and the snippets
-  `infra/caddy/snippets/dev.caddy` (no HSTS) and `infra/caddy/snippets/prod.caddy` (HSTS) (R9):
-  - site address from data-model.md env `SITE_ADDRESS`;
-  - `/api/*` routes to `api:8080`, everything else to `web:3000`;
-  - security headers, `-Server`, and `/api/*` CSP `default-src 'none'`.
-- [ ] T041 [US1] Extend `infra/compose.yaml` with the `api`, `web` and `caddy` services:
+- [X] T040 [P] [US1] Create `infra/caddy/common.caddy` (shared `(app)` snippet: `/api/*` to
+  `api:8080`, everything else to `web:3000`, security headers, `-Server`, `/api/*` CSP
+  `default-src 'none'`), `infra/caddy/Caddyfile` (development, site address from data-model.md
+  env `SITE_ADDRESS`, no HSTS) and `infra/caddy/Caddyfile.prod` (HSTS, explicit HTTP to HTTPS
+  308 redirect that keeps non-standard ports) (R9).
+- [X] T041 [US1] Extend `infra/compose.yaml` with the `api`, `web` and `caddy` services:
   - only caddy publishes a port, `8080`;
   - health checks: api `healthcheck --ready`, web a `node -e` fetch, caddy `wget --spider`
     against its own `/api/v1/health/live` route (every service, FR-012);
   - `depends_on: service_healthy`, `stop_grace_period: 15s`.
   Add the `up` and `down` targets to `Makefile`. Dep: T038–T040.
-- [ ] T042 [US4] Create `infra/compose.prod.yaml`: `APP_ENV=production`, `LOG_FORMAT=json`,
+- [X] T042 [US4] Create `infra/compose.prod.yaml`: `APP_ENV=production`, `LOG_FORMAT=json`,
   `restart: unless-stopped`, the prod snippet mount, caddy ports from data-model.md env
   `HTTP_PORT` and `HTTPS_PORT` (defaults 80 and 443), and no published db or api ports. Add `prod-up` to `Makefile`
   (`SITE_ADDRESS=localhost:8443 HTTP_PORT=8080 HTTPS_PORT=8443`).
-- [ ] T043 [US4] Add a `trust` target to `Makefile` (R16): copy Caddy's root certificate to
-  `.local/caddy-root.crt`. On macOS, run `security add-trusted-cert` after confirmation. On
-  Linux, run `certutil` into NSS and export `NODE_EXTRA_CA_CERTS`.
+- [X] T043 [US4] Add a `trust` target to `Makefile` (R16): export Caddy's root certificate to
+  `.local/caddy-root.crt` only. Verification passes it explicitly (`curl --cacert`,
+  `NODE_EXTRA_CA_CERTS`), so TLS checks stay on without touching the host trust store.
+  Installing it into the OS trust store needs the owner's explicit approval and is not automated.
 
 **Verify**:
 - `make env && make up` with all services `healthy` (→ AT-01), and
   `curl -fsS http://localhost:8080/api/v1/health/ready`.
-- `make prod-up && make trust`, then `curl -fsS https://localhost:8443/api/v1/health/live`
-  (no `-k`).
+- `make prod-up && make trust`, then
+  `curl -fsS --cacert .local/caddy-root.crt https://localhost:8443/api/v1/health/live` (no `-k`).
 - `docker compose ps`: only caddy publishes ports (→ AT-23).
+- `docker stop` on the API: graceful exit 0 within 10 s (→ AT-22, manual part).
 - `docker image inspect`: user is non-root (→ AT-13).
 
 **Commit**: `feat(infra): add container images, Caddy routing and Compose stacks`

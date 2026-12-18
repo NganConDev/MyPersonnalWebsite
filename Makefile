@@ -2,10 +2,14 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
+PROD := $(COMPOSE) -f infra/compose.prod.yaml
+PROD_ENV := APP_ENV=production LOG_FORMAT=json SITE_ADDRESS=localhost:8443 HTTP_PORT=8080 HTTPS_PORT=8443
+GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+export GIT_SHA
 API := cd apps/api &&
 PNPM := COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm
 
@@ -31,8 +35,8 @@ up-deps: .env ## Start db only, on 127.0.0.1:5432 (native loop and tests)
 	$(call require_free_port,$${DB_PORT:-5432})
 	$(DEPS) up -d --wait db
 
-down: ## Stop every stack container (data volume kept)
-	$(COMPOSE) -f infra/compose.deps.yaml down --remove-orphans
+down: ## Stop every stack container (data volumes kept)
+	$(COMPOSE) -f infra/compose.deps.yaml -f infra/compose.prod.yaml down --remove-orphans
 
 test: ## Backend unit + integration tests (needs make up-deps)
 	$(API) set -a && . ../../.env && set +a && cargo test
@@ -56,3 +60,66 @@ dev-api: .env ## Run the API natively against make up-deps (http://127.0.0.1:808
 
 dev-web: .env ## Run Next.js natively (http://localhost:3000) against make dev-api
 	set -a && . ./.env && set +a && API_INTERNAL_URL=http://127.0.0.1:8080 NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter web dev
+
+up: .env ## Build and start the full stack at http://localhost:8080
+	$(call require_free_port,8080)
+	$(COMPOSE) up -d --build --wait
+
+prod-up: .env ## Production-mode stack: https://localhost:8443 (http://localhost:8080 redirects)
+	$(call require_free_port,8080)
+	$(call require_free_port,8443)
+	$(PROD_ENV) $(PROD) up -d --build --wait
+
+logs: ## Follow stack logs
+	$(COMPOSE) logs -f
+
+trust: ## Export Caddy's local root CA to .local/caddy-root.crt (host trust store untouched)
+	@mkdir -p .local
+	@$(COMPOSE) cp caddy:/data/caddy/pki/authorities/local/root.crt .local/caddy-root.crt
+	@echo "Exported .local/caddy-root.crt. Verify with TLS checks on, e.g.:"
+	@echo "  curl --cacert .local/caddy-root.crt https://localhost:8443/api/v1/health/live"
+	@echo "  NODE_EXTRA_CA_CERTS=.local/caddy-root.crt make e2e-prod"
+	@echo "Installing it into the OS trust store is optional, manual, and needs your approval."
+
+E2E := cd e2e && $(PNPM) exec playwright test
+
+e2e: ## Playwright smoke, a11y and degraded-mode tests against make up
+	$(E2E)
+
+e2e-prod: ## Playwright header tests against make prod-up (TLS verified via make trust)
+	@test -f .local/caddy-root.crt || { echo "Run 'make trust' first."; exit 1; }
+	cd e2e && E2E_BASE_URL=https://localhost:8443 NODE_EXTRA_CA_CERTS=../.local/caddy-root.crt $(PNPM) exec playwright test
+
+audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit (high+)
+	$(API) cargo deny check
+	$(PNPM) audit --audit-level=high
+
+GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.0
+secrets: ## Scan the full git history for committed secrets
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner
+
+PERF_URL ?= https://localhost:8443
+perf: ## p95 latency of status endpoints (quickstart workload); needs make prod-up + make trust
+	@mkdir -p .local/perf
+	@for path in /api/v1/health/live /api/v1/health/ready; do \
+	  oha --no-tui -z 10s --cacert .local/caddy-root.crt "$(PERF_URL)$$path" >/dev/null; \
+	  for c in 1 10; do \
+	    out=.local/perf/$$(echo $$path | tr / _)-c$$c.json; \
+	    oha --no-tui --output-format json -n 2000 -c $$c --cacert .local/caddy-root.crt "$(PERF_URL)$$path" > $$out; \
+	    printf "%-24s c=%-3s " "$$path" "$$c"; \
+	    node -e 'const r=require(process.argv[1]); const p=r.latencyPercentiles; const s=r.statusCodeDistribution; console.log(`p50=$${(p.p50*1000).toFixed(1)}ms p95=$${(p.p95*1000).toFixed(1)}ms p99=$${(p.p99*1000).toFixed(1)}ms status=$${JSON.stringify(s)}`)' "$$PWD/$$out"; \
+	  done; \
+	done
+
+check: ## Every local quality gate (constitution: Development Workflow)
+	$(PNPM) format:check
+	$(API) cargo fmt --check
+	$(API) SQLX_OFFLINE=true cargo clippy --all-targets -- -D warnings
+	$(MAKE) test
+	$(API) set -a && . ../../.env && set +a && cargo sqlx prepare --check -- --all-targets
+	$(PNPM) --filter web lint
+	$(PNPM) -r typecheck
+	$(PNPM) --filter @platform/api-client test
+	$(MAKE) contract-check
+	$(MAKE) audit
+	$(MAKE) secrets

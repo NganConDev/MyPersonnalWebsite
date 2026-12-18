@@ -1,0 +1,23 @@
+# Shared site behaviour (research R9): same-origin routing and security headers.
+(app) {
+	encode zstd gzip
+
+	header {
+		defer
+		-Server
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		X-Frame-Options "DENY"
+	}
+
+	handle /api/* {
+		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8080
+	}
+
+	# HTML responses carry a per-request nonce CSP set by the web app.
+	handle {
+		reverse_proxy web:3000
+	}
+}

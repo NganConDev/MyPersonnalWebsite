@@ -59,24 +59,24 @@ Generated contract and client: `packages/api-client/`. Stack tests: `e2e/`. Infr
 
 ## Phase 2: Rust API Foundation (config, errors, telemetry, liveness, lifecycle)
 
-- [ ] T007 [P] [US4] Write failing unit tests in `apps/api/src/config.rs` (`#[cfg(test)]`):
+- [X] T007 [P] [US4] Write failing unit tests in `apps/api/src/config.rs` (`#[cfg(test)]`):
   - every missing required variable is reported in one error naming all of them;
   - an invalid `LOG_FORMAT` is rejected;
   - `Secret` prints `***` in `Debug` and `Display` output. → AT-12
-- [ ] T008 [US4] Implement `Config::from_env()` and the `Secret` newtype in
+- [X] T008 [US4] Implement `Config::from_env()` and the `Secret` newtype in
   `apps/api/src/config.rs`, for the variables `APP_ENV`, `DATABASE_URL`, `API_BIND_ADDR`,
   `RUST_LOG` and `LOG_FORMAT` (data-model.md § Environment variables) (R8).
-- [ ] T009 [P] [US5] Write failing unit tests in `apps/api/src/core/error.rs`. An internal error
+- [X] T009 [P] [US5] Write failing unit tests in `apps/api/src/core/error.rs`. An internal error
   becomes a 500 `application/problem+json` response with `code: internal_error`, and the body
   does not contain the cause string. → AT-15
-- [ ] T010 [US5] Implement `ApiError` (`thiserror`) and its `IntoResponse`, plus the `Problem`
+- [X] T010 [US5] Implement `ApiError` (`thiserror`) and its `IntoResponse`, plus the `Problem`
   body, in `apps/api/src/core/error.rs`. Fields: data-model.md `Problem.type`, `Problem.title`,
   `Problem.status`, `Problem.detail`, `Problem.code`, `Problem.request_id`. Also implement the
   404 and 405 fallback handlers (R6).
-- [ ] T011 [P] [US1] Write a failing integration test in `apps/api/tests/health_live.rs`.
+- [X] T011 [P] [US1] Write a failing integration test in `apps/api/tests/health_live.rs`.
   `GET /api/v1/health/live` returns 200 with data-model.md `Liveness.status` and
   `Liveness.version`, while `DATABASE_URL` points at an unreachable port. → FR-005
-- [ ] T012 [P] [US5] Write failing integration tests in `apps/api/tests/errors.rs` (unknown route
+- [X] T012 [P] [US5] Write failing integration tests in `apps/api/tests/errors.rs` (unknown route
   returns 404 and a wrong method returns 405, both Problem bodies, and a test-only route merged
   in the test returns 500) and in `apps/api/tests/request_id.rs`. The request-ID tests check
   that:
@@ -85,16 +85,16 @@ Generated contract and client: `packages/api-client/`. Stack tests: `e2e/`. Infr
   - an invalid incoming ID is replaced;
   - a captured log line contains the request ID but no body and no `Authorization` value.
   Log capture uses the `tracing-subscriber` test writer. → AT-14, AT-15, AT-16
-- [ ] T013 [US5] Implement `apps/api/src/core/telemetry.rs`: subscriber setup from `LOG_FORMAT`
+- [X] T013 [US5] Implement `apps/api/src/core/telemetry.rs`: subscriber setup from `LOG_FORMAT`
   and `RUST_LOG`, `SetRequestId` and `PropagateRequestId` with UUID validation, and a
   `TraceLayer` that logs method, matched route, status and latency, with no headers or bodies
   (R7). Dep: T010.
-- [ ] T014 [US1] Implement `apps/api/src/lib.rs` (`AppState` and `build_app()`, with the
+- [X] T014 [US1] Implement `apps/api/src/lib.rs` (`AppState` and `build_app()`, with the
   `/api/v1` router, layers, fallback and a `TimeoutLayer` of 10 s) and
   `apps/api/src/features/health/{mod.rs,model.rs,routes.rs}` for the liveness route, covering
   data-model.md `Liveness.status` and `Liveness.version` (`option_env!("GIT_SHA")`, falling back
   to `dev`). Dep: T008, T013.
-- [ ] T015 [US4] Implement `apps/api/src/main.rs`:
+- [X] T015 [US4] Implement `apps/api/src/main.rs`:
   - the `serve` (default), `healthcheck [--ready]` and `openapi` (stub) subcommands, using
     `std::env::args` with no CLI crate. `healthcheck` sends a raw HTTP/1.1 GET over
     `tokio::net::TcpStream` and exits 0 only on a 200 response (no HTTP client crate);

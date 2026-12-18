@@ -185,7 +185,7 @@ cargo test`.
   `packages/api-client/openapi.json`, then runs `pnpm --filter @platform/api-client generate`,
   which writes `src/schema.d.ts`. Add a `contract-check` target: `make contract` followed by
   `git diff --exit-code packages/api-client`. Commit both generated files.
-- [ ] T032 [US2] Replace `specs/001-platform-foundation/contracts/openapi.yaml` with
+- [X] T032 [US2] Replace `specs/001-platform-foundation/contracts/openapi.yaml` with
   `specs/001-platform-foundation/contracts/README.md`, pointing to
   `packages/api-client/openapi.json` as the single authority (R3).
 

@@ -279,20 +279,20 @@ phase). Check that the page at :3000 shows `ready`.
 
 ## Phase 7: Automated Testing & Security Verification
 
-- [ ] T044 [P] [US1] Create `e2e/package.json` (`private`, dev dependencies `@playwright/test`
+- [X] T044 [P] [US1] Create `e2e/package.json` (`private`, dev dependencies `@playwright/test`
   and `@axe-core/playwright`) and `e2e/playwright.config.ts` (`baseURL` from `E2E_BASE_URL`,
   Chromium, `ignoreHTTPSErrors` never set).
-- [ ] T045 [P] [US1] Write `e2e/tests/smoke.spec.ts` (page shows `ready` through the proxy → AT-02)
+- [X] T045 [P] [US1] Write `e2e/tests/smoke.spec.ts` (page shows `ready` through the proxy → AT-02)
   and `e2e/tests/a11y.spec.ts` (axe finds no violations on `/` → AT-17).
-- [ ] T046 [P] [US1] Write `e2e/tests/degraded.spec.ts`. It runs `docker compose stop db`, then
+- [X] T046 [P] [US1] Write `e2e/tests/degraded.spec.ts`. It runs `docker compose stop db`, then
   checks within 10 s that readiness returns 503, liveness 200 and the page shows the degraded
   state. It then runs `start db` and checks that readiness returns 200 within 10 s.
   → AT-03, SC-005
-- [ ] T047 [P] [US4] Write `e2e/tests/headers.spec.ts`, for production mode only, using the
+- [X] T047 [P] [US4] Write `e2e/tests/headers.spec.ts`, for production mode only, using the
   `request` fixture and a trusted CA. HTTP on 8080 returns a 308 to HTTPS on 8443, and the HSTS,
   CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and `frame-ancestors`
   headers are present, with no `Server` header. → AT-11
-- [ ] T048 [US1] Add `e2e` and `e2e-prod` targets to `Makefile`.
+- [X] T048 [US1] Add `e2e` and `e2e-prod` targets to `Makefile`.
 - [ ] T049 [P] [US3] Create `apps/api/deny.toml` (R12): advisories, bans, a dependency license
   allowlist, and `[licenses.private] ignore = true`.
 - [ ] T050 [US3] Add the following targets to `Makefile`:

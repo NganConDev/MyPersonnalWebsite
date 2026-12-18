@@ -20,9 +20,9 @@ see [contracts/openapi.yaml](contracts/openapi.yaml) and [data-model.md](data-mo
 | `make test` | Backend unit and integration tests (needs `up-deps`) plus frontend unit tests |
 | `make contract` | Regenerate `openapi.json` and `schema.d.ts` |
 | `make sqlx-prepare` | Refresh `.sqlx/` offline metadata |
-| `make e2e` | Playwright smoke, header and a11y tests against the running stack |
+| `make e2e` / `make e2e-prod` | Playwright tests against `make up` / `make prod-up`. On macOS 13, set `PW_CHANNEL=chrome` (bundled Chromium is unsupported there) |
 | `make prod-up` | Production-mode stack on https://localhost:8443 (HTTP 8080 redirects to it) |
-| `make trust` | Trust Caddy's local root CA (R16), with no TLS verification bypass |
+| `make trust` | Export Caddy's local root CA to `.local/caddy-root.crt` for `curl --cacert` and `NODE_EXTRA_CA_CERTS` (R16). The host trust store is not modified |
 | `make perf` | Performance run (see below) |
 | `make check` | Every CI gate locally |
 
@@ -65,7 +65,7 @@ C = CI job, M = manual script.
   `https://localhost:8443` through Caddy and the CA trusted via `make trust`.
 - **Host**: the owner's development machine. Record the CPU model, cores, RAM, OS and Docker
   resource limits with each result. Nothing else heavy may be running.
-- **Tool**: `oha`, from a pinned container image on the same host network.
+- **Tool**: `oha` 1.17.0 (`cargo install oha --locked`), IPv4, verifying TLS with the exported CA. `make perf` fails on any error, any non-2xx response, or p95 ≥ 50 ms.
 - **Workload**:
   - Warm-up of 10 s, results discarded.
   - Then, for each of `/api/v1/health/live` and `/api/v1/health/ready`, 2,000 requests at

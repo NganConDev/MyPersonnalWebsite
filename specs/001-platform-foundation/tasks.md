@@ -353,11 +353,11 @@ creation needs the owner's explicit authorization.
   "Branch protection: pending GitHub remote" note.
 - [X] T057 [P] Pin the base image digests in `apps/api/Dockerfile`, `apps/web/Dockerfile` and
   `infra/compose.yaml` (R10).
-- [ ] T058 Run every local acceptance test (AT-01 to AT-05, AT-07, AT-10 to AT-17 and AT-19 to
+- [X] T058 Run every local acceptance test (AT-01 to AT-05, AT-07, AT-10 to AT-17 and AT-19 to
   AT-23), including timing AT-01 on a fresh clone, plus the manual a11y checks (quickstart §
   Manual accessibility checks). Record commands, outputs, host details and results in
   `specs/001-platform-foundation/acceptance.md`.
-- [ ] T059 Mark the remote-dependent tests (AT-06, AT-08, AT-09, AT-18, AT-24) as `PENDING:
+- [X] T059 Mark the remote-dependent tests (AT-06, AT-08, AT-09, AT-18, AT-24) as `PENDING:
   remote` in `specs/001-platform-foundation/acceptance.md`.
 
 **Verify**: `make check` is green on a clean clone, and `git status` is clean.

@@ -25,10 +25,13 @@ function urlUser(value) {
   }
 }
 
-/** @param {{ allowedHosts?: string[], expectedPorts?: string[], allowDbPublish?: boolean }} opts */
+/**
+ * @param {{ allowedHosts?: string[], expectedPorts?: string[], allowDbPublish?: boolean,
+ *   production?: boolean }} opts
+ */
 export function check(
   config,
-  { allowedHosts = ['127.0.0.1'], expectedPorts, allowDbPublish = false } = {},
+  { allowedHosts = ['127.0.0.1'], expectedPorts, allowDbPublish = false, production = false } = {},
 ) {
   const problems = [];
   const services = config?.services ?? {};
@@ -79,6 +82,21 @@ export function check(
     problems.push('api DATABASE_URL is missing or not a URL');
   } else if (bootstrap && apiUser === bootstrap) {
     problems.push('api connects as the bootstrap superuser (POSTGRES_USER), not the app role');
+  }
+
+  if (production) {
+    // An explicit http:// site address disables Caddy's automatic HTTPS (audit M01).
+    const site = services.caddy?.environment?.SITE_ADDRESS ?? '';
+    if (!site || site.startsWith('http://')) {
+      problems.push(
+        'caddy SITE_ADDRESS must not be http:// in production (disables automatic HTTPS)',
+      );
+    }
+    for (const name of ['api', 'web']) {
+      if (services[name]?.environment?.APP_ENV !== 'production') {
+        problems.push(`${name} APP_ENV must be production`);
+      }
+    }
   }
 
   if (expectedPorts) {

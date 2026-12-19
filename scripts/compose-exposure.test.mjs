@@ -97,3 +97,15 @@ test('the api must not connect as the bootstrap superuser (H04)', () => {
   assert.match(problems, /bootstrap/);
   assert.doesNotMatch(problems, /:x@/, 'never echo credentials');
 });
+test('production mode rejects an HTTP site address and a non-production APP_ENV (M01)', () => {
+  const prod = good();
+  prod.services.caddy.environment = { SITE_ADDRESS: 'localhost:8443' };
+  prod.services.api.environment.APP_ENV = 'production';
+  assert.deepEqual(check(prod, { production: true }), []);
+  const http = structuredClone(prod);
+  http.services.caddy.environment.SITE_ADDRESS = 'http://localhost:8080';
+  assert.match(check(http, { production: true }).join(), /automatic HTTPS/);
+  const env = structuredClone(prod);
+  env.services.web.environment.APP_ENV = 'development';
+  assert.match(check(env, { production: true }).join(), /web APP_ENV/);
+});

@@ -7,6 +7,7 @@ const expectedPorts = args.find((a) => !a.startsWith('--'))?.split(',');
 const problems = check(JSON.parse(readFileSync(0, 'utf8')), {
   expectedPorts,
   allowDbPublish: args.includes('--deps'),
+  production: args.includes('--prod'),
 });
 for (const p of problems) console.error(`exposure: ${p}`);
 console.log(problems.length ? 'compose exposure: FAILED' : 'compose exposure: ok');

@@ -143,7 +143,7 @@ ci-lint: ## Lint GitHub Actions workflows (actionlint + shellcheck, in a contain
 compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback only, db isolated
 	@$(COMPOSE) config --format json | node scripts/compose-exposure-cli.mjs 8080
 	@$(DEPS) config --format json | node scripts/compose-exposure-cli.mjs 8080 --deps
-	@$(PROD_ENV) $(PROD) config --format json | node scripts/compose-exposure-cli.mjs 8080,8443
+	@$(PROD_ENV) $(PROD) config --format json | node scripts/compose-exposure-cli.mjs 8080,8443 --prod
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
 check: ## Every local quality gate (constitution: Development Workflow)
@@ -155,6 +155,7 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) --filter web lint
 	$(PNPM) -r typecheck
 	$(PNPM) --filter @platform/api-client test
+	$(PNPM) --filter web test
 	$(MAKE) contract-check
 	$(MAKE) audit
 	$(MAKE) secrets

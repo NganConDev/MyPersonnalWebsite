@@ -113,6 +113,7 @@ jobs:
       - run: pnpm --filter web lint
       - run: pnpm -r typecheck
       - run: pnpm --filter @platform/api-client test
+      - run: pnpm --filter web test
       - run: node --test scripts/*.test.mjs
       - run: pnpm --filter web build
 

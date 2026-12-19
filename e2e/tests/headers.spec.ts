@@ -35,6 +35,20 @@ test.describe('production security headers', () => {
     });
   }
 
+  // Audit M09: correct headers on a failing API must not pass; the production images serve.
+  test('production API is live and ready through Caddy', async ({ request }) => {
+    const live = await request.get('/api/v1/health/live');
+    expect(live.status()).toBe(200);
+    expect(await live.json()).toMatchObject({ status: 'alive', version: expect.any(String) });
+    const ready = await request.get('/api/v1/health/ready');
+    expect(ready.status()).toBe(200);
+    expect(await ready.json()).toMatchObject({
+      status: 'ready',
+      checks: { database: 'ok', migrations: 'ok' },
+    });
+    expect(ready.headers()['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   test('API CSP denies everything; HTML CSP uses a nonce', async ({ request }) => {
     const api = await request.get('/api/v1/health/live');
     expect(api.headers()['content-security-policy']).toContain("default-src 'none'");

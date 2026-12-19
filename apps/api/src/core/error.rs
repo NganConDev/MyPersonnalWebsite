@@ -8,7 +8,8 @@ use crate::core::telemetry;
 
 pub const PROBLEM_JSON: &str = "application/problem+json";
 
-/// The only error type handlers return. Internal causes are logged, never sent.
+/// The only error type handlers return. Internal causes are neither sent nor logged: cause text
+/// can carry credentials, hosts or user input. Only the reviewed static `context` is logged.
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("not found")]
@@ -17,8 +18,12 @@ pub enum ApiError {
     MethodNotAllowed,
     #[error("request timed out")]
     Timeout,
-    #[error("internal error")]
-    Internal(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("internal error: {context}")]
+    Internal {
+        context: &'static str,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 }
 
 /// RFC 9457 Problem Details, returned as `application/problem+json` for every error.
@@ -38,8 +43,15 @@ pub struct Problem {
 }
 
 impl ApiError {
-    pub fn internal(err: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self::Internal(Box::new(err))
+    /// `context` is a fixed, reviewed description of the failed operation (never user input).
+    pub fn internal(
+        context: &'static str,
+        err: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::Internal {
+            context,
+            source: Box::new(err),
+        }
     }
 
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
@@ -55,7 +67,7 @@ impl ApiError {
                 "Service Unavailable",
                 "timeout",
             ),
-            Self::Internal(_) => (
+            Self::Internal { .. } => (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "Internal Server Error",
                 "internal_error",
@@ -66,8 +78,8 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        if let Self::Internal(cause) = &self {
-            tracing::error!(error = %cause, "internal error");
+        if let Self::Internal { context, .. } = &self {
+            tracing::error!(context = *context, "internal error");
         }
         let (status, title, code) = self.parts();
         let problem = Problem {
@@ -101,7 +113,7 @@ mod tests {
     #[tokio::test]
     async fn internal_error_hides_its_cause() {
         let cause = std::io::Error::other("db password=hunter2 at 10.0.0.5");
-        let res = ApiError::internal(cause).into_response();
+        let res = ApiError::internal("test", cause).into_response();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(res.headers()[header::CONTENT_TYPE], PROBLEM_JSON);
         let body = res.into_body().collect().await.unwrap().to_bytes();

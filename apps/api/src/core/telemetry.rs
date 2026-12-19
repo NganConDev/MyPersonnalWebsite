@@ -77,6 +77,7 @@ pub async fn timeout(req: Request, next: Next) -> Response {
     }
 }
 
+/// Logs the matched route template, never the raw path: path segments can carry user data.
 fn make_span(req: &Request) -> Span {
     let route = req
         .extensions()
@@ -91,7 +92,6 @@ fn make_span(req: &Request) -> Span {
         "request",
         method = %req.method(),
         route,
-        path = %req.uri().path(),
         request_id,
     )
 }

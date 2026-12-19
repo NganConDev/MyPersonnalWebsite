@@ -1,0 +1,4 @@
+# Normal builds use only the committed .sqlx metadata (Principle III, audit M03), even when
+# DATABASE_URL is set for running tests. `cargo sqlx prepare [--check]` overrides this itself.
+[env]
+SQLX_OFFLINE = "true"

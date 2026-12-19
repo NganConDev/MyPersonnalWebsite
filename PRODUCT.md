@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Next.js / React (the user chose this). Hosting is not decided yet.
+Frontend: Next.js, TypeScript and Tailwind CSS. Backend: Rust (Axum, Tokio, SQLx) with PostgreSQL, exposing a REST API described by OpenAPI. Infrastructure: Docker, Caddy and GitHub Actions. The full rules are in `.specify/memory/constitution.md`. Hosting provider is not decided yet.
 
 ## Users
 
@@ -52,7 +52,7 @@ The owner works in both software engineering and AI engineering, and can take a 
 - Task management
 - Document storage, with sharing as needed
 
-**Open decisions:** hosting, authentication provider, where blog content is authored (Markdown/MDX or a CMS), data storage for tasks and documents, which services the dashboard monitors beyond GitHub, and whether documents can be shared through links with people outside the site. The user answered "owner-only" for the private area, so assume no outside access until confirmed.
+**Open decisions:** hosting, authentication provider, where blog content is authored (Markdown/MDX or a CMS), which services the dashboard monitors beyond GitHub, and whether documents can be shared through links with people outside the site. The user answered "owner-only" for the private area, so assume no outside access until confirmed.
 
 ## Brand Commitments
 

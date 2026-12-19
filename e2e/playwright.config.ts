@@ -1,0 +1,26 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Stack tests against a running stack (make up / make prod-up).
+ * TLS verification is never disabled: production mode trusts Caddy's local CA through
+ * NODE_EXTRA_CA_CERTS (make trust), and browser tests run only against the HTTP dev stack.
+ */
+const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:8080';
+
+export default defineConfig({
+  testDir: './tests',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL, trace: 'retain-on-failure' },
+  // Bundled Chromium (CI/Linux). Locally, PW_CHANNEL=chrome uses an installed Chrome where the
+  // bundled browser is unsupported (e.g. macOS 13).
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
+    },
+  ],
+});

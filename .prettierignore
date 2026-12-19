@@ -1,0 +1,14 @@
+node_modules/
+.next/
+target/
+pnpm-lock.yaml
+apps/api/.sqlx/
+specs/
+.specify/
+.claude/
+.gemini/
+playwright-report/
+test-results/
+PRODUCT.md
+DESIGN.md
+.impeccable/

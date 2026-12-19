@@ -1,0 +1,218 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Personal Engineering Platform API",
+    "description": "Errors use RFC 9457 Problem Details (application/problem+json).",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Process liveness. Never touches the database.",
+        "operationId": "getLiveness",
+        "responses": {
+          "200": {
+            "description": "Process is alive",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID, also present in server logs"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID, also present in server logs"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Ready only if the database answers within 1 s and migrations are applied.\nThe body carries enum states only; causes go to logs (research R5).",
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID, also present in server logs"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not ready",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID, also present in server logs"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Correlation ID, also present in server logs"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DatabaseCheck": {
+        "type": "string",
+        "enum": ["ok", "unavailable"]
+      },
+      "Liveness": {
+        "type": "object",
+        "description": "Process liveness.",
+        "required": ["status", "version"],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/LivenessStatus"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "LivenessStatus": {
+        "type": "string",
+        "enum": ["alive"]
+      },
+      "MigrationState": {
+        "type": "string",
+        "description": "State of the startup migrator.",
+        "enum": ["pending", "ok", "failed"]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "RFC 9457 Problem Details, returned as `application/problem+json` for every error.",
+        "required": ["type", "title", "status", "code", "request_id"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable snake_case code."
+          },
+          "detail": {
+            "type": ["string", "null"]
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Equals the `x-request-id` response header."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Always `about:blank` in this version."
+          }
+        }
+      },
+      "Readiness": {
+        "type": "object",
+        "description": "Readiness to serve traffic.",
+        "required": ["status", "checks", "version"],
+        "properties": {
+          "checks": {
+            "$ref": "#/components/schemas/ReadinessChecks"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReadinessStatus"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadinessChecks": {
+        "type": "object",
+        "required": ["database", "migrations"],
+        "properties": {
+          "database": {
+            "$ref": "#/components/schemas/DatabaseCheck"
+          },
+          "migrations": {
+            "$ref": "#/components/schemas/MigrationState"
+          }
+        }
+      },
+      "ReadinessStatus": {
+        "type": "string",
+        "enum": ["ready", "not_ready"]
+      }
+    }
+  }
+}

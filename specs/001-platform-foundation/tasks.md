@@ -366,6 +366,16 @@ creation needs the owner's explicit authorization.
 
 ---
 
+## Outstanding Acceptance (tasks done ≠ feature accepted)
+
+Every task is implemented and verified locally. The feature is **not fully accepted** until these
+are closed (evidence: [acceptance.md](acceptance.md)):
+
+- AT-06, AT-08, AT-09, AT-18, AT-24: need CI runs on GitHub. Blocked: `origin` is **public**, and
+  the push authorization required a private repository.
+- Branch protection requiring `ci-ok`: not configured or verified.
+- Manual VoiceOver check: pending the owner.
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

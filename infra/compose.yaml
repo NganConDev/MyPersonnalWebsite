@@ -17,6 +17,7 @@ services:
       timeout: 3s
       retries: 30
     stop_grace_period: 15s
+    networks: [data]
 
   api:
     build:
@@ -41,6 +42,7 @@ services:
       retries: 30
       start_period: 5s
     stop_grace_period: 15s
+    networks: [data, edge]
 
   web:
     build:
@@ -64,6 +66,7 @@ services:
       retries: 30
       start_period: 5s
     stop_grace_period: 15s
+    networks: [edge]
 
   caddy:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
@@ -86,6 +89,12 @@ services:
       timeout: 3s
       retries: 20
     stop_grace_period: 15s
+    networks: [edge]
+
+# Segmentation (Principle IV): db is reachable only from api; caddy and web never see it.
+networks:
+  edge: {}
+  data: {}
 
 volumes:
   db-data:

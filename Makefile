@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint check
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -117,6 +117,12 @@ ci-lint: ## Lint GitHub Actions workflows (actionlint + shellcheck, in a contain
 	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT_IMAGE) -no-color -oneline
 	node --test scripts/*.test.mjs
 
+compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback only, db isolated
+	@$(COMPOSE) config --format json | node scripts/compose-exposure-cli.mjs 8080
+	@$(DEPS) config --format json | node scripts/compose-exposure-cli.mjs 8080 --deps
+	@$(PROD_ENV) $(PROD) config --format json | node scripts/compose-exposure-cli.mjs 8080,8443
+	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
+
 check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) format:check
 	$(API) cargo fmt --check
@@ -130,3 +136,4 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(MAKE) audit
 	$(MAKE) secrets
 	$(MAKE) ci-lint
+	$(MAKE) compose-check

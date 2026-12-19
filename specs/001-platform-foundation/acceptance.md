@@ -49,8 +49,27 @@ Branch protection is not configured.
 | AT-20 | PASS | `migrations.rs::broken_migration_fails_terminally_and_rolls_back` (`fixture_b` absent and only version 1 recorded). `core::db` tests: transient errors back off 1, 2, 4, then 5 s (capped) and recover; permanent errors are terminal; shutdown stops the retry loop |
 | AT-21 | PASS | `health_ready.rs::assert_no_internals` on the readiness body when the database is unreachable (no `postgres://`, hostname or driver text) |
 | AT-22 | PASS | `shutdown.rs`. Manual: `docker stop` (SIGTERM) on the production API exited **0** in **0.26 s**, logging `shutdown signal received; draining requests`, then `shutdown complete` |
-| AT-23 | PASS | Production `compose ps`: only caddy publishes ports (`127.0.0.1:8080`, `127.0.0.1:8443`). From the host, `nc` to 5432 and 3000 is closed, and `:8080/api/...` reaches Caddy (308), not the API |
+| AT-23 | PASS | Re-verified after network segmentation (see § Production exposure). Resolved production config: only `caddy` has ports (`127.0.0.1:8080`, `127.0.0.1:8443`, each once). Runtime: from the host, 5432 and 3000 are closed; `db` is attached only to `platform_data`; from `web` and `caddy`, `db` does not resolve. `make compose-check` guards this in `make check` and CI |
 | AT-24 | PENDING: remote | Local gate logic passes: `node --test scripts/ci-gate.test.mjs` 11/11 (success, expected skip, unexpected skip, failure, cancelled, failed `changes`, missing job, empty `needs`). `actionlint` 1.7.12 is clean |
+
+## Production exposure (re-verified 2026-12-19)
+
+The Compose files don't use `!override`, which Compose 2.23 doesn't support. Production only adds
+the HTTPS mapping; HTTP comes from the base file. Both bind `${CADDY_PUBLISH_HOST:-127.0.0.1}`.
+
+- `docker compose ... -f infra/compose.prod.yaml config --format json` resolves to: `caddy`
+  ports `[127.0.0.1:8080->8080, 127.0.0.1:8443->8443]`; `api`, `web` and `db` have no ports.
+- Networks: `db` is on `data`; `api` is on `data` and `edge`; `web` and `caddy` are on `edge`.
+- Probes from inside the running production containers: `web -> db:5432` gives ENOTFOUND,
+  `caddy -> db:5432` gives bad address, and `web -> api:8080`, `caddy -> api:8080` and
+  `caddy -> web:3000` are reachable (intended).
+- Regression check: `scripts/compose-exposure.mjs` with 8 `node:test` cases. `make compose-check`
+  checks the resolved dev, deps and production configs; it runs in `make check` and in the CI
+  `stack` job. A probe override that published `api` on `0.0.0.0:8081` and attached `db` to
+  `edge` made it fail with 3 findings (exit 1).
+- After the change: `make e2e-prod` 4/4, `make e2e` 3/3 (outage seen at 52 ms, recovery 10 ms
+  after the database was healthy), and `make check` exit 0 (28 Rust tests, 19 script tests,
+  cargo-deny, pnpm audit and gitleaks all clean).
 
 ## Performance (AT-19)
 

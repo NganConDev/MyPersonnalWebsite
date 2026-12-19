@@ -4,8 +4,8 @@ name: CI
 
 on:
   pull_request:
+  # Every push, on every branch (FR-017).
   push:
-    branches: [main]
   schedule:
     - cron: '0 6 * * 1' # weekly: catch newly published advisories
   workflow_dispatch:
@@ -25,6 +25,10 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-24.04
+    # dorny/paths-filter reads the PR's changed files through the API on pull_request events.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       api: ${{ steps.mode.outputs.full == 'true' || steps.filter.outputs.api == 'true' || steps.filter.outputs.shared == 'true' }}
       web: ${{ steps.mode.outputs.full == 'true' || steps.filter.outputs.web == 'true' || steps.filter.outputs.shared == 'true' }}
@@ -33,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - id: mode
-        # push to main, schedule and manual runs always run everything.
+        # pushes, schedule and manual runs always run everything.
         run: echo "full=${{ github.event_name != 'pull_request' }}" >> "$GITHUB_OUTPUT"
       - id: filter
         if: github.event_name == 'pull_request'
@@ -109,7 +113,6 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable && pnpm install --frozen-lockfile
-      - run: pnpm format:check
       - run: pnpm --filter web lint
       - run: pnpm -r typecheck
       - run: pnpm --filter @platform/api-client test
@@ -131,6 +134,8 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable && pnpm install --frozen-lockfile
+      # Repository-wide formatting runs on every event, independent of the path filters.
+      - run: pnpm format:check
       - run: make contract-check
 
   audit:

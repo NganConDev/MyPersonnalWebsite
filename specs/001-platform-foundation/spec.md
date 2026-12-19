@@ -4,7 +4,13 @@
 
 **Created**: 2026-12-18
 
-**Status**: Draft
+**Status**: Approved, implemented; acceptance open
+
+**Approval record**: The owner approved this specification (with clarification decisions Q1 and
+Q2), then the plan, then the tasks for implementation, in the 2026-12-18 working session. The
+tasks were checked with `/speckit-analyze` before implementation, and its findings were resolved
+in `8341e3e`. Outstanding acceptance: see the "Outstanding Acceptance" section of
+[tasks.md](tasks.md) and [acceptance.md](acceptance.md).
 
 **Input**: User description: "Platform Foundation: monorepo structure; frontend and backend
 applications; database and migrations; REST API with generated contract and client; local

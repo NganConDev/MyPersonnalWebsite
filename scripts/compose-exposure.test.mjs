@@ -11,9 +11,19 @@ const port = (published, host_ip = '127.0.0.1') => ({
 });
 const good = () => ({
   services: {
-    db: { networks: { data: null } },
-    api: { networks: { data: null, edge: null } },
-    web: { networks: { edge: null } },
+    db: {
+      networks: { data: null },
+      environment: {
+        POSTGRES_USER: 'platform',
+        POSTGRES_PASSWORD: 'x',
+        APP_DB_USER: 'platform_app',
+      },
+    },
+    api: {
+      networks: { data: null, edge: null },
+      environment: { DATABASE_URL: 'postgres://platform_app:y@db:5432/platform' },
+    },
+    web: { networks: { edge: null }, environment: { APP_ENV: 'production' } },
     caddy: { networks: { edge: null }, ports: [port(8080), port(8443)] },
   },
 });
@@ -57,4 +67,33 @@ test('db reachable from the edge network fails', () => {
   const c = good();
   c.services.db.networks.edge = null;
   assert.match(check(c).join(), /db networks/);
+});
+
+test('a missing or extra service fails', () => {
+  const missing = good();
+  delete missing.services.db;
+  assert.match(check(missing).join(), /services/);
+  const extra = good();
+  extra.services.adminer = { networks: { data: null } };
+  assert.match(check(extra).join(), /services/);
+});
+test('a changed Caddy target or protocol fails', () => {
+  const c = good();
+  c.services.caddy.ports = [{ ...port(8080), target: 80 }, port(8443)];
+  assert.match(check(c).join(), /target/);
+  const u = good();
+  u.services.caddy.ports = [port(8080), { ...port(8443), protocol: 'udp' }];
+  assert.match(check(u).join(), /protocol/);
+});
+test('web must not receive database variables', () => {
+  const c = good();
+  c.services.web.environment.DATABASE_URL = 'postgres://platform_app:y@db/platform';
+  assert.match(check(c).join(), /web receives database variable/);
+});
+test('the api must not connect as the bootstrap superuser (H04)', () => {
+  const c = good();
+  c.services.api.environment.DATABASE_URL = 'postgres://platform:x@db:5432/platform';
+  const problems = check(c).join();
+  assert.match(problems, /bootstrap/);
+  assert.doesNotMatch(problems, /:x@/, 'never echo credentials');
 });

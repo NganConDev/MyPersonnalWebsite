@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
+.PHONY: help env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -23,13 +23,25 @@ endef
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
-env: ## Create .env from .env.example with generated secrets (never overwrites)
-	@if [ -f .env ]; then echo ".env already exists; leaving it unchanged."; else \
-	  pw=$$(openssl rand -hex 24); \
+env: ## Create .env with generated secrets; on an existing .env only add missing app-role keys
+	@if [ ! -f .env ]; then \
+	  pw=$$(openssl rand -hex 24); apw=$$(openssl rand -hex 24); \
 	  sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$$pw|" \
-	      -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform:$$pw@127.0.0.1:5432/platform|" \
+	      -e "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$$apw|" \
+	      -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/platform|" \
 	      .env.example > .env && chmod 600 .env && \
-	  echo "Created .env (secrets generated locally; not committed)."; fi
+	  echo "Created .env (secrets generated locally; not committed)."; \
+	elif grep -q '^APP_DB_PASSWORD=.' .env; then echo ".env already exists; leaving it unchanged."; \
+	else \
+	  apw=$$(openssl rand -hex 24); db=$$(sed -n 's/^POSTGRES_DB=//p' .env); \
+	  grep -v -e '^APP_DB_USER=' -e '^APP_DB_PASSWORD=' .env \
+	    | sed "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/$$db|" > .env.new && \
+	  printf 'APP_DB_USER=platform_app\nAPP_DB_PASSWORD=%s\n' "$$apw" >> .env.new && \
+	  chmod 600 .env.new && mv .env.new .env && \
+	  echo "Added the least-privilege app role to .env; run 'make db-roles' for an existing volume."; fi
+
+db-roles: .env ## Create or update the app role on an existing db volume (fresh volumes do it at init)
+	$(COMPOSE) exec -T db bash /docker-entrypoint-initdb.d/10-app-role.sh
 
 up-deps: .env ## Start db only, on 127.0.0.1:5432 (native loop and tests)
 	$(call require_free_port,$${DB_PORT:-5432})
@@ -38,8 +50,9 @@ up-deps: .env ## Start db only, on 127.0.0.1:5432 (native loop and tests)
 down: ## Stop every stack container (data volumes kept)
 	$(COMPOSE) -f infra/compose.deps.yaml -f infra/compose.prod.yaml down --remove-orphans
 
-test: ## Backend unit + integration tests (needs make up-deps)
-	$(API) set -a && . ../../.env && set +a && cargo test
+test: ## Backend unit + integration tests (needs make up-deps; bootstrap user: tests create databases)
+	$(API) set -a && . ../../.env && set +a && \
+	  DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@127.0.0.1:$${DB_PORT:-5432}/$$POSTGRES_DB cargo test
 
 sqlx-prepare: ## Refresh committed .sqlx offline query metadata (needs make up-deps)
 	$(API) set -a && . ../../.env && set +a && cargo sqlx prepare -- --all-targets

@@ -9,8 +9,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_DB: ${POSTGRES_DB:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make env}
+      APP_DB_USER: ${APP_DB_USER:?run make env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run make env}
     volumes:
       - db-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
@@ -27,7 +30,8 @@ services:
     image: platform-api:${GIT_SHA:-dev}
     environment:
       APP_ENV: ${APP_ENV:-development}
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Least-privilege application role, never the bootstrap superuser (audit H04).
+      DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       API_BIND_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}

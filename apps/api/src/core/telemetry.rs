@@ -1,9 +1,9 @@
-//! Structured logging, request IDs and request timeouts (research R7).
+//! Structured logging and request IDs (research R7). A leaf: depends on no other core module.
 
 use axum::extract::{MatchedPath, Request};
 use axum::http::HeaderValue;
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use tower_http::classify::{ServerErrorsAsFailures, SharedClassifier};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::{Level, Span};
@@ -12,7 +12,6 @@ use tracing_subscriber::fmt::MakeWriter;
 use uuid::Uuid;
 
 use crate::config::LogFormat;
-use crate::core::error::ApiError;
 
 pub const REQUEST_ID_HEADER: &str = "x-request-id";
 
@@ -67,14 +66,6 @@ pub async fn request_id(mut req: Request, next: Next) -> Response {
     let mut res = REQUEST_ID.scope(id, next.run(req)).await;
     res.headers_mut().insert(REQUEST_ID_HEADER, header);
     res
-}
-
-/// Bounds every request; a timeout is reported as a Problem response.
-pub async fn timeout(req: Request, next: Next) -> Response {
-    match tokio::time::timeout(crate::REQUEST_TIMEOUT, next.run(req)).await {
-        Ok(res) => res,
-        Err(_) => ApiError::Timeout.into_response(),
-    }
 }
 
 /// Logs the matched route template, never the raw path: path segments can carry user data.

@@ -14,7 +14,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::core::db::MigrationStatus;
-use crate::core::{error, telemetry};
+use crate::core::{error, telemetry, timeout};
 
 /// Build version: short git SHA injected at build time, `dev` otherwise.
 pub const VERSION: &str = match option_env!("GIT_SHA") {
@@ -52,7 +52,7 @@ pub fn build_app(state: AppState) -> Router {
         .fallback(error::not_found)
         .method_not_allowed_fallback(error::method_not_allowed)
         .with_state(state)
-        .layer(axum::middleware::from_fn(telemetry::timeout))
+        .layer(axum::middleware::from_fn(timeout::timeout))
         .layer(telemetry::trace_layer())
         .layer(axum::middleware::from_fn(telemetry::request_id))
 }

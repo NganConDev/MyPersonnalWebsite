@@ -57,3 +57,36 @@ test('maps network failure to unavailable', async () => {
   });
   assert.deepEqual(await api.getReadiness(), { kind: 'unavailable' });
 });
+
+// Audit M06: only documented responses reach `ok`; everything else is `unavailable`.
+const UNDOCUMENTED: Array<[string, typeof fetch]> = [
+  ['an undocumented 502 JSON body', respond(502, {})],
+  ['a 200 body missing required fields', respond(200, { status: 'ready', version: 'dev' })],
+  ['a 200 body with an unknown status', respond(200, { ...readiness('ready'), status: 'maybe' })],
+  ['a 200 non-JSON body', respond(200, readiness('ready'), 'text/html')],
+  ['a 503 that is not a readiness body', respond(503, { message: 'upstream down' })],
+  ['a malformed problem body', respond(500, { oops: true }, 'application/problem+json')],
+];
+for (const [name, fetchImpl] of UNDOCUMENTED) {
+  test(`maps ${name} to unavailable`, async () => {
+    const api = createApiClient(BASE, { fetch: fetchImpl });
+    assert.deepEqual(await api.getReadiness(), { kind: 'unavailable' });
+  });
+}
+
+test('liveness rejects a documented-looking body on an undocumented status', async () => {
+  const api = createApiClient(BASE, { fetch: respond(503, { status: 'alive', version: 'dev' }) });
+  assert.deepEqual(await api.getLiveness(), { kind: 'unavailable' });
+});
+
+test('a stalled upstream becomes unavailable within the deadline', async () => {
+  const stalled: typeof fetch = (input) =>
+    new Promise((_, reject) => {
+      const signal = (input as Request).signal;
+      signal.addEventListener('abort', () => reject(signal.reason));
+    });
+  const api = createApiClient(BASE, { fetch: stalled, timeoutMs: 50 });
+  const started = Date.now();
+  assert.deepEqual(await api.getReadiness(), { kind: 'unavailable' });
+  assert.ok(Date.now() - started < 1000, 'deadline not applied');
+});

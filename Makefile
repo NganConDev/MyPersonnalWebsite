@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check check
+.PHONY: help env up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -58,8 +58,18 @@ contract-check: contract ## Fail if the committed contract or client is stale
 dev-api: .env ## Run the API natively against make up-deps (http://127.0.0.1:8080)
 	$(API) set -a && . ../../.env && set +a && API_BIND_ADDR=127.0.0.1:8080 LOG_FORMAT=pretty cargo run
 
+# Native web gets only web variables (Principle II, audit H01): .env is never sourced, and
+# database variables inherited from the caller's shell are removed.
+DB_VARS := DATABASE_URL POSTGRES_PASSWORD POSTGRES_USER POSTGRES_DB APP_DB_USER APP_DB_PASSWORD
+WEB_ENV = env $(addprefix -u ,$(DB_VARS)) APP_ENV=$$(sed -n 's/^APP_ENV=//p' .env) \
+	API_INTERNAL_URL=http://127.0.0.1:8080 NEXT_TELEMETRY_DISABLED=1
+
 dev-web: .env ## Run Next.js natively (http://localhost:3000) against make dev-api
-	set -a && . ./.env && set +a && API_INTERNAL_URL=http://127.0.0.1:8080 NEXT_TELEMETRY_DISABLED=1 $(PNPM) --filter web dev
+	$(WEB_ENV) $(PNPM) --filter web dev
+
+web-env-check: .env ## Fail if the native web launcher would pass any database variable
+	@DATABASE_URL=leak POSTGRES_PASSWORD=leak $(WEB_ENV) node -e \
+	  'const l=process.argv.slice(1).filter(k=>k in process.env); if(l.length){console.error("web env leaks: "+l.join(", "));process.exit(1)} console.log("web env: no database variables")' $(DB_VARS)
 
 up: .env ## Build and start the full stack at http://localhost:8080
 	$(call require_free_port,8080)
@@ -137,3 +147,4 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(MAKE) secrets
 	$(MAKE) ci-lint
 	$(MAKE) compose-check
+	$(MAKE) web-env-check

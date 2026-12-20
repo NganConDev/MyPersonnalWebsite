@@ -71,3 +71,38 @@ test('both schemes define every semantic role and pass contrast without rounding
       );
   }
 });
+
+test('appearance accepts only a single valid choice and expires on schedule', async () => {
+  assert.ok(existsSync(new URL('preferences.ts', dir)), 'appearance preference support missing');
+  const { readPreference, preferenceCookie, savePreference } =
+    await import('./features/design-system/preferences.ts');
+  for (const value of [undefined, '', 'Dark', 'light; other=1', 'auto'])
+    assert.equal(readPreference('appearance', value), 'system');
+  assert.equal(readPreference('appearance', 'dark'), 'dark');
+  assert.equal(readPreference('appearance', 'dark', 'dark'), 'system');
+  assert.equal(
+    preferenceCookie('appearance', 'dark', new URL('https://example.org')),
+    'ds_appearance=dark; Max-Age=31536000; Path=/; SameSite=Lax; Secure',
+  );
+  assert.equal(preferenceCookie('appearance', 'invalid', new URL('https://example.org')), null);
+  assert.equal(preferenceCookie('appearance', 'light', new URL('http://example.org')), null);
+  assert.doesNotMatch(
+    preferenceCookie('appearance', 'system', new URL('http://localhost')) ?? 'Secure',
+    /Secure|Domain/,
+  );
+  assert.doesNotThrow(() =>
+    savePreference('appearance', 'light', {
+      location: new URL('http://localhost'),
+      set cookie(_s: string) {
+        throw Error('denied');
+      },
+    }),
+  );
+  const css = readFileSync(new URL('tokens.css', dir), 'utf8');
+  assert.match(css, /color-scheme:\s*light dark/);
+  for (const mode of ['light', 'dark'])
+    assert.match(
+      css,
+      new RegExp(`data-mode=['"]${mode}['"]\\]\\s*\\{\\s*color-scheme:\\s*${mode};`),
+    );
+});

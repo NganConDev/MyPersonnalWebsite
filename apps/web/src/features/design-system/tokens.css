@@ -1,4 +1,14 @@
+.ds[data-mode='light'] {
+  color-scheme: light;
+}
+.ds[data-mode='dark'] {
+  color-scheme: dark;
+}
+
 .ds {
+  color-scheme: light dark;
+  background-color: var(--ds-canvas);
+  color: var(--ds-text);
   --ds-light-canvas: #faf8f2;
   --ds-dark-canvas: #181c19;
   --ds-canvas: light-dark(var(--ds-light-canvas), var(--ds-dark-canvas));

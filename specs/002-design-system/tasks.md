@@ -39,9 +39,9 @@ Checkpoint — complete token sets and licensed, reproducible local fonts.
 **US3 · P1** · FR-005, FR-008 · SC-003, SC-005.
 Checkpoint — validate the state transitions in isolation. Browser proof follows in T015–T016.
 
-- [ ] T006 [US3] Test invalid, duplicate, missing and denied choices, expiration, cookie attributes, device changes and fixed overrides in `apps/web/src/design-system.test.ts`. After T004.
-- [ ] T007 [US3] Implement the validated cookie policy and failure-safe appearance selection in `apps/web/src/features/design-system/preferences.ts` per [data-model.md](data-model.md#stored-preferences) `Stored preferences.ds_appearance` and [data-model.md](data-model.md#appearance) `Appearance.Selected mode`. After T006.
-- [ ] T008 [US3] Implement [data-model.md](data-model.md#appearance) `Appearance.Effective palette` in `apps/web/src/features/design-system/tokens.css` using root attributes, color-scheme and a System media override. Prevent page color transitions. Pass mode and CSS role checks. After T007.
+- [X] T006 [US3] Test invalid, duplicate, missing and denied choices, expiration, cookie attributes, device changes and fixed overrides in `apps/web/src/design-system.test.ts`. After T004.
+- [X] T007 [US3] Implement the validated cookie policy and failure-safe appearance selection in `apps/web/src/features/design-system/preferences.ts` per [data-model.md](data-model.md#stored-preferences) `Stored preferences.ds_appearance` and [data-model.md](data-model.md#appearance) `Appearance.Selected mode`. After T006.
+- [X] T008 [US3] Implement [data-model.md](data-model.md#appearance) `Appearance.Effective palette` in `apps/web/src/features/design-system/tokens.css` using root attributes, color-scheme and a System media override. Prevent page color transitions. Pass mode and CSS role checks. After T007.
 
 **Commit** T006–T008 `feat(web): resolve and persist appearance preferences`.
 

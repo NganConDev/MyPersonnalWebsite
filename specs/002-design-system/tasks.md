@@ -69,10 +69,10 @@ T015–T016 `feat(web): connect appearance controls without theme flash`.
 **US1 · P1 and US4 · P2** · FR-001, FR-002, FR-009 · SC-001, SC-004.
 Checkpoint — activate each primitive in isolation on the guarded specimen.
 
-- [ ] T017 [US1] Add failing semantic role, tab order, visible focus, button activation, disabled, feedback, target size and reduced-motion checks in `e2e/tests/design-system.spec.ts`. After T016.
-- [ ] T018 [P] [US1] Implement native heading levels, caption, code, reading column, container, section and rule in `apps/web/src/features/design-system/components/Typography.tsx` and `components/Layout.tsx`. Cover long Vietnamese lines and wrapping. After T017.
-- [ ] T019 [P] [US4] Implement native links, two button variants and localized feedback states in `apps/web/src/features/design-system/components/Actions.tsx` and `components/Feedback.tsx`. Use semantic classes, non-color cues, forced colors and disabled explanations. After T017.
-- [ ] T020 [US4] Mount real keyboard-operable examples in `apps/web/src/features/design-system/showcase/Components.tsx` on the existing guarded page. Pass T017 in both palettes without introducing duplicate IDs or landmarks. After T018, T019.
+- [X] T017 [US1] Add failing semantic role, tab order, visible focus, button activation, disabled, feedback, target size and reduced-motion checks in `e2e/tests/design-system.spec.ts`. After T016.
+- [X] T018 [P] [US1] Implement native heading levels, caption, code, reading column, container, section and rule in `apps/web/src/features/design-system/components/Typography.tsx` and `components/Layout.tsx`. Cover long Vietnamese lines and wrapping. After T017.
+- [X] T019 [P] [US4] Implement native links, two button variants and localized feedback states in `apps/web/src/features/design-system/components/Actions.tsx` and `components/Feedback.tsx`. Use semantic classes, non-color cues, forced colors and disabled explanations. After T017.
+- [X] T020 [US4] Mount real keyboard-operable examples in `apps/web/src/features/design-system/showcase/Components.tsx` on the existing guarded page. Pass T017 in both palettes without introducing duplicate IDs or landmarks. After T018, T019.
 
 **Commit** T017–T020 `feat(web): add accessible editorial primitives`.
 

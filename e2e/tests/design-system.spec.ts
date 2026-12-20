@@ -140,3 +140,24 @@ test('storage failure leaves appearance usable on the page', async ({ page }) =>
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
 });
+
+test('primitives have usable states, actions and cues', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/en/dev/design-system#components');
+  await expect(page.locator('.number')).toHaveText(['01', '02', '03']);
+  const group = page.locator('[aria-labelledby="components"]');
+  const action = group.getByRole('button', { name: 'Show example' });
+  await expect(action).toBeVisible();
+  await action.focus();
+  await expect(action).toHaveCSS('outline-style', 'solid');
+  await expect(action).toHaveCSS('transition-duration', '0s');
+  expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press('Enter');
+  await expect(group.getByRole('status')).toContainText('Example shown');
+  await group.getByRole('button', { name: 'Reset' }).click();
+  await expect(group.getByRole('status')).toBeEmpty();
+  await expect(group.getByRole('button', { name: 'Unavailable' })).toBeDisabled();
+  for (const label of ['Error', 'Warning', 'Success'])
+    await expect(group.getByText(label, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCount(1);
+});

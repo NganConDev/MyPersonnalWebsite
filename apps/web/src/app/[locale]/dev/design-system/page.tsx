@@ -1,3 +1,5 @@
+import { Section, Container, ReadingColumn } from '@/features/design-system/components/Layout';
+import { Components } from '@/features/design-system/showcase/Components';
 import { Appearance } from '@/features/design-system/shell/Appearance';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -34,13 +36,34 @@ export default async function Preview({ params }: Props) {
         />
       </header>
       <main>
-        <h1>{copy.title}</h1>
-        <p lang={intro.lang}>{intro.text}</p>
-        {sections.map((id) => (
-          <h2 key={id} id={id} tabIndex={-1}>
-            {copy[id]}
-          </h2>
-        ))}
+        <Container>
+          <ReadingColumn>
+            <h1>{copy.title}</h1>
+            <p lang={intro.lang}>{intro.text}</p>
+          </ReadingColumn>
+          {sections.map((id, index) => (
+            <Section key={id} id={id} index={index} title={copy[id]}>
+              {id === 'components' && (
+                <Components
+                  labels={{
+                    show: copy.show,
+                    reset: copy.reset,
+                    shown: copy.shown,
+                    disabled: copy.disabled,
+                    reason: copy.reason,
+                    success: copy.success,
+                    error: copy.error,
+                    warning: copy.warning,
+                    successText: copy.successText,
+                    errorText: copy.errorText,
+                    warningText: copy.warningText,
+                    typography: copy.typography,
+                  }}
+                />
+              )}
+            </Section>
+          ))}
+        </Container>
       </main>
     </>
   );

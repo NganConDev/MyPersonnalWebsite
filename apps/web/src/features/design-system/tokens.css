@@ -1,0 +1,79 @@
+.ds {
+  --ds-light-canvas: #faf8f2;
+  --ds-dark-canvas: #181c19;
+  --ds-canvas: light-dark(var(--ds-light-canvas), var(--ds-dark-canvas));
+  --ds-light-surface: #f1efe7;
+  --ds-dark-surface: #212823;
+  --ds-surface: light-dark(var(--ds-light-surface), var(--ds-dark-surface));
+  --ds-light-text: #232621;
+  --ds-dark-text: #f1efe6;
+  --ds-text: light-dark(var(--ds-light-text), var(--ds-dark-text));
+  --ds-light-muted: #5b6159;
+  --ds-dark-muted: #b5bdb3;
+  --ds-muted: light-dark(var(--ds-light-muted), var(--ds-dark-muted));
+  --ds-light-accent: #20543e;
+  --ds-dark-accent: #97d1af;
+  --ds-accent: light-dark(var(--ds-light-accent), var(--ds-dark-accent));
+  --ds-light-emphasis: #153d2d;
+  --ds-dark-emphasis: #b5e5c7;
+  --ds-emphasis: light-dark(var(--ds-light-emphasis), var(--ds-dark-emphasis));
+  --ds-light-on-accent: #ffffff;
+  --ds-dark-on-accent: #13241b;
+  --ds-on-accent: light-dark(var(--ds-light-on-accent), var(--ds-dark-on-accent));
+  --ds-light-rule: #dad9cf;
+  --ds-dark-rule: #3a433c;
+  --ds-rule: light-dark(var(--ds-light-rule), var(--ds-dark-rule));
+  --ds-light-border: #757c72;
+  --ds-dark-border: #869288;
+  --ds-border: light-dark(var(--ds-light-border), var(--ds-dark-border));
+  --ds-light-error: #96352d;
+  --ds-dark-error: #ffaba3;
+  --ds-error: light-dark(var(--ds-light-error), var(--ds-dark-error));
+  --ds-light-success: #266044;
+  --ds-dark-success: #9bd8b0;
+  --ds-success: light-dark(var(--ds-light-success), var(--ds-dark-success));
+  --ds-light-warning: #784b0a;
+  --ds-dark-warning: #f1c477;
+  --ds-warning: light-dark(var(--ds-light-warning), var(--ds-dark-warning));
+  --ds-disabled-text: var(--ds-muted);
+  --ds-disabled-surface: var(--ds-surface);
+  --ds-disabled-border: var(--ds-border);
+  --ds-focus: var(--ds-accent);
+  --ds-outline: 2px solid var(--ds-focus);
+  --ds-offset: 3px;
+  --ds-radius: 4px;
+  --ds-edge: 1px;
+  --ds-target: 44px;
+  --ds-space-4: 0.25rem;
+  --ds-space-8: 0.5rem;
+  --ds-space-12: 0.75rem;
+  --ds-space-16: 1rem;
+  --ds-space-24: 1.5rem;
+  --ds-space-32: 2rem;
+  --ds-space-48: 3rem;
+  --ds-space-64: 4rem;
+  --ds-space-96: 6rem;
+  --ds-measure: 64ch;
+  --ds-width: 72rem;
+  --ds-gutter: clamp(1rem, 4vw, 3rem);
+  --ds-section: clamp(3rem, 6vw, 6rem);
+  --ds-font-title: 500 clamp(2.25rem, 5.1vw, 4rem)/1.18 var(--editorial, Georgia, serif);
+  --ds-font-heading: 500 clamp(1.75rem, 3.3vw, 2.5rem)/1.25 var(--editorial, Georgia, serif);
+  --ds-font-subheading: 600 clamp(1.25rem, 2vw, 1.5rem)/1.4 var(--sans, sans-serif);
+  --ds-font-body: 400 clamp(1.0625rem, 1.6vw, 1.125rem)/1.65 var(--sans, sans-serif);
+  --ds-font-article: 400 clamp(1.125rem, 2vw, 1.25rem)/1.65 var(--editorial, Georgia, serif);
+  --ds-font-control: 500 1rem/1.5 var(--sans, sans-serif);
+  --ds-font-caption: 400 0.875rem/1.5 var(--sans, sans-serif);
+  --ds-font-code: 400 0.875rem/1.55 var(--mono, monospace);
+  --ds-duration: 120ms;
+  --ds-disclosure: 180ms;
+  --ds-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds {
+    --ds-duration: 0s;
+    --ds-disclosure: 0s;
+    scroll-behavior: auto;
+  }
+}

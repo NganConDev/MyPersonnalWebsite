@@ -25,10 +25,10 @@ code. Preserve all foundation behavior, security, tooling and gates.
 **Setup and foundation** · FR-001, FR-008, FR-009 · SC-001, SC-002, SC-004, SC-005.
 Checkpoint — complete token sets and licensed, reproducible local fonts.
 
-- [ ] T001 Confirm the pinned environment, clean baseline, existing status and security checks using `specs/002-design-system/quickstart.md`. Record original build identity and root assets in the local evidence log. After approval.
-- [ ] T002 [P] Write failing role parity, missing-token, hardcoded-color and unrounded pair-contrast tests in `apps/web/src/design-system.test.ts` against `DESIGN.md`. After T001.
+- [X] T001 Confirm the pinned environment, clean baseline, existing status and security checks using `specs/002-design-system/quickstart.md`. Record original build identity and root assets in the local evidence log. After approval.
+- [X] T002 [P] Write failing role parity, missing-token, hardcoded-color and unrounded pair-contrast tests in `apps/web/src/design-system.test.ts` against `DESIGN.md`. After T001.
 - [ ] T003 [P] Establish failing asset checks against R3 for missing notices, file hashes, Vietnamese NFC/NFD and printable ASCII in `apps/web/src/features/design-system/fonts/README.md`. Record how to run the offline verification. After T001.
-- [ ] T004 [P] Define scoped palette aliases, all feedback, focus, border and disabled roles, type, space, measure, corners and motion in `apps/web/src/features/design-system/tokens.css`. Expose needed Tailwind aliases and verify T002. After T002.
+- [X] T004 [P] Define scoped palette aliases, all feedback, focus, border and disabled roles, type, space, measure, corners and motion in `apps/web/src/features/design-system/tokens.css`. Expose needed Tailwind aliases and verify T002. After T002.
 - [ ] T005 [P] Package three verified self-hosted variable WOFF2 faces, license texts and provenance in `apps/web/src/features/design-system/fonts/`. Configure `fonts/index.ts` with swap, fallbacks and preloading off. Decode the actual files and pass T003. After T003.
 
 **Commits** T002 + T004 `feat(web): define semantic design tokens` and T003 + T005

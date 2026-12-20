@@ -1,3 +1,6 @@
+import { previewEnabled, previewOrigin } from './features/design-system/access';
+import { localized } from './features/design-system/locales/location';
+import { readPreference } from './features/design-system/preferences';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -28,13 +31,34 @@ export function proxy(request: NextRequest) {
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const path = request.nextUrl.pathname;
+  const entry = path === '/dev/design-system';
+  const preview = entry || /^\/(en|vi)\/dev\/design-system$/.test(path);
+  let response: NextResponse;
+  if (preview && !previewEnabled()) {
+    response = new NextResponse(null, { status: 404 });
+  } else if (entry) {
+    const lang = readPreference(
+      'language',
+      ...request.cookies.getAll('ds_language').map((c) => c.value),
+    );
+    response = NextResponse.redirect(
+      new URL(localized(lang) + request.nextUrl.search, previewOrigin(request.headers)),
+      307,
+    );
+  } else {
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+  }
+  if (preview) response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('Content-Security-Policy', csp);
   return response;
 }
 
 export const config = {
   matcher: [
+    '/dev/design-system',
+    '/en/dev/design-system',
+    '/vi/dev/design-system',
     {
       source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
       missing: [

@@ -87,3 +87,14 @@
     scroll-behavior: auto;
   }
 }
+.ds .os-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .ds .os-dark {
+    display: inline;
+  }
+  .ds .os-light {
+    display: none;
+  }
+}

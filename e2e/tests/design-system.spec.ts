@@ -66,3 +66,77 @@ test('language links survive unavailable storage', async ({ page }) => {
   await page.goto('/dev/design-system');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
+
+for (const os of ['light', 'dark'] as const) {
+  test('first paint, hydration and live choices on ' + os, async ({ page, context, baseURL }) => {
+    const colors = { light: 'rgb(250, 248, 242)', dark: 'rgb(24, 28, 25)' };
+    const other = os === 'dark' ? 'light' : 'dark';
+    await page.emulateMedia({ colorScheme: os });
+    const violations: string[] = [];
+    page.on('console', (msg) => {
+      if (/hydration|content.security.policy|refused to/i.test(msg.text()))
+        violations.push(msg.text());
+    });
+    for (const mode of ['system', 'light', 'dark'] as const) {
+      await context.addCookies([{ url: baseURL ?? '', name: 'ds_appearance', value: mode }]);
+      let release = () => {};
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route('**/*.js*', async (route) => {
+        await hold;
+        await route.continue();
+      });
+      await page.goto('/en/dev/design-system', { waitUntil: 'commit' });
+      const root = page.locator('html');
+      const initial = colors[mode === 'system' ? os : mode];
+      try {
+        await expect(root).toHaveAttribute('data-mode', mode);
+        await expect(root).toHaveCSS('background-color', initial);
+        await page.evaluate(() => {
+          const frames: string[] = [];
+          const read = () => {
+            frames.push(getComputedStyle(document.documentElement).backgroundColor);
+            if (frames.length < 180) requestAnimationFrame(read);
+          };
+          Object.assign(window, { frames002: frames });
+          read();
+        });
+      } finally {
+        release();
+      }
+      await page.waitForLoadState('networkidle');
+      await page.unroute('**/*.js*');
+      await expect(page.getByRole('radio', { name: new RegExp('^' + mode, 'i') })).toBeChecked();
+      expect(
+        await page.evaluate(() => Array.from(new Set(Reflect.get(window, 'frames002')))),
+      ).toEqual([initial]);
+      await page.emulateMedia({ colorScheme: other });
+      await expect(root).toHaveCSS('background-color', colors[mode === 'system' ? other : mode]);
+      await page.emulateMedia({ colorScheme: os });
+      await expect(root).toHaveCSS('background-color', initial);
+    }
+    await page.getByRole('radio', { name: /Light/ }).check();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+    await page.getByRole('link', { name: 'Tiếng Việt' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+    await page.getByRole('radio', { name: /Hệ thống/ }).check();
+    await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
+    expect(violations).toEqual([]);
+  });
+}
+test('storage failure leaves appearance usable on the page', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(document, 'cookie', {
+      set() {
+        throw Error('blocked');
+      },
+    }),
+  );
+  await page.goto('/en/dev/design-system');
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
+});

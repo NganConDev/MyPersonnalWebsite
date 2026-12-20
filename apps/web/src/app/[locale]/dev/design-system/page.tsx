@@ -1,6 +1,7 @@
+import { Appearance } from '@/features/design-system/shell/Appearance';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { previewLocale, previewOrigin } from '@/features/design-system/access';
+import { previewLocale, previewOrigin, initialAppearance } from '@/features/design-system/access';
 import { dictionaries, message } from '@/features/design-system/locales/messages';
 import { sections, localized } from '@/features/design-system/locales/location';
 import { LanguageSwitch } from '@/features/design-system/shell/LanguageSwitch';
@@ -27,6 +28,10 @@ export default async function Preview({ params }: Props) {
     <>
       <header>
         <LanguageSwitch locale={locale} label={copy.language} />
+        <Appearance
+          initial={await initialAppearance()}
+          labels={{ system: copy.system, light: copy.light, dark: copy.dark, mode: copy.mode }}
+        />
       </header>
       <main>
         <h1>{copy.title}</h1>

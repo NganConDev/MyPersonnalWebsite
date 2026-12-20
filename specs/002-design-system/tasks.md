@@ -3,7 +3,7 @@
 **Inputs** [Approved spec](spec.md) · [Plan](plan.md) · [State model](data-model.md) ·
 [Browser contract](contracts/README.md) · [Research](research.md) · [Validation guide](quickstart.md)
 
-**Status** Proposed implementation tasks. No implementation is authorized by this list.
+**Status** Owner approved all 42 tasks for local implementation on 2026-12-20.
 Work on `002-design-system`. Keep task documentation in its own commit before
 code. Preserve all foundation behavior, security, tooling and gates.
 

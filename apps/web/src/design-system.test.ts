@@ -106,3 +106,32 @@ test('appearance accepts only a single valid choice and expires on schedule', as
       new RegExp(`data-mode=['"]${mode}['"]\\]\\s*\\{\\s*color-scheme:\\s*${mode};`),
     );
 });
+
+test('locale preference and links honor explicit routes, raw query and fragment', async () => {
+  const { readPreference, preferenceCookie } =
+    await import('./features/design-system/preferences.ts');
+  assert.equal(readPreference('language', 'vi'), 'vi');
+  for (const v of [undefined, 'VI', 'zz', '//elsewhere'])
+    assert.equal(readPreference('language', v), 'en');
+  assert.equal(readPreference('language', 'vi', 'en'), 'en');
+  assert.equal(
+    preferenceCookie('language', 'vi', new URL('http://127.0.0.1')),
+    'ds_language=vi; Max-Age=31536000; Path=/dev/design-system; SameSite=Lax',
+  );
+  const { localized, validLocale } = await import('./features/design-system/locales/location.ts');
+  const link = new URL('https://example.org/en/dev/design-system?q=1&q=%2F%20#components');
+  assert.equal(localized('vi', link), '/vi/dev/design-system?q=1&q=%2F%20#components');
+  assert.equal(validLocale('fr'), false);
+});
+test('translation keys, placeholders and fallback language', async () => {
+  assert.ok(existsSync(new URL('locales/en.ts', dir)));
+  const { en } = await import('./features/design-system/locales/en.ts');
+  const { vi } = await import('./features/design-system/locales/vi.ts');
+  const { message } = await import('./features/design-system/locales/messages.ts');
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(vi).sort());
+  for (const [key, value] of Object.entries(vi)) {
+    assert.ok(value.trim(), key);
+    assert.deepEqual(value.match(/\{\w+\}/g), en[key as keyof typeof en].match(/\{\w+\}/g));
+  }
+  assert.deepEqual(message({}, 'title', 'vi'), { text: en.title, lang: 'en' });
+});

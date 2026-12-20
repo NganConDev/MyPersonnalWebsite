@@ -1,0 +1,18 @@
+export const en = {
+  name: 'Design system',
+  title: 'Reading in two languages',
+  intro: 'Switch languages and check how the headings wrap.',
+  typography: 'Typography',
+  color: 'Color',
+  components: 'Components',
+  skip: 'Skip to content',
+  back: 'Back to top',
+  menu: 'Menu',
+  close: 'Close menu',
+  nav: 'Sections',
+  language: 'Language',
+  mode: 'Appearance',
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+};

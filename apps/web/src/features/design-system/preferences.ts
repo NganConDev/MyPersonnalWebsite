@@ -1,10 +1,16 @@
 export const modes = ['system', 'light', 'dark'] as const;
 export type Mode = (typeof modes)[number];
+export const languages = ['en', 'vi'] as const;
 const preferences = {
+  language: { choices: languages, path: '/dev/design-system' },
   appearance: { choices: modes, path: '/' },
 };
 type Key = keyof typeof preferences;
 
+export function readPreference<K extends Key>(
+  key: K,
+  ...values: (string | undefined)[]
+): (typeof preferences)[K]['choices'][number];
 export function readPreference(key: Key, ...values: (string | undefined)[]) {
   const { choices } = preferences[key];
   return choices.find((choice) => values.length === 1 && choice === values[0]) ?? choices[0];

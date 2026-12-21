@@ -16,3 +16,5 @@ specs/
 **/test-results/
 *.log
 .DS_Store
+# Owner drafts never enter an image (Feature 003 R3).
+**/content.local/

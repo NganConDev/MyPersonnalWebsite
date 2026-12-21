@@ -4,6 +4,9 @@
 !.env.example
 .local/
 
+# Owner drafts and unapproved personal assets (Feature 003 R3). Never commit.
+apps/web/content.local/
+
 # Build outputs
 target/
 node_modules/

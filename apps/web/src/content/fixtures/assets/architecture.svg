@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400">
+  <style>rect{fill:#fff;stroke:#4b5d78;stroke-width:2}text{font:20px sans-serif;fill:#172b4d;text-anchor:middle}.f{stroke:#0866d9;stroke-width:2;fill:none;marker-end:url(#a)}</style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0866d9"/></marker></defs>
+  <rect x="40" y="160" width="200" height="80" rx="6"/><text x="140" y="207">Browser</text>
+  <rect x="380" y="160" width="200" height="80" rx="6"/><text x="480" y="207">Web server</text>
+  <rect x="720" y="60" width="200" height="80" rx="6"/><text x="820" y="107">API</text>
+  <rect x="720" y="260" width="200" height="80" rx="6"/><text x="820" y="307">Database</text>
+  <path class="f" d="M240 200H372"/><path class="f" d="M580 190L712 110"/><path class="f" d="M820 140V252"/>
+</svg>

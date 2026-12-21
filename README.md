@@ -26,7 +26,8 @@ CI). No product features yet.
 ```sh
 make env    # creates .env from .env.example with a generated database password (never overwrites)
 make up     # builds and starts db, api, web and caddy; waits until all are healthy
-open http://localhost:8080
+open http://localhost:8080        # redirects to /en or /vi (the site_language cookie)
+open http://localhost:8080/status # the foundation status page (development and test only)
 ```
 
 Only Caddy publishes a port, and only on `127.0.0.1`. If a port is taken, `make up` names the
@@ -44,6 +45,22 @@ The host trust store is never modified.
 Every command, the acceptance tests and the performance workload are documented in
 [`specs/001-platform-foundation/quickstart.md`](specs/001-platform-foundation/quickstart.md).
 `make help` lists the targets and `make check` runs every local quality gate.
+
+## Public portfolio
+
+The public site lives at `/{en,vi}`: Home, About, Experience, Projects with case studies,
+Résumé and Contact. `/` redirects to the visitor's saved language, defaulting to English. The
+foundation status page moved from `/` to `/status` and still returns 404 in production.
+
+- Content is typed data in `apps/web/src/content/`. Development and test render the fictional
+  "Alex Example" fixtures. Production renders only owner-approved content, so until it exists
+  every public page returns 404. The owner workflow is in
+  [`apps/web/CONTENT.md`](apps/web/CONTENT.md).
+- `make check` includes the content check. `make release-check` is the release gate. It fails
+  until owner content, D4 and `SITE_URL` are in place.
+- Validation, visual baselines, Lighthouse and exclusion runs:
+  [`specs/003-public-portfolio/quickstart.md`](specs/003-public-portfolio/quickstart.md).
+  Evidence: [`acceptance.md`](specs/003-public-portfolio/acceptance.md).
 
 ## Design system
 

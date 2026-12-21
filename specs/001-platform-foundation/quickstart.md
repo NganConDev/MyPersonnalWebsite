@@ -35,7 +35,7 @@ C = CI job, M = manual script.
 | ID | Covers | Level | Pass condition |
 |---|---|---|---|
 | AT-01 | US1.1, SC-001 | M | Fresh clone → `make env && make up` → all 4 services `healthy`. Measured: under 10 min cold, under 2 min warm |
-| AT-02 | US1.2 | E | `/` shows readiness `ready`, fetched server-side through the generated client |
+| AT-02 | US1.2 | E | `/status` (formerly `/`) shows readiness `ready`, fetched server-side through the generated client |
 | AT-03 | US1.3, SC-005 | E+M | `docker compose stop db`: `/health/ready` returns 503 `not_ready` within 10 s, `/health/live` still returns 200, and the page shows a degraded state. After `start db`, it returns 200 within 10 s without restarting the API |
 | AT-04 | US1.4, FR-006 | I | The fixture migration set applies once and in order. Readiness shows `pending` until the migrator completes |
 | AT-05 | US2.1 | I | The generated document has both paths, the 200/503 readiness responses, the `Problem` schema and the `x-request-id` header |
@@ -50,7 +50,7 @@ C = CI job, M = manual script.
 | AT-14 | US5.1, SC-007 | I | A response's `x-request-id` equals the ID in its log line. An invalid incoming ID is replaced |
 | AT-15 | US5.2–3 | I | A forced internal error and an unknown route return `application/problem+json` with `code` and `request_id`, and no cause in the body |
 | AT-16 | FR-016 | I | A log capture of a request with a body and an `Authorization` header contains neither |
-| AT-17 | Principle V | E | axe finds no violations on `/` |
+| AT-17 | Principle V | E | axe finds no violations on `/status` (formerly `/`) |
 | AT-18 | SC-003 | C | `ci.yml` total wall time under 15 min on a warm cache (median of 3 runs) |
 | AT-19 | SC-004 | M | `make perf` p95 under 50 ms (see below) |
 | AT-20 | R5 | I | A broken fixture migration gives state `failed`, readiness 503 and liveness 200, with no retries after the failure and the schema unchanged. An unreachable database stays `pending` and recovers on its own |
@@ -78,5 +78,5 @@ C = CI job, M = manual script.
 
 ## Manual accessibility checks (Principle V)
 
-On `/`, check keyboard focus order and visibility, the screen-reader reading of the status
+On `/status` (formerly `/`), check keyboard focus order and visibility, the screen-reader reading of the status
 (VoiceOver), and reflow at 320 px. Record the results in the pull request.

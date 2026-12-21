@@ -43,8 +43,9 @@ environment. Health endpoints must be unchanged.
 ## 4. Visual baselines
 
 Use the pinned container command from the
-[snapshot README](../../e2e/tests/design-system-visual.spec.ts-snapshots/README.md)
-with `portfolio-visual`. There are 64 references: 8 templates × en, vi × light, dark
+[snapshot README](../../e2e/tests/design-system-visual.spec.ts-snapshots/README.md),
+with `portfolio-visual` in place of `design-system-visual`. References are stored in
+`e2e/tests/portfolio-visual.spec.ts-snapshots/`. There are 64 references: 8 templates × en, vi × light, dark
 × 390, 1,440. Review the first images, then compare twice with zero differing
 pixels. The Feature 002 suite's 27 references must still match.
 
@@ -54,6 +55,15 @@ Run the Feature 002 harness (`DESIGN_PERF=1`) on the public templates, and
 Lighthouse ([R10](research.md#r10-lighthouse-budgets)) on the production image with
 development access. Apply constitution V to every template in both languages.
 Record environment limitations exactly, as Feature 002 did.
+
+```sh
+DESIGN_PERF=1 PW_CHANNEL=chrome corepack pnpm --filter e2e test design-system-performance
+node e2e/tests/portfolio-lighthouse.mjs --self-test           # budget check rejects a bad fixture
+node e2e/tests/portfolio-lighthouse.mjs http://localhost:8080  # writes e2e/test-results/lighthouse/
+```
+
+Lighthouse scores SEO without `is-crawlable`, because non-production pages are `noindex`.
+INP is gated by the harness; Lighthouse records Total Blocking Time as context only.
 
 ## 6. Test and production exclusion
 
@@ -67,7 +77,9 @@ mode must show:
 - `/status` and the preview return 404
 - the foundation production suites pass
 
-This is local production verification only.
+This is local production verification only. It proves that nothing unapproved is
+exposed, not that the site is ready. Pass the exported CA explicitly
+(`curl --cacert .local/caddy-root.crt`) and never install it into the host trust store.
 
 ## 6b. Release validation
 

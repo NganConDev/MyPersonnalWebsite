@@ -168,8 +168,8 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 10: Documentation and final acceptance
 
-- [ ] T036 Document the `/status` move in `README.md`, `specs/001-platform-foundation/quickstart.md` and a dated note in `specs/001-platform-foundation/acceptance.md`. Document the content workflow in `apps/web/CONTENT.md`, and the release validation versus local verification in `specs/003-public-portfolio/quickstart.md`.
-- [ ] T037 Run `make check`, all browser suites, both visual suites and the exclusion runs on the final revision. Map every scenario and SC-001 to SC-006 to evidence in `specs/003-public-portfolio/acceptance.md`. Mark SC-001 (moderated test), SC-003 on real content, SC-004 (screen reader) and the release gate as pending owner input. Carry forward Feature 002 T032, CI and branch protection. Depends on T035, T036.
+- [X] T036 Document the `/status` move in `README.md`, `specs/001-platform-foundation/quickstart.md` and a dated note in `specs/001-platform-foundation/acceptance.md`. Document the content workflow in `apps/web/CONTENT.md`, and the release validation versus local verification in `specs/003-public-portfolio/quickstart.md`.
+- [X] T037 Run `make check`, all browser suites, both visual suites and the exclusion runs on the final revision. Map every scenario and SC-001 to SC-006 to evidence in `specs/003-public-portfolio/acceptance.md`. Mark SC-001 (moderated test), SC-003 on real content, SC-004 (screen reader) and the release gate as pending owner input. Carry forward Feature 002 T032, CI and branch protection. Depends on T035, T036.
 
 **Commit**: T036–T037 `docs(spec): record 003-public-portfolio acceptance`.
 

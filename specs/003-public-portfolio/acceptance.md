@@ -149,3 +149,66 @@ The first artifact scan found two traces: the fixture trace glob was serialized
 into `required-server-files.json` and `server.js`. Fixed: release builds no longer
 name the fixture folder. The rescan was clean. In the release image the runtime
 `fixtures/index.ts` is the `null` stub, and the fixture assets are absent.
+
+## Phase 10 — Final technical acceptance (T036, T037)
+
+Final revision, the commit containing this section. Runs on fixture content:
+
+- `make check` passes: Rust format, clippy and tests, the sqlx offline check, web lint,
+  typechecks, and unit tests (12 API client, 44 web, 26 scripts).
+- The development browser suite passes 108 tests. The 99 skipped are production-only
+  or the gated visual and performance suites.
+  - In the first full pass, `degraded` and the `design-system` outage test failed
+    because `COMPOSE_PROJECT_NAME` was missing from the shell. With it set, both pass.
+  - One run made right after a container restart had two failures. They passed on
+    rerun, and the activation test passed 12 of 12 under parallel stress.
+- `make e2e-prod` passes 18 tests, and the production probes show no fixture text.
+- Visual: 64 of 64 portfolio references and Feature 002's 25 tests (27 references)
+  pass with zero differing pixels.
+
+### Scenario evidence
+
+| Scenario | Evidence |
+| --- | --- |
+| US1.1 Name, role and positioning in the resolved language, no placeholders | `portfolio-home` first screen at 390 px, placeholder scan; `portfolio-routing` root redirect by cookie |
+| US1.2 Featured work, experience summary, contact in order | `portfolio-home` block order and the closing contact region |
+| US1.3 Link preview with localized title, description and share image | `seo.test.ts` (Open Graph and Twitter; a share image becomes `og:image` with a large card); `portfolio-seo` head checks. A real share image is owner input (TC09) |
+| US2.1 Featured projects first | `portfolio-projects` ordering |
+| US2.2 Case study sections | `portfolio-projects` full and short case studies |
+| US2.3 No case study, no detail link | `portfolio-projects` list and 404 |
+| US2.4 Media with alt text and dimensions, no layout shift | `portfolio-projects` image attributes, decode and CLS < 0.01; `/media` allow-list and headers |
+| US3.1 Roles in reverse chronological order with details | `portfolio-experience` |
+| US3.2 Education | `portfolio-experience` `#education` |
+| US3.3 Skills grouped, linked to evidence, no ratings | `portfolio-home` About test; `portfolio-experience` evidence landing |
+| US3.4 View and download the résumé | `portfolio-resume` headers, inline and attachment; `resume.test.ts` filenames |
+| US3.5 One-language résumé labeled as a fallback | `portfolio-resume` Vietnamese fallback and `hreflang` |
+| US4.1 Contact on every page | `portfolio-contact` masthead check; `portfolio-a11y` one activation from every page |
+| US4.2 Channel and response time | `portfolio-contact` |
+| US4.3 Verified social links only | `portfolio-contact`; `seo.test.ts` (`sameAs` drops unverified links) |
+| US4.4 Copyable address with confirmation | `portfolio-contact` copy and status region; works without JavaScript |
+| US5.1 Language switch keeps the equivalent route | `portfolio-shell` (route, query and fragment kept, choice saved) |
+| US5.2 Untranslated content omitted, not machine-translated | `validate.test.ts` and `load.test.ts` (`omit`, localization rules) |
+| US5.3 Language, alternates and canonical declared | `portfolio-seo`; `seo.test.ts` |
+| US6.1 Sitemap of every public page in both languages | `seo.test.ts`; `portfolio-seo` (production: empty) |
+| US6.2 Unique localized title and description | `portfolio-seo` uniqueness across templates |
+| US6.3 Localized 404 | `portfolio-routing`, `portfolio-shell`, `portfolio-seo` |
+
+### Success criteria
+
+| Criterion | Status |
+| --- | --- |
+| SC-001 Name, role and contact within 5 s at 390 px | Technical support verified (first-screen test). **Pending owner**: the moderated test with real content (TC10) |
+| SC-002 Résumé in two activations, contact in one | **Met**: `portfolio-a11y`, every page at 390 and 1,440 px |
+| SC-003 Lighthouse and Core Web Vitals budgets | **Met on fixtures** (Phase 9 tables). **Pending owner**: rerun on real content at the release gate |
+| SC-004 WCAG 2.2 AA automated, keyboard and reflow | **Met**: `portfolio-a11y` and axe in every portfolio suite. **Pending**: the manual screen-reader pass per template |
+| SC-005 Published facts trace to verified entries; bad builds fail | **Met** for the mechanism: release-mode check, production `publishable()` filtering, release dry run and scan. No owner content exists yet |
+| SC-006 Sitemap, canonical, alternates and share metadata; nothing private discoverable | **Met** on fixtures and in local production (robots, sitemap, 404s). Canonical URLs on `SITE_URL` are verified at the release gate |
+
+### Still pending
+
+- Owner content TC01–TC10, D4 (displayed name), `SITE_URL`, and a passing
+  `make release-check`.
+- Manual screen-reader pass per template (SC-004) and the moderated SC-001 check.
+- Carried forward from Feature 002: T032 (manual screen-reader checks), remote
+  acceptance, GitHub-hosted CI and branch protection on `main`.
+- Nothing has been pushed, merged or deployed.

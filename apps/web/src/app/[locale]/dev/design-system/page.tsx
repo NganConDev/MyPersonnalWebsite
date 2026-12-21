@@ -1,5 +1,5 @@
 import { Specimens, Palette } from '@/features/design-system/showcase/Specimens';
-import { Shell } from '@/features/design-system/shell/Shell';
+import { PreviewShell } from '@/features/design-system/shell/Shell';
 import { Section } from '@/features/design-system/components/Layout';
 import { Components } from '@/features/design-system/showcase/Components';
 import type { Metadata } from 'next';
@@ -27,7 +27,7 @@ export default async function Preview({ params }: Props) {
   const copy = dictionaries[locale];
   const mode = await initialAppearance();
   return (
-    <Shell locale={locale} mode={mode}>
+    <PreviewShell locale={locale} mode={mode}>
       {sections.map((id) => (
         <Section key={id} id={id} title={copy[id]}>
           {id === 'typography' && <Specimens locale={locale} />}
@@ -57,6 +57,6 @@ export default async function Preview({ params }: Props) {
           )}
         </Section>
       ))}
-    </Shell>
+    </PreviewShell>
   );
 }

@@ -1,17 +1,24 @@
 import { notFound } from 'next/navigation';
 
-import { content } from '@/content';
 import { localize } from '@/content/load';
-import { validLocale } from '@/features/design-system/locales/location';
+import { Heading, ReadingColumn, validLocale } from '@/features/design-system';
+import { site } from '@/features/portfolio/site';
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
-  const profile = content().set.profile;
-  if (!validLocale(locale) || !profile) notFound();
+  if (!validLocale(locale)) notFound();
+  const profile = site(locale).set.profile;
+  if (!profile) notFound();
   const name = localize(profile.name, locale);
+  const positioning = localize(profile.positioning, locale);
   return (
-    <main>
-      <h1 lang={name.lang}>{name.text}</h1>
-    </main>
+    <ReadingColumn>
+      <div className="opening">
+        <Heading level={1}>
+          <span lang={name.lang}>{name.text}</span>
+        </Heading>
+        <p lang={positioning.lang}>{positioning.text}</p>
+      </div>
+    </ReadingColumn>
   );
 }

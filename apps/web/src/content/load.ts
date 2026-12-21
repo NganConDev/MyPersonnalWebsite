@@ -14,7 +14,7 @@ import {
   type Locale,
   type Period,
   type Text,
-} from './schema.ts';
+} from './model.ts';
 
 export type AppEnv = 'development' | 'test' | 'production';
 export type Sources = {

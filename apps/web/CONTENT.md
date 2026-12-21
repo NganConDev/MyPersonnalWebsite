@@ -12,7 +12,7 @@ shows it. See `specs/003-public-portfolio/plan.md` §2 and §11.
 ## Draft to published
 
 1. Write drafts in `content.local/content.json`. It has the shape of `ContentSet` in
-   `src/content/schema.ts`. Put files in `content.local/assets/` and reference them as
+   `src/content/model.ts`. Put files in `content.local/assets/` and reference them as
    `local/<name>`.
 2. Run `corepack pnpm --filter web content:sanitize <image>` on every raster image. It
    re-encodes the image and drops EXIF, GPS and XMP metadata.

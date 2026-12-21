@@ -342,6 +342,35 @@
 .ds .menu {
   display: none;
 }
+/* Feature 003: the one primary action, a link styled as the primary button. */
+.ds a.action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ds a.primary:is(:hover, :active) {
+  background: var(--ds-emphasis);
+  border-color: var(--ds-emphasis);
+}
+.ds .reach.compact {
+  display: none;
+}
+.ds .identity a {
+  text-decoration: none;
+}
+.ds .identity a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds .cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ds-space-24);
+}
+.ds .sample {
+  padding-bottom: var(--ds-space-32);
+}
 .ds .opening {
   padding-block: var(--ds-section);
 }
@@ -363,6 +392,13 @@
 @media (width < 75rem) {
   .ds .masthead {
     gap: var(--ds-space-8);
+  }
+  .ds .reach.wide {
+    display: none;
+  }
+  .ds .reach.compact {
+    display: inline-flex;
+    margin-inline-start: auto;
   }
   .ds .index {
     flex: 1 0 100%;

@@ -12,7 +12,7 @@ import {
   type Media,
   type Period,
   type Text,
-} from './schema.ts';
+} from './model.ts';
 
 export type Issue = {
   rule: 1 | 2 | 3 | 4 | 5 | 6 | 7;

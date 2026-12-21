@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { fixtures } from '../src/content/fixtures/index.ts';
 import { checkLinks } from '../src/content/links.ts';
 import { published } from '../src/content/published/index.ts';
-import type { ContentSet } from '../src/content/schema.ts';
+import type { ContentSet } from '../src/content/model.ts';
 import { trackedFileIssues, validate, type Issue } from '../src/content/validate.ts';
 
 const app = fileURLToPath(new URL('../', import.meta.url));

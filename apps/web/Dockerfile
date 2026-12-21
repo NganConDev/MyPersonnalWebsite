@@ -17,7 +17,7 @@ ARG CONTENT_RELEASE=0
 ARG SITE_URL=
 RUN if [ "$CONTENT_RELEASE" = 1 ]; then \
       rm -r apps/web/src/content/fixtures && mkdir apps/web/src/content/fixtures && \
-      printf '%s\n' "import type { ContentSet } from '../schema.ts';" \
+      printf '%s\n' "import type { ContentSet } from '../model.ts';" \
         'export const fixtures: ContentSet | null = null;' > apps/web/src/content/fixtures/index.ts && \
       find apps/web/src -name '*.test.ts' -delete && \
       SITE_URL="$SITE_URL" pnpm --filter web content:check --release --no-git; \

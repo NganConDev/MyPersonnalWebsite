@@ -1,21 +1,52 @@
 'use client';
+import { usePathname } from 'next/navigation';
+
 import { localized, type Locale } from '../locales/location';
 import { languages, savePreference } from '../preferences';
 const names = { en: 'English', vi: 'Tiếng Việt' };
-export function LanguageSwitch({ locale, label }: { locale: Locale; label: string }) {
+
+/**
+ * `preview`: the design-system specimen (ds_language, Feature 002).
+ * `site`: the public site (site_language, Feature 003). Links go to the equivalent route, or
+ * to that language's home when the page is not available there (`unavailable`).
+ */
+export function LanguageSwitch({
+  locale,
+  label,
+  scope = 'preview',
+  unavailable = [],
+}: {
+  locale: Locale;
+  label: string;
+  scope?: 'preview' | 'site';
+  unavailable?: string[];
+}) {
+  const pathname = usePathname();
+  const route = (lang: Locale) => {
+    if (scope === 'preview') return localized(lang);
+    const rest = /^\/(en|vi)(\/.*)?$/.exec(pathname)?.[2];
+    if (rest === undefined) return '/' + lang;
+    const target = '/' + lang + rest;
+    return unavailable.includes(target) ? '/' + lang : target;
+  };
   return (
     <div role="group" aria-label={label} className="languages">
       {languages.map((lang) => (
         <a
           key={lang}
-          href={localized(lang)}
+          href={route(lang)}
           lang={lang}
           hrefLang={lang}
           aria-current={lang === locale ? 'page' : undefined}
           onClick={(event) => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.currentTarget.href = localized(lang, window.location);
-            savePreference('language', lang);
+            const keep = window.location.search + window.location.hash;
+            event.currentTarget.href =
+              scope === 'preview'
+                ? localized(lang, window.location)
+                : route(lang) +
+                  (route(lang) === '/' + lang && pathname !== '/' + locale ? '' : keep);
+            savePreference(scope === 'preview' ? 'language' : 'site', lang);
           }}
         >
           {names[lang]}

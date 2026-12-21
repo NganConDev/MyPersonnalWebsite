@@ -1,15 +1,29 @@
 'use client';
+import { usePathname } from 'next/navigation';
 import { type ReactNode, useRef, useState, useEffect, useSyncExternalStore } from 'react';
-import type { Copy } from '../locales/messages';
-import { sections } from '../locales/location';
 
 function subscribe(listener: () => void) {
   window.addEventListener('hashchange', listener);
   return () => window.removeEventListener('hashchange', listener);
 }
-type Labels = Pick<Copy, 'nav' | 'menu' | (typeof sections)[number]>;
-export function Navigation({ labels, children }: { labels: Labels; children: ReactNode }) {
+
+/** `#section` items mark the current section; path items mark the current page. */
+export type NavItem = { href: string; label: string };
+
+export function Navigation({
+  labels,
+  items,
+  action,
+  children,
+}: {
+  labels: { nav: string; menu: string };
+  items: NavItem[];
+  /** The one primary action: beside the menu button when compact, after the links when wide. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
   const fragment = useSyncExternalStore(
     subscribe,
     () => location.hash.slice(1),
@@ -45,8 +59,13 @@ export function Navigation({ labels, children }: { labels: Labels; children: Rea
       narrow.removeEventListener('change', resize);
     };
   }, []);
+  const current = (href: string) => {
+    if (href.startsWith('#')) return fragment === href.slice(1) ? 'location' : undefined;
+    return pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined;
+  };
   return (
     <>
+      {action && <span className="reach compact">{action}</span>}
       <button
         ref={toggle}
         type="button"
@@ -60,17 +79,13 @@ export function Navigation({ labels, children }: { labels: Labels; children: Rea
       </button>
       <div id="index" ref={panel} className="index">
         <nav aria-label={labels.nav}>
-          {sections.map((id) => (
-            <a
-              key={id}
-              href={'#' + id}
-              aria-current={fragment === id ? 'location' : undefined}
-              onClick={() => setOpen(false)}
-            >
-              {labels[id]}
+          {items.map(({ href, label }) => (
+            <a key={href} href={href} aria-current={current(href)} onClick={() => setOpen(false)}>
+              {label}
             </a>
           ))}
         </nav>
+        {action && <span className="reach wide">{action}</span>}
         {children}
       </div>
     </>

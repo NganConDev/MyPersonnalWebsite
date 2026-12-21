@@ -7,7 +7,7 @@ import { cache } from 'react';
 import { fixtures } from './fixtures/index.ts';
 import { select, type AppEnv } from './load.ts';
 import { published } from './published/index.ts';
-import type { ContentSet } from './schema.ts';
+import type { ContentSet } from './model.ts';
 
 /** Server entry: the content set for this process's environment (plan §2). */
 export const appEnv = (): AppEnv => {

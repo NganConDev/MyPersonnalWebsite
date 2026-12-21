@@ -3,7 +3,7 @@
  * `fixture: true`, the loader never reads this module in production, and release images
  * replace it with a stub (apps/web/Dockerfile, CONTENT_RELEASE=1).
  */
-import type { ContentSet, Item, Media, Project } from '../schema.ts';
+import type { ContentSet, Item, Media, Project } from '../model.ts';
 
 const f = { status: 'verified', approvedOn: '2026-12-01', fixture: true } as const satisfies Item;
 const checkedOn = '2026-12-01';

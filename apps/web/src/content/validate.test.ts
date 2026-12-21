@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { fixtures } from './fixtures/index.ts';
-import type { ContentSet } from './schema.ts';
+import type { ContentSet } from './model.ts';
 import { trackedFileIssues, validate, type Options } from './validate.ts';
 
 const dir = new URL('./', import.meta.url);

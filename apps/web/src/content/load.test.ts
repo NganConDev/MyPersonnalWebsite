@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { fixtures } from './fixtures/index.ts';
 import { byRecency, featuredFirst, localize, select, shown } from './load.ts';
-import { emptySet, type ContentSet } from './schema.ts';
+import { emptySet, type ContentSet } from './model.ts';
 
 const verified = { status: 'verified', approvedOn: '2026-12-20' } as const;
 function published(): ContentSet {

@@ -56,6 +56,8 @@ export const en = {
   copy: 'Copy address',
   copied: 'Address copied.',
   copyFailed: 'Copy failed. Select the address instead.',
+  email: 'Email',
+  external: 'external site',
   profiles: 'Profiles',
   english: 'English',
   vietnamese: 'Vietnamese',

@@ -36,5 +36,28 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // 003A: Lucide is drawn from path data in one module, so no Lucide runtime ships (research R2).
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/features/design-system/icons/index.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'openapi-fetch', message: 'Use @platform/api-client.' }],
+          patterns: [
+            {
+              group: ['@platform/api-client/*', '**/schema', '**/schema.d.ts'],
+              message: 'Import API types from @platform/api-client only.',
+            },
+            {
+              group: ['lucide-react', 'lucide-react/*'],
+              message: 'Use <Icon> from features/design-system/icons.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
 ]);

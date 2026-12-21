@@ -741,3 +741,49 @@
 .ds .opening .facts {
   margin-top: var(--ds-space-32);
 }
+
+/* Icons and tooltips (Feature 003A, DESIGN.md: Icons). */
+.ds .icon {
+  inline-size: 1.125em;
+  block-size: 1.125em;
+  flex: none;
+  vertical-align: -0.2em;
+}
+.ds .with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+.ds .has-tip {
+  position: relative;
+}
+.ds .tip {
+  display: none;
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding-block-end: var(--ds-space-4);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.ds .tip > span {
+  display: block;
+  padding: var(--ds-space-4) var(--ds-space-8);
+  border-radius: var(--ds-radius);
+  background: var(--ds-text);
+  color: var(--ds-canvas);
+  font: var(--ds-font-caption);
+}
+.ds .has-tip:is(:hover, :focus-visible) > .tip,
+.ds .has-tip > .tip:hover {
+  display: block;
+}
+.ds .has-tip[data-tip-off] > .tip {
+  display: none;
+}
+@media (forced-colors: active) {
+  .ds .tip > span {
+    border: 1px solid CanvasText;
+  }
+}

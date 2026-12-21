@@ -44,3 +44,12 @@ test('DESIGN.md lists the same inventory', () => {
   ].map((m) => `${m[1]}:${m[2]}:${m[3]}`);
   assert.deepEqual(rows.sort(), entries.map(([n, c]) => `${n}:${c.lucide}:${c.label}`).sort());
 });
+
+test('every inventory icon module exports its path data (not a deprecated alias)', async () => {
+  for (const [name, c] of entries) {
+    const mod = (await import(`lucide-react/icons/${c.lucide}`)) as {
+      __iconData?: { node?: unknown[] };
+    };
+    assert.ok(mod.__iconData?.node?.length, `${name}: lucide-react/icons/${c.lucide}`);
+  }
+});

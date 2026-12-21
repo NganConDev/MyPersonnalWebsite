@@ -32,7 +32,11 @@ export const inventory = {
   ResumeDownload: { lucide: 'download', label: 'visible', labelKey: 'portfolio.download' },
   Copy: { lucide: 'copy', label: 'icon-only', labelKey: 'portfolio.copy' },
   Copied: { lucide: 'check', label: 'visible', labelKey: 'portfolio.copied' },
-  CopyFailed: { lucide: 'circle-alert', label: 'visible', labelKey: 'portfolio.copyFailed' },
+  CopyFailed: {
+    lucide: 'circle-exclamation-point',
+    label: 'visible',
+    labelKey: 'portfolio.copyFailed',
+  },
   Email: { lucide: 'at-sign', label: 'visible', labelKey: 'portfolio.email' },
   External: { lucide: 'arrow-up-right', label: 'visible', labelKey: 'portfolio.external' },
   BackToTop: { lucide: 'arrow-up', label: 'visible', labelKey: 'portfolio.back' },

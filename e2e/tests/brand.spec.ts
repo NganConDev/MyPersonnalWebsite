@@ -14,6 +14,8 @@ test('brand files are served with the right types', async ({ request }) => {
     ['/brand/icon-192.png', 'image/png'],
     ['/brand/icon-512.png', 'image/png'],
     ['/brand/maskable-512.png', 'image/png'],
+    ['/brand/lockup.png', 'image/png'],
+    ['/brand/lockup-dark.png', 'image/png'],
     ['/manifest.webmanifest', 'application/manifest+json'],
   ]) {
     const res = await request.get(path);

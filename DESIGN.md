@@ -209,32 +209,48 @@ check the wide layout for heading wrap and line length.
   - closes with Escape;
   - never holds the only copy of information.
 
+- **Placement** — Primary navigation links show text only in the wide masthead, which keeps
+  it on one row. The compact menu list shows their icons. The Contact action, the language
+  group and the menu button keep their icons at every width.
+  - With "Nguyễn Nam Khánh" in the masthead, the row fits from about 1,440 px. Narrower, the
+    preferences wrap onto a second masthead row, as the Masthead rule allows.
+  - The full lockup is served at `/brand/lockup.png` and `/brand/lockup-dark.png`, which the
+    preview page uses as its specimen.
+
+### Text reductions
+
+| Where                        | Before (en / vi)                                                        | After                                                                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                              | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
+| Wide masthead                | "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối" beside each radio | Monitor, sun and moon icons. The text stays as each radio's name and tooltip; the compact menu shows it                     |
+| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                      | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
+
 ### Icon inventory
 
-| Concept          | Lucide               | Label     | Text key                  |
-| ---------------- | -------------------- | --------- | ------------------------- |
-| `Home`           | `house`              | visible   | `portfolio.homeTitle`     |
-| `Projects`       | `folder-kanban`      | visible   | `portfolio.projects`      |
-| `Experience`     | `briefcase-business` | visible   | `portfolio.experience`    |
-| `About`          | `user-round`         | visible   | `portfolio.about`         |
-| `Contact`        | `mail`               | visible   | `portfolio.contact`       |
-| `Resume`         | `file-text`          | visible   | `portfolio.resume`        |
-| `Menu`           | `menu`               | visible   | `ds.menu`                 |
-| `Close`          | `x`                  | visible   | `ds.menu`                 |
-| `Language`       | `languages`          | visible   | `ds.language`             |
-| `ThemeLight`     | `sun`                | icon-only   | `ds.light`                |
-| `ThemeDark`      | `moon`               | icon-only   | `ds.dark`                 |
-| `ThemeSystem`    | `monitor`            | icon-only   | `ds.system`               |
-| `ResumeView`     | `eye`                | visible   | `portfolio.view`          |
-| `ResumeDownload` | `download`           | visible   | `portfolio.download`      |
-| `Copy`           | `copy`               | icon-only | `portfolio.copy`          |
-| `Copied`         | `check`              | visible   | `portfolio.copied`        |
-| `CopyFailed`     | `circle-alert`       | visible   | `portfolio.copyFailed`    |
-| `Email`          | `at-sign`            | visible   | `portfolio.email`         |
-| `External`       | `arrow-up-right`     | visible   | `portfolio.external`      |
-| `BackToTop`      | `arrow-up`           | visible   | `portfolio.back`          |
-| `Role`           | `id-card`            | visible   | `portfolio.role`          |
-| `Period`         | `calendar-days`      | visible   | `portfolio.period`        |
-| `Team`           | `users-round`        | visible   | `portfolio.team`          |
-| `Technologies`   | `layers`             | visible   | `portfolio.technologies`  |
-| `NotFound`       | `search-x`           | visible   | `portfolio.notFoundTitle` |
+| Concept          | Lucide                     | Label     | Text key                  |
+| ---------------- | -------------------------- | --------- | ------------------------- |
+| `Home`           | `house`                    | visible   | `portfolio.homeTitle`     |
+| `Projects`       | `folder-kanban`            | visible   | `portfolio.projects`      |
+| `Experience`     | `briefcase-business`       | visible   | `portfolio.experience`    |
+| `About`          | `user-round`               | visible   | `portfolio.about`         |
+| `Contact`        | `mail`                     | visible   | `portfolio.contact`       |
+| `Resume`         | `file-text`                | visible   | `portfolio.resume`        |
+| `Menu`           | `menu`                     | visible   | `ds.menu`                 |
+| `Close`          | `x`                        | visible   | `ds.menu`                 |
+| `Language`       | `languages`                | visible   | `ds.language`             |
+| `ThemeLight`     | `sun`                      | icon-only | `ds.light`                |
+| `ThemeDark`      | `moon`                     | icon-only | `ds.dark`                 |
+| `ThemeSystem`    | `monitor`                  | icon-only | `ds.system`               |
+| `ResumeView`     | `eye`                      | visible   | `portfolio.view`          |
+| `ResumeDownload` | `download`                 | visible   | `portfolio.download`      |
+| `Copy`           | `copy`                     | icon-only | `portfolio.copy`          |
+| `Copied`         | `check`                    | visible   | `portfolio.copied`        |
+| `CopyFailed`     | `circle-exclamation-point` | visible   | `portfolio.copyFailed`    |
+| `Email`          | `at-sign`                  | visible   | `portfolio.email`         |
+| `External`       | `arrow-up-right`           | visible   | `portfolio.external`      |
+| `BackToTop`      | `arrow-up`                 | visible   | `portfolio.back`          |
+| `Role`           | `id-card`                  | visible   | `portfolio.role`          |
+| `Period`         | `calendar-days`            | visible   | `portfolio.period`        |
+| `Team`           | `users-round`              | visible   | `portfolio.team`          |
+| `Technologies`   | `layers`                   | visible   | `portfolio.technologies`  |
+| `NotFound`       | `search-x`                 | visible   | `portfolio.notFoundTitle` |

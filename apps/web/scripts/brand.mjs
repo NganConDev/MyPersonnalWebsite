@@ -196,6 +196,10 @@ export async function build() {
     'public/brand/maskable-512.png': await fit(512, 360, TILE),
   };
   for (const h of MARK_HEIGHTS) files[`public/brand/mark-${h}.png`] = await scaled(h);
+  // Full lockup for branding surfaces (the specimen; later the share image), 2x of 240 px wide.
+  const lockupAt = (b) => sharp(b).resize({ width: 480, kernel: 'lanczos3' }).png(png).toBuffer();
+  files['public/brand/lockup.png'] = await lockupAt(lockup);
+  files['public/brand/lockup-dark.png'] = await lockupAt(lockupDark);
 
   // Legibility sheet (TC01): favicon sizes on both canvases, magnified 4× without smoothing.
   const cells = [];

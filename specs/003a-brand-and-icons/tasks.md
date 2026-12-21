@@ -104,14 +104,14 @@ Commit `feat(web): add icons to public navigation, actions and facts`.
 
 ## Phase 5: User Story 3 — Documentation (P3)
 
-- [ ] T016 [US3] Update DESIGN.md with:
+- [X] T016 [US3] Update DESIGN.md with:
   - a Brand section covering provenance (AI-assisted, owner-approved), the variants, clear space,
     minimum size and misuse rules;
   - the icon inventory table, which T003 checks;
   - the sizes, stroke and labelling rules;
   - the tooltip behaviour;
   - the before and after text reductions.
-- [ ] T017 [US3] Show the logo variants and the icon set in both themes on the design-system
+- [X] T017 [US3] Show the logo variants and the icon set in both themes on the design-system
   preview page (`features/design-system`).
 
 ★ **Checkpoint D**: commit `docs(design): document the NNK brand and icon system`.

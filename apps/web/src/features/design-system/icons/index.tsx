@@ -15,7 +15,7 @@ import * as Eye from 'lucide-react/icons/eye';
 import * as Download from 'lucide-react/icons/download';
 import * as Copy from 'lucide-react/icons/copy';
 import * as Check from 'lucide-react/icons/check';
-import * as CircleAlert from 'lucide-react/icons/circle-alert';
+import * as CircleExclamationPoint from 'lucide-react/icons/circle-exclamation-point';
 import * as AtSign from 'lucide-react/icons/at-sign';
 import * as ArrowUpRight from 'lucide-react/icons/arrow-up-right';
 import * as ArrowUp from 'lucide-react/icons/arrow-up';
@@ -52,7 +52,7 @@ const data: Record<IconName, IconData> = {
   ResumeDownload: (Download as unknown as IconModule).__iconData,
   Copy: (Copy as unknown as IconModule).__iconData,
   Copied: (Check as unknown as IconModule).__iconData,
-  CopyFailed: (CircleAlert as unknown as IconModule).__iconData,
+  CopyFailed: (CircleExclamationPoint as unknown as IconModule).__iconData,
   Email: (AtSign as unknown as IconModule).__iconData,
   External: (ArrowUpRight as unknown as IconModule).__iconData,
   BackToTop: (ArrowUp as unknown as IconModule).__iconData,
@@ -63,8 +63,13 @@ const data: Record<IconName, IconData> = {
   NotFound: (SearchX as unknown as IconModule).__iconData,
 };
 
+/** Every concept this module can draw, in inventory order (for the design-system specimen). */
+export const iconNames = Object.keys(data) as IconName[];
+
 /** A decorative icon: hidden from assistive technology; size and colour come from CSS. */
 export function Icon({ name, className }: { name: IconName; className?: string }) {
+  const icon = data[name];
+  if (!icon?.node) throw new Error(`Icon: no path data for ${String(name)}`);
   return (
     <svg
       className={className ? `icon ${className}` : 'icon'}
@@ -77,7 +82,7 @@ export function Icon({ name, className }: { name: IconName; className?: string }
       aria-hidden="true"
       focusable="false"
     >
-      {data[name].node.map(([tag, attrs]) => createElement(tag, attrs))}
+      {icon.node.map(([tag, attrs]) => createElement(tag, attrs))}
     </svg>
   );
 }

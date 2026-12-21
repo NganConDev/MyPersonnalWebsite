@@ -44,6 +44,8 @@ test('every listed output is produced, and the build is reproducible', async () 
     'public/brand/icon-192.png',
     'public/brand/icon-512.png',
     'public/brand/maskable-512.png',
+    'public/brand/lockup.png',
+    'public/brand/lockup-dark.png',
     'src/brand/generated/lockup.png',
     'src/brand/generated/lockup-dark.png',
     'src/brand/generated/sheet.png',

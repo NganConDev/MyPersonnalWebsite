@@ -10,6 +10,14 @@
       "sha256": "37f1827a994fed8ebc0f50e16052580c44cede14d35c728fac1fb6193c018a78",
       "bytes": 57844
     },
+    "public/brand/lockup-dark.png": {
+      "sha256": "796253a2a3eb232dc1830b6a99e3a7179c939602dd81a0cd437b8c12a55bf155",
+      "bytes": 75158
+    },
+    "public/brand/lockup.png": {
+      "sha256": "f34a11d5520a7141b10ab2a0026acd65cf83e8d2df2cf816aaa39ce2918e7c86",
+      "bytes": 79795
+    },
     "public/brand/mark-28.png": {
       "sha256": "83fbbcea4b7d386924ada7aea3e0d0736a11cef03b07cbe5d1cf4255b8a41452",
       "bytes": 3325

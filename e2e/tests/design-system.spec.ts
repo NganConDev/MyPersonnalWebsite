@@ -342,3 +342,96 @@ test('target size, stable menu and synchronized palette controls', async ({ page
     page.locator('header').getByRole('radio', { name: 'Tối', exact: true }),
   ).toBeChecked();
 });
+
+async function stateContrast(locator: import('@playwright/test').Locator) {
+  const values = await locator.evaluate((el) => {
+    function luminance(rgb: string) {
+      const channels = (rgb.match(/[\d.]+/g) ?? [])
+        .map((s) => Number(s) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+    function ratio(a: string, b: string) {
+      const x = luminance(a),
+        y = luminance(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    function bg(node: Element | null): string {
+      if (!node) throw Error('No opaque background');
+      const color = getComputedStyle(node).backgroundColor;
+      return color === 'rgba(0, 0, 0, 0)' ? bg(node.parentElement) : color;
+    }
+    const style = getComputedStyle(el);
+    const outer = bg(el.parentElement);
+    return {
+      text: ratio(style.color, bg(el)),
+      edge: style.borderTopStyle === 'none' ? null : ratio(style.borderTopColor, outer),
+      ring: style.outlineStyle === 'none' ? null : ratio(style.outlineColor, outer),
+    };
+  });
+  expect(values.text).toBeGreaterThanOrEqual(4.5);
+  if (values.edge !== null) expect(values.edge).toBeGreaterThanOrEqual(3);
+  if (values.ring !== null) expect(values.ring).toBeGreaterThanOrEqual(3);
+}
+for (const scheme of ['light', 'dark'] as const) {
+  test('interactive pairs and Vietnamese glyphs in ' + scheme, async ({ page }) => {
+    test.setTimeout(90000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('/vi/dev/design-system#typography');
+    await page.evaluate(() => document.fonts.ready);
+    for (const control of await page
+      .locator(
+        'header nav a,.languages a,.appearance label,.action,.text-link,summary,.feedback strong',
+      )
+      .all()) {
+      await stateContrast(control);
+      if ((await control.isDisabled()) || (await control.evaluate((e) => e.tagName === 'STRONG')))
+        continue;
+      await control.hover();
+      await stateContrast(control);
+      await page.mouse.down();
+      await stateContrast(control);
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+      await page.keyboard.press('Tab');
+      if (await control.evaluate((e) => e.tagName === 'LABEL'))
+        await control.locator('input').focus();
+      else await control.focus();
+      await expect(control).toHaveCSS('outline-style', 'solid');
+      await stateContrast(control);
+    }
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    await page.locator('[data-type]').evaluateAll((els) => {
+      for (const el of els)
+        el.textContent = ['NFC', 'NFD']
+          .map((form) => 'Tiếng Việt · Nguyễn · kỹ thuật · HƯỚNG DẪN'.normalize(form))
+          .join(' ');
+    });
+    await page.evaluate(() => document.fonts.ready);
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+      nodeId: root.nodeId,
+      selector: '[data-type]',
+    });
+    expect(nodeIds).toHaveLength(8);
+    for (const nodeId of nodeIds) {
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+      expect(fonts.length).toBeGreaterThan(0);
+      expect(fonts.filter((font) => !font.isCustomFont)).toEqual([]);
+    }
+    await cdp.detach();
+  });
+}
+
+test('contrast and overflow probes reject a broken state', async ({ page }) => {
+  await page.goto('/en/dev/design-system');
+  const link = page.locator('.examples .text-link');
+  await link.evaluate((el) => {
+    el.style.color = 'var(--ds-canvas)';
+    el.style.minWidth = '200vw';
+  });
+  await expect(stateContrast(link)).rejects.toThrow();
+  await expect(noOverflow(page)).rejects.toThrow();
+});

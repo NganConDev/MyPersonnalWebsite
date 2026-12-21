@@ -641,7 +641,7 @@
 }
 @media (width >= 48rem) {
   .ds .entry {
-    grid-template-columns: 9rem minmax(0, 1fr);
+    grid-template-columns: 10rem minmax(0, 1fr);
   }
   .ds .when {
     padding-top: 0.25em;
@@ -666,4 +666,18 @@
 }
 .ds .skills li + li {
   margin-top: var(--ds-space-16);
+}
+.ds .contributions {
+  list-style: disc;
+  padding-inline-start: 1.25em;
+}
+.ds .contributions li + li {
+  margin-top: var(--ds-space-4);
+}
+.ds .roles {
+  margin-bottom: var(--ds-space-64);
+}
+.ds .entry-title {
+  font: var(--ds-font-subheading);
+  letter-spacing: normal;
 }

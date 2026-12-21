@@ -12,6 +12,7 @@ export function EntryRow({
   when,
   locale,
   present,
+  level = 3,
   children,
 }: {
   id?: string;
@@ -20,13 +21,16 @@ export function EntryRow({
   when: Period;
   locale: Locale;
   present: string;
+  /** 2 when the rows sit directly under the page title. */
+  level?: 2 | 3;
   children?: ReactNode;
 }) {
+  const H = level === 2 ? 'h2' : 'h3';
   return (
     <li id={id} className="entry">
       <p className="when">{period(when, locale, present)}</p>
       <div className="story">
-        <h3>{title}</h3>
+        <H className="entry-title">{title}</H>
         {meta && <p className="meta">{meta}</p>}
         {children}
       </div>
@@ -34,6 +38,6 @@ export function EntryRow({
   );
 }
 
-export function Entries({ children }: { children: ReactNode }) {
-  return <ul className="entries">{children}</ul>;
+export function Entries({ children, className }: { children: ReactNode; className?: string }) {
+  return <ul className={className ? `entries ${className}` : 'entries'}>{children}</ul>;
 }

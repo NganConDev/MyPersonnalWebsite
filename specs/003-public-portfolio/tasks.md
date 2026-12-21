@@ -102,8 +102,8 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 5: Experience and technical skills (US3, P1)
 
-- [ ] T021 [P] [US3] Write failing tests in `e2e/tests/portfolio-experience.spec.ts`: reverse-chronological roles per [data-model.md](data-model.md) `Experience.period`, contributions limits per `Experience.contributions`, `#education`, and skill-to-evidence links resolving.
-- [ ] T022 [US3] Build `apps/web/src/app/[locale]/(public)/experience/page.tsx` with Education. Link the skills on About to the roles and projects that demonstrate them. Depends on T018, T021.
+- [X] T021 [P] [US3] Write failing tests in `e2e/tests/portfolio-experience.spec.ts`: reverse-chronological roles per [data-model.md](data-model.md) `Experience.period`, contributions limits per `Experience.contributions`, `#education`, and skill-to-evidence links resolving.
+- [X] T022 [US3] Build `apps/web/src/app/[locale]/(public)/experience/page.tsx` with Education. Link the skills on About to the roles and projects that demonstrate them. Depends on T018, T021.
 
 **Commit**: T021–T022 `feat(web): add experience, education and skills`.
 

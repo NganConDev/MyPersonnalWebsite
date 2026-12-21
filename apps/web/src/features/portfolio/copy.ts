@@ -13,7 +13,7 @@ export function format(template: string, values: Record<string, string | number>
 export function month(value: string | undefined, locale: Locale, present: string) {
   if (!value || value === 'present') return present;
   const [year, m] = value.split('-').map(Number);
-  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+  return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
     month: 'short',
     year: 'numeric',
     timeZone: 'UTC',

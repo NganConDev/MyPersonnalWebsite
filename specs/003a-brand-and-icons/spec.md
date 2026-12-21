@@ -60,8 +60,6 @@ themes. Check the masthead, the browser tab, the installed home-screen icon and 
    light variant.
 4. **Given** a browser tab, a bookmark, an iOS or Android home-screen shortcut, or a link preview,
    **When** the site is shown there, **Then** it uses an icon made from the supplied monogram.
-5. **Given** A1 has not been supplied, **When** the site is built, **Then** the masthead and icons
-   stay neutral, and no drawn substitute appears.
 
 ---
 
@@ -112,17 +110,14 @@ FR-012.
 
 ### Edge Cases
 
-- **A1 is missing or incomplete**: the site keeps the neutral masthead and favicon, and the
-  release check reports the missing asset. Examples are a lockup without a separable monogram, or
-  a raster file only.
 - **The monogram is unreadable at 16 px**: the fine interlocked strokes may merge at small sizes.
   We do not simplify the mark ourselves. The owner either supplies a small-size version or accepts
   the monogram as it renders at that size, and the decision is recorded.
 - **The name typeface**: the logo sets the name in its own typeface. The masthead does not mix
   that artwork with live system text in a way that makes the name appear twice.
 - **Vietnamese diacritics in the name** (ễ, á) must stay intact in every variant.
-- **Windows High Contrast and forced colours**: the mark stays visible because it follows the
-  system text colour, and icons stay visible.
+- **Windows High Contrast and forced colours**: the raster mark is shown unchanged, the name
+  text stays visible, and icons follow the system colours.
 - **Reduced motion**: icons and the mark never animate.
 - **Long Vietnamese labels** next to icons wrap cleanly at 320 px.
 - **Printing**: the mark prints in black, and icons do not hide label text.
@@ -142,8 +137,8 @@ FR-012.
 - **FR-003**: On widths < 768 px, the masthead MUST show the monogram alone. Its accessible
   name MUST be the owner's name, and the name MUST appear in the first screen of the home page.
 - **FR-004**: The light and dark variants MUST differ only in colour. Each MUST meet at least 3:1
-  contrast against its theme background. The mark MUST follow the system colour in forced-colours
-  mode.
+  contrast against its theme background. In forced-colours mode the mark is shown unchanged and the owner's name stays visible as text,
+  so identity never depends on the image alone.
 - **FR-005**: The site MUST provide:
   - PNG tab icons, which must stay legible on both light and dark browser chrome (the source is
     raster, so the tab icon does not switch with the theme);
@@ -209,7 +204,7 @@ FR-012.
   new-product behaviour. Lucide React is the only new application dependency, and only the icons
   that are used may be shipped. It MUST NOT change the colour palette, typography, layouts,
   accessibility policies or security policies, including the nonce-based CSP.
-- **FR-015**: The release check MUST fail if production would ship any of these:
+- **FR-015**: The checks (`make check`, which also gates releases) MUST fail if production would ship any of these:
   - the neutral placeholder favicon while A1 exists;
   - a missing variant listed in FR-005;
   - a logo file not derived from A1.
@@ -241,7 +236,7 @@ FR-012.
 ### Measurable Outcomes
 
 - **SC-001**: Five people who have not seen the site open the home page at 390 px. In a moderated
-  check, at least 4 of the 5 name whose site it is within 5 seconds. This needs A1.
+  check, at least 4 of the 5 name whose site it is within 5 seconds.
 - **SC-002**: Every icon-only control has an accessible name, and tooltip coverage is 100 %.
   Automated accessibility checks report 0 violations on every public template, in both languages,
   both themes, and at 320, 390 and 1,440 px.

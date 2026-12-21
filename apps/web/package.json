@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test 'src/**/*.test.ts'",
     "content:check": "node scripts/content.ts check",
-    "content:sanitize": "node scripts/content.ts sanitize"
+    "content:sanitize": "node scripts/content.ts sanitize",
+    "brand": "node scripts/brand.mjs",
+    "brand:check": "node scripts/brand.mjs --check"
   },
   "dependencies": {
     "@platform/api-client": "workspace:*",

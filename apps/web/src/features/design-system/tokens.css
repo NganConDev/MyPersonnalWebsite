@@ -787,3 +787,26 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* The NNK mark in the masthead (DESIGN.md: Brand). */
+.ds .identity .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+}
+.ds .identity .mark {
+  /* Fixed to the generated 28/56/84 px files so the raster is never resampled. */
+  block-size: 28px;
+  inline-size: auto;
+  flex: none;
+}
+@media (width < 48rem) {
+  .ds .identity .brand-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

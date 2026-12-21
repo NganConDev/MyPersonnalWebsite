@@ -10,26 +10,26 @@ Environment: Node 24 path, `PW_CHANNEL=chrome`, `COMPOSE_PROJECT_NAME=personal00
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `lucide-react` to `apps/web/package.json`, pinned to an exact version.
+- [X] T001 Add `lucide-react` to `apps/web/package.json`, pinned to an exact version.
   - Record the version and the ISC licence in plan.md under Technical Context.
   - Run `pnpm install` so the lockfile updates.
-- [ ] T002 Copy A1 byte-for-byte to `apps/web/src/brand/source/nnk-logo.png`.
+- [X] T002 Copy A1 byte-for-byte to `apps/web/src/brand/source/nnk-logo.png`.
   - Write `provenance.json` with the fields defined in data-model.md under LogoSource
     (`file`, `originalName`, `sha256`, `origin`, `approvedBy`, `approvedOn`).
 
 ## Phase 2: Foundational (icon module)
 
-- [ ] T003 Write a test first in `apps/web/src/features/design-system/icons/icons.test.ts`. It checks:
+- [X] T003 Write a test first in `apps/web/src/features/design-system/icons/icons.test.ts`. It checks:
   - every export maps to exactly one Lucide icon, and no icon stands for two concepts
     (data-model.md, `IconConcept.name` and `IconConcept.lucide`);
   - every `IconConcept.labelKey` exists in both `en` and `vi`;
   - `IconConcept.label` is `visible` or `icon-only`, and `icon-only` is used only for the concepts
     FR-008 allows (data-model.md, `IconConcept.label`);
   - the export list equals the inventory table in DESIGN.md.
-- [ ] T004 Implement `icons/index.ts` (the inventory with each `IconConcept.label` from data-model.md, and the only `lucide-react` import) and `icons/Icon.tsx`.
+- [X] T004 Implement `icons/index.ts` (the inventory with each `IconConcept.label` from data-model.md, and the only `lucide-react` import) and `icons/Icon.tsx`.
   - `Icon.tsx` sets `aria-hidden`, `focusable=false` and class `icon`, uses no inline style, and sets stroke 1.75.
   - Add an ESLint `no-restricted-imports` rule for `lucide-react` everywhere else, in `apps/web/eslint.config.mjs`.
-- [ ] T005 Add icon CSS to `apps/web/src/features/design-system/tokens.css`:
+- [X] T005 Add icon CSS to `apps/web/src/features/design-system/tokens.css`:
   - `em` sizing and alignment;
   - forced colours;
   - the `.tip` tooltip, shown on `:hover` and `:focus-visible`, hoverable, hidden while `[data-tips-off]` is set;
@@ -45,30 +45,30 @@ Environment: Node 24 path, `PW_CHANNEL=chrome`, `COMPOSE_PROJECT_NAME=personal00
 Independent test: at 390 and 1,440 px, in both themes, the masthead shows the monogram, the tab
 icon and manifest are served, and the fidelity check passes.
 
-- [ ] T006 [US1] Write a test first in `apps/web/scripts/brand.test.mjs`. It checks:
+- [X] T006 [US1] Write a test first in `apps/web/scripts/brand.test.mjs`. It checks:
   - the master laid back over white reproduces the source within one colour level on 99.9 % of
     pixels (SC-005);
   - the monogram and lockup crops do not overlap;
   - the darkest monogram pixel reaches at least 3:1 against the dark surface;
   - `--check` reports drift when an output is changed.
-- [ ] T007 [US1] Implement `apps/web/scripts/brand.mjs`, following research R3 and R4. It writes:
+- [X] T007 [US1] Implement `apps/web/scripts/brand.mjs`, following research R3 and R4. It writes:
   - `src/brand/generated/`: master, monogram, lockup, lockup-dark, `sheet.png`, `manifest.json`;
   - `public/brand/`: mark 1x/2x/3x, `icon-192`, `icon-512`, `maskable-512`;
   - `src/app/icon.png` and `src/app/apple-icon.png`.
 
   It also removes `src/app/icon.svg`, and adds `brand` and `brand:check` scripts to
   `apps/web/package.json`. `make check` must run `brand:check`.
-- [ ] T008 [US1] Add `apps/web/src/app/manifest.ts`, listing the name, short name "NNK", the theme
+- [X] T008 [US1] Add `apps/web/src/app/manifest.ts`, listing the name, short name "NNK", the theme
   colour and the 192, 512 and maskable icons. In `apps/web/Dockerfile`, copy `apps/web/public`
   into the standalone image.
-- [ ] T009 [US1] Write a test first in `e2e/tests/brand.spec.ts`. It covers:
+- [X] T009 [US1] Write a test first in `e2e/tests/brand.spec.ts`. It covers:
   - the masthead link, with `img.mark[alt=""]` plus the name;
   - the compact layout, where the name is visually hidden but still names the link;
   - `/icon.png`, `/apple-icon.png`, `/manifest.webmanifest` and `/brand/*` return 200 with the
     correct types;
   - no CSP violations;
   - both themes.
-- [ ] T010 [US1] Render the mark in the masthead identity link in
+- [X] T010 [US1] Render the mark in the masthead identity link in
   `features/design-system/shell/Shell.tsx`:
   - use `srcset` at 1x, 2x and 3x, with explicit width and height;
   - add the masthead CSS in `tokens.css`;

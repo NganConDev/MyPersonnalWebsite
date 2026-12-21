@@ -249,8 +249,9 @@ FR-012.
     INP. It is not real-user INP, which needs field data and arrives with Insights (009);
   - the code sent per page grows by no more than 5 KB compressed;
   - all brand files together add no more than 30 KB.
-- **SC-005**: The transparent master, laid back over white, reproduces A1 within one colour level
-  on 99.9 % of pixels. The geometry is unchanged.
+- **SC-005**: The transparent master, laid back over the source's own paper colour, reproduces
+  A1 within two colour levels on every pixel. That margin is the 8-bit rounding of alpha and colour
+  plus the paper's own noise. The geometry is unchanged.
 - **SC-006**: Every visual difference from the Feature 003 references is reviewed and approved
   before the new references are accepted. The references cover 8 templates × 2 languages ×
   2 themes × 2 widths.

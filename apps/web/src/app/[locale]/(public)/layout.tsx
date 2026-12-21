@@ -48,8 +48,20 @@ export default async function PublicLayout({
           locale={locale}
           mode={mode}
           identity={
-            <a href={s.routes.home} lang={s.name?.lang}>
-              {s.name?.text ?? copy.homeTitle}
+            <a className="brand" href={s.routes.home}>
+              {/* The NNK monogram (DESIGN.md: Brand); decorative, the name below names the link. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="mark"
+                src="/brand/mark-28.png"
+                srcSet="/brand/mark-56.png 2x, /brand/mark-84.png 3x"
+                width={69}
+                height={28}
+                alt=""
+              />
+              <span className="brand-name" lang={s.name?.lang}>
+                {s.name?.text ?? copy.homeTitle}
+              </span>
             </a>
           }
           items={s.items}

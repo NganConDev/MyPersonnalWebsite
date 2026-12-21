@@ -149,6 +149,44 @@ The main review risk is a beautiful single-line English specimen hiding collisio
 in Vietnamese. Review the longer translation first at the narrowest width, then
 check the wide layout for heading wrap and line length.
 
+## Brand
+
+- **Source** — The NNK logo is the owner-approved, AI-assisted (ChatGPT) gradient
+  PNG from 2026-12-21. It is committed unchanged in `apps/web/src/brand/source/`
+  with its provenance. Its geometry is never traced, redrawn or vectorised.
+  `apps/web/scripts/brand.mjs` derives every variant, using only these steps:
+  - colour-to-alpha against the logo's own paper;
+  - cropping;
+  - uniform scaling;
+  - padding on a tile.
+
+  `make check` fails if any output drifts from the source.
+
+- **Variants**:
+  - **Monogram**: used in the masthead, favicons and app icons.
+  - **Lockup** (the monogram above "Nguyễn Nam Khánh"): reserved for branding surfaces such as
+    the share image and the specimen.
+  - **Dark lockup**: recolours only the name, to the dark text token.
+- **Masthead**:
+  - At 48 rem and wider, the monogram is 28 px high, followed by the owner's name in
+    the subheading role as live system text.
+  - Below 48 rem, the monogram stands alone, and the name stays in the link as
+    visually hidden text.
+  - The mark never replaces the name as text.
+- **Colour** — The Bright Ocean Blue gradient is kept in both themes.
+  - Its median colour reaches 5.0:1 on the light canvas and 3.4:1 on the dark one.
+  - Its pale end (2.7:1 light) and deep end (2.2:1 dark) fall below 3:1. Logos are exempt, and
+    identity never depends on the mark alone.
+  - In forced colours, the mark is shown unchanged and the name text carries identity.
+- **Clear space and size** — Leave clear space of at least half the monogram's height around it.
+  Do not show the monogram below 16 px high in the interface.
+- **Misuse** — Do not:
+  - recolour the gradient in the light theme;
+  - stretch or rotate the mark;
+  - outline it;
+  - set the name in the logo's raster lettering inside the interface;
+  - place the mark on photographs.
+
 ## Icons
 
 - **Family** — Lucide only. `features/design-system/icons` is the single place it is imported:

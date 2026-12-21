@@ -15,39 +15,24 @@ fabricate or redesign."
 
 Product context is in `PRODUCT.md`; sequence and boundaries are in `docs/roadmap.md`.
 
-## Required owner asset
+## Approved logo (A1)
 
-The owner has shown the logo only as a screenshot. The screenshot is kept as a reference outside
-git in `.local/003a/nnk-logo-reference.png`. It shows an interlocked "NNK" monogram above the
-name "Nguyễn Nam Khánh", dark grey on white.
+On 2026-12-21 the owner approved the AI-assisted blue-gradient NNK logo as the official brand
+identity. The file was supplied as `Logo NNK chuyển sắc xanh đại dương.png`: 1,593 × 987 px,
+opaque RGB on white, generated with ChatGPT and approved by the owner. It is committed unchanged as
+the source. It shows the interlocked "NNK" monogram in a Bright Ocean Blue gradient above
+"Nguyễn Nam Khánh" in navy.
 
-A screenshot cannot serve as the source. Tracing or redrawing it would change the geometry. The
-feature needs **asset A1**, the owner's original logo, supplied by the owner in one of two forms:
+All variants are derived from this file. The only permitted processing is:
 
-- an original SVG (or an AI, EPS or PDF exported to SVG without changes); or
-- a high-resolution PNG with a transparent background, at least 1,024 px wide for the monogram.
+- removing the white background (colour-to-alpha against pure white);
+- cropping to the monogram;
+- uniform scaling;
+- placing the image on a padded square tile for icons;
+- for dark backgrounds, recolouring the navy name in the full lockup.
 
-A1 must include:
-
-- the monogram on its own, and the full lockup of the monogram with the name, either as separate
-  files or as separable groups;
-- the outlines exactly as designed;
-- any rules the owner has for clear space, minimum size and the name's typeface.
-
-The files `LogoYTKhanh*` found outside the repository are **not** the NNK logo and are not used.
-
-A second reference arrived on 2026-12-21: a blue-gradient version saved as
-`.local/003a/nnk-logo-gradient-reference.png`. It does not qualify as A1:
-
-- it is 1,593 × 987 px with no transparency;
-- its file records chatgpt.com as its download source, so it is a re-render, not the original
-  artwork.
-
-It shows the intended colour treatment, but it is not used as an asset.
-
-Everything in this feature except installing the mark can be built and verified before A1
-arrives. Until then, the site keeps today's neutral masthead and its plain square favicon. No
-placeholder mark, initials or lookalike is ever drawn.
+Nothing is traced, redrawn or vectorised. The earlier grey screenshot and the `LogoYTKhanh*` files
+are not used.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -151,7 +136,7 @@ FR-012.
 - **FR-001**: The site MUST use the owner's logo only from asset A1. Its geometry MUST NOT be
   changed: no redrawing, tracing, re-spacing, distorting or substituting another typeface. The
   only permitted transformations are uniform scaling, colour mapping to theme tokens, and cropping
-  to the monogram where A1 separates it.
+  to the monogram, and removing the white background.
 - **FR-002**: On widths ≥ 768 px, the masthead MUST show the A1 monogram beside "Nguyễn Nam
   Khánh" in native system type, as one link home.
 - **FR-003**: On widths < 768 px, the masthead MUST show the monogram alone. Its accessible
@@ -160,14 +145,14 @@ FR-012.
   contrast against its theme background. The mark MUST follow the system colour in forced-colours
   mode.
 - **FR-005**: The site MUST provide:
-  - a scalable tab icon that follows the theme where browsers support it;
+  - PNG tab icons, which must stay legible on both light and dark browser chrome (the source is
+    raster, so the tab icon does not switch with the theme);
   - small raster fallbacks;
   - a 180 px touch icon;
   - 192 px and 512 px app icons, including a maskable version with safe padding;
   - a web app manifest naming the site.
 
-  All of these MUST be generated from the A1 monogram. Until A1 arrives, the current neutral icon
-  remains.
+  All of these MUST be generated from the A1 monogram.
 
   The monogram's legibility MUST be checked at 16, 32 and 48 px in both themes before anyone
   proposes an alternate small-size mark. Any alternate mark comes only from the owner.
@@ -269,8 +254,8 @@ FR-012.
     INP. It is not real-user INP, which needs field data and arrives with Insights (009);
   - the code sent per page grows by no more than 5 KB compressed;
   - all brand files together add no more than 30 KB.
-- **SC-005**: The geometry of the logo variants matches A1. An overlay at the same scale shows no
-  differing outline, and colour is the only difference.
+- **SC-005**: The transparent master, laid back over white, reproduces A1 within one colour level
+  on 99.9 % of pixels. The geometry is unchanged.
 - **SC-006**: Every visual difference from the Feature 003 references is reviewed and approved
   before the new references are accepted. The references cover 8 templates × 2 languages ×
   2 themes × 2 widths.
@@ -281,8 +266,8 @@ FR-012.
 
 - Feature 003 is the base. Its pending owner tasks (TC01–TC10), D4 and the manual checks remain
   pending and are not part of this feature.
-- The owner supplies A1. All technical work can proceed and be verified against the neutral
-  fallback, and installing the mark is one last, owner-gated task.
+- A1 is the owner-approved gradient PNG (2026-12-21). No vector source exists, and none is
+  required.
 - The workspace (004 onward) will reuse the icon inventory. This feature builds no workspace
   screens.
 - The colour palette, the native system type, the layout and the motion rules stay unchanged

@@ -28,7 +28,7 @@ Every entity below also carries `Approval` and an optional `omit: Locale[]`.
 | **CaseStudy** (0..1 per project) | `overview?: { team?: Text }`, `context?: Text[]`, `architecture?: { text: Text[]; diagrams: Media[] }`, `challenges?: { challenge: Text; solution: Text }[]`, `screenshots?: Media[]`, `results?: { text: Text; verified: true; evidence: string }[]` | At least two sections. Unverified results are rejected |
 | **Resume** (0..2) | `locale`, `file: asset path`, `bytes` (computed), `updatedOn: ISODate`, `filename: string`, `metadataReviewed: boolean` | An English file is required for the résumé page (D3). A Vietnamese file is optional |
 | **ContactChannel** (1) | `kind: 'email'`, `address: string`, `responseTime?: Text` | Required for release |
-| **SocialProfile** (0..n) | `platform: 'github' \| 'linkedin' \| …`, `link: Link` | Shown only when verified |
+| **SocialProfile** (0..n) | `platform: 'github' \| 'linkedin' \| …`, `link: Link` | Shown only when verified. An unverified profile in published content fails release mode |
 
 ## States
 
@@ -45,7 +45,7 @@ production server startup.
 1. No `draft` items, `fixture` items or placeholder markers (`TODO`, `TBD`, `[…]`,
    `Lorem`).
 2. Required fields are present. Both locales are present unless listed in `omit`.
-3. All links are `https`, verified and checked within 180 days.
+3. All links are `https`, verified, checked within 180 days and resolving in the release-mode online check.
 4. Media has alt text, dimensions, rights, approval and size within budget.
    Rasters carry no EXIF or GPS data. SVGs pass the rules in
    [plan §8](plan.md#8-image-and-media-optimization). PDFs have no active content and

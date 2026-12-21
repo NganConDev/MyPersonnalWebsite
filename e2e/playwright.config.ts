@@ -20,7 +20,15 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: process.env.PW_CHANNEL || undefined,
+        // Isolated HTTPS pass: trust one key (base64 SHA-256 SPKI of Caddy's leaf, verified against
+        // the exported root first) for this launch only. The host trust store stays untouched.
+        launchOptions: process.env.DS_TRUSTED_BROWSER
+          ? { args: [`--ignore-certificate-errors-spki-list=${process.env.DS_TRUSTED_BROWSER}`] }
+          : undefined,
+      },
     },
   ],
 });

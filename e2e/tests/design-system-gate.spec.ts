@@ -64,6 +64,33 @@ test('client-initiated navigation follows the same access rule', async ({ page, 
     expect(response.headers()['location']).toBeUndefined();
     await expect(page.getByText('Hệ thống thiết kế')).toHaveCount(0);
   }
+  // History must land on the same outcome in both directions.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  const [again] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.request().isNavigationRequest() && r.url().endsWith('/vi/dev/design-system'),
+    ),
+    // Chromium rejects history navigation that lands on an empty 404 document.
+    page.goForward().catch(() => null),
+  ]);
+  expect(again.status()).toBe(dev ? 200 : 404);
+  if (!dev) await expect(page.getByText('Hệ thống thiết kế')).toHaveCount(0);
+});
+
+test('discovery files never reveal the preview', async ({ request }) => {
+  for (const file of [
+    '/robots.txt',
+    '/sitemap.xml',
+    '/manifest.webmanifest',
+    '/.well-known/security.txt',
+  ]) {
+    const response = await request.get(file, { maxRedirects: 0 });
+    expect([200, 404], file).toContain(response.status());
+    expect(await response.text(), file).not.toMatch(
+      /dev\/design-system|Hệ thống thiết kế|Design system/,
+    );
+  }
 });
 
 const isDev = (baseURL: string | undefined) =>

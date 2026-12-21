@@ -125,6 +125,13 @@ make down
 make prod-up
 make trust
 make e2e-prod
+# Isolated HTTPS browser pass: verify the leaf against the exported root, then trust only its key.
+LEAF=$(echo | openssl s_client -connect localhost:8443 -servername localhost \
+  -CAfile .local/caddy-root.crt -verify_return_error 2>/dev/null \
+  | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der \
+  | openssl dgst -sha256 -binary | base64)
+(cd e2e && DS_TRUSTED_BROWSER=$LEAF E2E_BASE_URL=https://localhost:8443 \
+  NODE_EXTRA_CA_CERTS=../.local/caddy-root.crt corepack pnpm exec playwright test design-system-gate)
 make down
 ```
 

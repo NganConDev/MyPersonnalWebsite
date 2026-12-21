@@ -59,6 +59,26 @@ history step re-renders. The radios now opt out with `autocomplete="off"`.
 Regression test: `history and cookie expiry keep the current appearance`, which
 also proves that an expired cookie falls back to System.
 
+## Phase 8 — Exclusion in test and production (T039)
+
+All denial checks use the same web image as development, built from `8acc78b`
+with `NODE_ENV=production`.
+
+| Environment | Command | Result |
+| --- | --- | --- |
+| Development | `pnpm --filter e2e test design-system-gate` | 6 passed |
+| Test (`APP_ENV=test make up`) | `APP_ENV=test … design-system-gate` | 5 passed, 1 skipped (development-only cookie test) |
+| Production requests (`make prod-up`, `make trust`) | `make e2e-prod` | 10 passed, 50 skipped (development-only suites) |
+| Production browser (isolated HTTPS trust) | quickstart step 3 | 1 passed |
+
+In test mode `/` and both health checks return 200. `/dev/design-system` and the
+localized previews return 404. Every environment checked GET, HEAD, RSC,
+`purpose: prefetch` and `next-router-prefetch: 1`. The checks also covered
+injected browser navigation with Back and Forward, unknown locales, query
+strings, discovery files, an unchanged CSP and security headers with a fresh
+nonce, no caching and no preview content in any denial. The foundation suites
+(smoke, a11y, headers, degraded) still pass in development and production.
+
 ## Pending
 
 - **T032** — manual screen-reader, focus order, visited link, motion, forced-color,

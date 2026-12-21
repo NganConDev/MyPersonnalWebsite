@@ -138,7 +138,7 @@ it outside development. Measure without opening a production route.
 - [X] T036 Rebuild using `specs/002-design-system/quickstart.md` step 2. Record the production image ID, root reference, each preview's cold and warm results, gzip deltas, font request count, transfer bytes and interaction traces in `specs/002-design-system/acceptance.md`. After T035.
 - [X] T037 Inspect the waterfall and confirm zero font requests and preloads. Verify rendered system faces and Vietnamese coverage per specimen against the network capture. Repeat measurements after any change. After T036.
 - [X] T038 Verify first-paint frames before hydration through live device changes and history, blocked-storage fallback and cookie expiry in `e2e/tests/design-system.spec.ts`. Run all journeys, visual comparisons and budgets on the final development build. After T037.
-- [ ] T039 Run the test and production denial suites in `e2e/tests/design-system-gate.spec.ts` per `quickstart.md` step 3. Include browser-driven navigation with isolated TLS trust, RSC, both prefetch headers, discovery files, no leaked preview content and zero header regressions. Preserve proof of all root and health checks. After T038.
+- [X] T039 Run the test and production denial suites in `e2e/tests/design-system-gate.spec.ts` per `quickstart.md` step 3. Include browser-driven navigation with isolated TLS trust, RSC, both prefetch headers, discovery files, no leaked preview content and zero header regressions. Preserve proof of all root and health checks. After T038.
 
 **Commits** T034 `test(web): enforce preview access and policy boundaries`,
 T035–T036 `test(web): measure production build budgets`. Any necessary tuning

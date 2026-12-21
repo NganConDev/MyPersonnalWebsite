@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
 import { appEnv } from '@/content';
+import { localize } from '@/content/load';
 import type { Locale } from '@/content/model';
 
 import { site } from '../site';
@@ -31,8 +32,16 @@ export async function meta(
   },
 ): Promise<Metadata> {
   const s = site(locale);
+  const base = await origin();
+  const share = s.set.profile?.shareImage;
   return pageMeta({
-    origin: await origin(),
+    origin: base,
+    image: share && {
+      url: `${base}/media/${share.file}`,
+      width: share.width,
+      height: share.height,
+      alt: localize(share.alt, locale).text ?? '',
+    },
     locale,
     path,
     siteName: s.name?.text ?? s.copy.homeTitle,

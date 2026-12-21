@@ -34,6 +34,7 @@ export function pageMeta({
   index,
   locales = LOCALES,
   type = 'website',
+  image,
 }: {
   origin: string;
   locale: Locale;
@@ -45,6 +46,8 @@ export function pageMeta({
   index: boolean;
   locales?: Locale[];
   type?: 'website' | 'profile' | 'article';
+  /** The approved share image (1200×630), as an absolute URL. */
+  image?: { url: string; width: number; height: number; alt: string };
 }): Metadata {
   const url = (l: Locale) => `${origin}/${l}${path}`;
   const languages: Record<string, string> = Object.fromEntries(locales.map((l) => [l, url(l)]));
@@ -61,8 +64,14 @@ export function pageMeta({
       description,
       locale: OG_LOCALE[locale],
       alternateLocale: locales.filter((l) => l !== locale).map((l) => OG_LOCALE[l]),
+      ...(image && { images: [image] }),
     },
-    twitter: { card: 'summary', title: title ?? siteName, description },
+    twitter: {
+      card: image ? 'summary_large_image' : 'summary',
+      title: title ?? siteName,
+      description,
+      ...(image && { images: [image] }),
+    },
     robots: index ? undefined : { index: false, follow: false },
   };
 }

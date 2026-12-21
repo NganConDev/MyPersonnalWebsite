@@ -106,3 +106,28 @@ test('sitemap lists every available public route in both languages, nothing else
   assert.match(String(home.lastModified), /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(sitemapEntries(emptySet(), origin), []);
 });
+
+test('a share image becomes the Open Graph image and a large Twitter card', () => {
+  const image = { url: `${origin}/media/assets/share.png`, width: 1200, height: 630, alt: 'Alt' };
+  const m = pageMeta({
+    origin,
+    locale: 'en',
+    path: '',
+    description: 'd',
+    siteName: 'n',
+    index: true,
+    image,
+  });
+  assert.deepEqual((m.openGraph as { images?: unknown }).images, [image]);
+  assert.equal((m.twitter as { card?: string }).card, 'summary_large_image');
+  const none = pageMeta({
+    origin,
+    locale: 'en',
+    path: '',
+    description: 'd',
+    siteName: 'n',
+    index: true,
+  });
+  assert.equal((none.openGraph as { images?: unknown }).images, undefined);
+  assert.equal((none.twitter as { card?: string }).card, 'summary');
+});

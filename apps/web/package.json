@@ -10,6 +10,8 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "node --test 'src/**/*.test.ts'",
+    "content:check": "node scripts/content.ts check",
+    "content:sanitize": "node scripts/content.ts sanitize"
   },
   "dependencies": {
     "@platform/api-client": "workspace:*",

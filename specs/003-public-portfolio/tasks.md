@@ -139,14 +139,14 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 8: SEO and metadata (US6, P2)
 
-- [ ] T030 [P] [US6] Write failing unit tests in `apps/web/src/features/portfolio/seo/seo.test.ts` (titles, descriptions, canonical, alternates with x-default `/en`, OG locale, JSON-LD from verified fields only, sitemap entries) and browser tests in `e2e/tests/portfolio-seo.spec.ts`:
+- [X] T030 [P] [US6] Write failing unit tests in `apps/web/src/features/portfolio/seo/seo.test.ts` (titles, descriptions, canonical, alternates with x-default `/en`, OG locale, JSON-LD from verified fields only, sitemap entries) and browser tests in `e2e/tests/portfolio-seo.spec.ts`:
   - robots by environment
   - non-production `noindex`
   - sitemap excludes `/dev`, `/status` and `/api`
   - localized 404
   - JSON-LD blocks carry the nonce
   - in production, with nothing published, every public page returns 404, the sitemap is empty and no fixture text appears
-- [ ] T031 [US6] Implement `apps/web/src/features/portfolio/seo/` helpers, `generateMetadata` on every page, `apps/web/src/app/sitemap.ts` and `apps/web/src/app/robots.ts`, using `SITE_URL` or the request origin per [R7](research.md#r7-canonical-origin-and-alternates). Depends on T030, T019–T029.
+- [X] T031 [US6] Implement `apps/web/src/features/portfolio/seo/` helpers, `generateMetadata` on every page, `apps/web/src/app/sitemap.ts` and `apps/web/src/app/robots.ts`, using `SITE_URL` or the request origin per [R7](research.md#r7-canonical-origin-and-alternates). Depends on T030, T019–T029.
 
 **Commit**: T030–T031 `feat(web): add localized metadata, sitemap and robots`.
 

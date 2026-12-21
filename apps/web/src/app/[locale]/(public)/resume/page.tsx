@@ -6,13 +6,16 @@ import { Heading, ReadingColumn, validLocale } from '@/features/design-system';
 import { format } from '@/features/portfolio/copy';
 import { ResumeLink } from '@/features/portfolio/components/ResumeLink';
 import { pickResume, sizeLabel } from '@/features/portfolio/resume';
+import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 
 type Props = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return validLocale(locale) ? { title: site(locale).copy.resume } : {};
+  if (!validLocale(locale)) return {};
+  const { copy } = site(locale);
+  return meta(locale, '/resume', { title: copy.resume, description: copy.resumeIntro });
 }
 
 export default async function ResumePage({ params }: Props) {

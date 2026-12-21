@@ -10,6 +10,7 @@ import {
 } from '@/features/design-system';
 import { format } from '@/features/portfolio/copy';
 import { ProfileLinks } from '@/features/portfolio/components/ProfileLinks';
+import { isIndexable } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import '@/app/globals.css';
 import '@/features/design-system/tokens.css';
@@ -20,7 +21,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale: raw } = await params;
   const s = site(validLocale(raw) ? raw : 'en');
   const name = s.name?.text ?? s.copy.homeTitle;
-  return { title: { default: name, template: `%s · ${name}` } };
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    ...(!isIndexable() && { robots: { index: false, follow: false } }),
+  };
 }
 
 export default async function PublicLayout({

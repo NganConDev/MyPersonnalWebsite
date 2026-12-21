@@ -1,13 +1,26 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { byRecency, featuredFirst, shown } from '@/content/load';
+import { byRecency, featuredFirst, localize, shown } from '@/content/load';
 import { Heading, ReadingColumn, Section, TextLink, validLocale } from '@/features/design-system';
 import { Entries, EntryRow } from '@/features/portfolio/components/EntryRow';
 import { projectHref } from '@/features/portfolio/evidence';
+import { personLd } from '@/features/portfolio/seo';
+import { JsonLd, meta, origin } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
 
 type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  if (!validLocale(locale)) return {};
+  const profile = site(locale).set.profile;
+  return meta(locale, '', {
+    description: localize(profile?.positioning, locale).text,
+    type: 'profile',
+  });
+}
 
 export default async function Home({ params }: Props) {
   const { locale } = await params;
@@ -19,6 +32,7 @@ export default async function Home({ params }: Props) {
   const roles = byRecency(set.experience.filter((e) => shown(e, locale))).slice(0, 3);
   return (
     <>
+      <JsonLd data={personLd(set, locale, await origin())} />
       <ReadingColumn>
         <div className="opening">
           <Heading level={1}>

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { shown } from '@/content/load';
+import { localize, shown } from '@/content/load';
 import { Heading, ReadingColumn, Section, validLocale } from '@/features/design-system';
 import { evidence } from '@/features/portfolio/evidence';
+import { personLd } from '@/features/portfolio/seo';
+import { JsonLd, meta, origin } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
 
@@ -11,7 +13,13 @@ type Props = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return validLocale(locale) ? { title: site(locale).copy.about } : {};
+  if (!validLocale(locale)) return {};
+  const { copy, set } = site(locale);
+  return meta(locale, '/about', {
+    title: copy.about,
+    description: localize(set.profile?.bioShort, locale).text,
+    type: 'profile',
+  });
 }
 
 export default async function About({ params }: Props) {
@@ -23,6 +31,7 @@ export default async function About({ params }: Props) {
   const groups = set.skills.filter((g) => shown(g, locale));
   return (
     <>
+      <JsonLd data={personLd(set, locale, await origin())} />
       <ReadingColumn>
         <div className="opening">
           <Heading level={1}>{copy.about}</Heading>

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Heading, ReadingColumn, Section, validLocale } from '@/features/design-system';
 import { CopyAddress } from '@/features/portfolio/components/CopyAddress';
 import { ProfileLinks } from '@/features/portfolio/components/ProfileLinks';
+import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
 
@@ -11,7 +12,9 @@ type Props = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return validLocale(locale) ? { title: site(locale).copy.contact } : {};
+  if (!validLocale(locale)) return {};
+  const { copy } = site(locale);
+  return meta(locale, '/contact', { title: copy.contact, description: copy.contactIntro });
 }
 
 export default async function Contact({ params }: Props) {

@@ -2,10 +2,11 @@ import 'server-only';
 
 import { content } from '@/content';
 import { localize, shown } from '@/content/load';
-import type { ContentSet, Locale } from '@/content/model';
+import type { Locale } from '@/content/model';
 import { languages } from '@/features/design-system/preferences';
 
 import { portfolioCopy, routes } from './copy';
+import { available } from './pages';
 
 /** What the shell needs for one locale, derived from the loaded content set. */
 export function site(locale: Locale) {
@@ -37,16 +38,5 @@ export function site(locale: Locale) {
     unavailable,
     name: set.profile ? localize(set.profile.name, locale) : undefined,
     updated: dates.at(-1)?.slice(0, 4),
-  };
-}
-
-export function available(set: ContentSet, locale: Locale) {
-  return {
-    home: !!set.profile && shown(set.profile, locale),
-    about: !!set.profile && shown(set.profile, locale),
-    experience: [...set.experience, ...set.education].some((i) => shown(i, locale)),
-    projects: set.projects.some((p) => shown(p, locale)),
-    resume: set.resumes.length > 0,
-    contact: !!set.contact,
   };
 }

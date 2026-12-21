@@ -5,6 +5,8 @@ import { featuredFirst, shown } from '@/content/load';
 import { Heading, ReadingColumn, TextLink, validLocale } from '@/features/design-system';
 import { Entries, EntryRow } from '@/features/portfolio/components/EntryRow';
 import { projectHref } from '@/features/portfolio/evidence';
+import { format } from '@/features/portfolio/copy';
+import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
 
@@ -12,7 +14,12 @@ type Props = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  return validLocale(locale) ? { title: site(locale).copy.projects } : {};
+  if (!validLocale(locale)) return {};
+  const { copy, name } = site(locale);
+  return meta(locale, '/projects', {
+    title: copy.projects,
+    description: format(copy.describeProjects, { name: name?.text ?? '' }),
+  });
 }
 
 export default async function Projects({ params }: Props) {

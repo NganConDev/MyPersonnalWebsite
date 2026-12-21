@@ -6,6 +6,8 @@ import type { Locale, Project } from '@/content/model';
 import { Heading, ReadingColumn, Section, TextLink, validLocale } from '@/features/design-system';
 import { period } from '@/features/portfolio/copy';
 import { Figure } from '@/features/portfolio/components/Figure';
+import { workLd } from '@/features/portfolio/seo';
+import { JsonLd, meta, origin } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
 
@@ -21,10 +23,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!validLocale(locale)) return {};
   const project = find(locale, slug);
   if (!project) return {};
-  return {
+  return meta(locale, `/projects/${slug}`, {
     title: localize(project.title, locale).text,
     description: localize(project.summary, locale).text,
-  };
+    locales: (['en', 'vi'] as const).filter((l) => shown(project, l)),
+    type: 'article',
+  });
 }
 
 export default async function CaseStudy({ params }: Props) {
@@ -38,6 +42,7 @@ export default async function CaseStudy({ params }: Props) {
   const diagrams = study.architecture?.diagrams ?? [];
   return (
     <>
+      <JsonLd data={workLd(project, locale, await origin(), site(locale).name?.text)} />
       <ReadingColumn>
         <div className="opening">
           <Heading level={1}>

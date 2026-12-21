@@ -118,7 +118,7 @@ Commit `feat(web): add icons to public navigation, actions and facts`.
 
 ## Phase 6: Verification
 
-- [ ] T018 Regenerate both visual suites in the pinned container, review every diff, and commit the
+- [X] T018 Regenerate both visual suites in the pinned container, review every diff, and commit the
   reviewed references. Record the result in `specs/003a-brand-and-icons/acceptance.md`.
 - [ ] T019 Run the performance harness and Lighthouse on all public templates. Record:
   - the JavaScript and CSS deltas (JS ≤ 5 KB gzip over the 003 baseline);

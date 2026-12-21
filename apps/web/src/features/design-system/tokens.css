@@ -430,6 +430,7 @@
   }
   .ds .menu {
     gap: var(--ds-space-8);
+    padding-inline: var(--ds-space-12);
   }
   .ds .menu-icon {
     display: inline-flex;
@@ -751,6 +752,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ds-space-8);
+}
+/* Block-level carriers stay blocks: inline-flex would add a line box and grow each line. */
+.ds :is(p, dt, h1, h2, h3).with-icon {
+  display: flex;
 }
 .ds .has-tip {
   position: relative;

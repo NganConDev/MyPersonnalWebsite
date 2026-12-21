@@ -29,11 +29,11 @@ test('icon-only is used only for the concepts FR-008 allows', () => {
     if (c.label === 'icon-only') assert.ok(iconOnly.includes(name), name);
 });
 
-test('the module imports exactly the inventory icons, as data only', () => {
+test('no app module imports lucide-react; paths.json holds exactly the inventory icons', async () => {
   const source = read('./index.tsx');
-  const names = [...source.matchAll(/from 'lucide-react\/icons\/([a-z0-9-]+)'/g)].map((m) => m[1]);
-  assert.doesNotMatch(source, /from 'lucide-react'/);
-  assert.deepEqual(names.sort(), entries.map(([, c]) => c.lucide).sort());
+  assert.doesNotMatch(source, /from 'lucide-react/);
+  const { build } = await import('../../../../scripts/icons.mjs');
+  assert.deepEqual(JSON.parse(read('./paths.json')), await build());
 });
 
 test('DESIGN.md lists the same inventory', () => {

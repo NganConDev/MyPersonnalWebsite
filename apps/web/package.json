@@ -13,7 +13,9 @@
     "content:check": "node scripts/content.ts check",
     "content:sanitize": "node scripts/content.ts sanitize",
     "brand": "node scripts/brand.mjs",
-    "brand:check": "node scripts/brand.mjs --check"
+    "brand:check": "node scripts/brand.mjs --check",
+    "icons": "node scripts/icons.mjs",
+    "icons:check": "node scripts/icons.mjs --check"
   },
   "dependencies": {
     "@platform/api-client": "workspace:*",

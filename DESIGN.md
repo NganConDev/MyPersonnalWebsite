@@ -189,8 +189,10 @@ check the wide layout for heading wrap and line length.
 
 ## Icons
 
-- **Family** — Lucide only. `features/design-system/icons` is the single place it is imported:
-  - it draws each icon from Lucide's path data as a server-rendered SVG;
+- **Family** — Lucide only. No app module imports `lucide-react`:
+  - `pnpm --filter web icons` copies the inventory icons' path data from the pinned package into
+    `features/design-system/icons/paths.json`, and `make check` fails if that file drifts;
+  - `<Icon>` draws each icon from that data as a server-rendered SVG;
   - no Lucide runtime ships;
   - lint blocks imports anywhere else.
 - **Drawing** — 24 px grid, 1.75 stroke, round caps and joins, `currentColor`,

@@ -37,9 +37,8 @@ export default defineConfig([
     },
   },
   {
-    // 003A: Lucide is drawn from path data in one module, so no Lucide runtime ships (research R2).
+    // 003A: no app module imports lucide-react; scripts/icons.mjs copies the path data (research R2).
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/features/design-system/icons/index.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',

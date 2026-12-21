@@ -46,6 +46,8 @@ export function Appearance({
           <input
             type="radio"
             name={name}
+            // Back/forward re-renders from the cookie; stop the browser restoring a stale choice.
+            autoComplete="off"
             value={choice}
             checked={choice === mode}
             onChange={() => {

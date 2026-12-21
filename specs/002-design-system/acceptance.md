@@ -41,6 +41,24 @@ itself was validated against an over-budget fixture in the same spec.
 The foundation page loads no showcase assets. Its absolute sizes above are the
 comparison baseline. Field INP stays unmeasured until public traffic exists.
 
+### Rerun on the final development build (T037, T038)
+
+Image `platform-web:1158e5e-t038` adds the history fix below. It adds 12 B of
+gzip JS. Across four budget runs the per-run slowest input ranged from 144 to
+176 ms, apart from one 208 ms median on the English preview in a single run. The
+next two consecutive runs passed every budget. Treat lab input timing as a
+diagnostic, as the plan states. Zero font requests and preloads held on every
+run. Each type specimen renders from one platform face
+(`interactive pairs and Vietnamese glyphs`). All 27 visual baselines matched
+with zero differing pixels.
+
+**Defect found and fixed.** After Back or Forward, the page rendered the correct
+saved appearance, but Chrome's form-state restoration re-checked the radio
+selected before leaving. `no-store` rules out the back/forward cache, so every
+history step re-renders. The radios now opt out with `autocomplete="off"`.
+Regression test: `history and cookie expiry keep the current appearance`, which
+also proves that an expired cookie falls back to System.
+
 ## Pending
 
 - **T032** — manual screen-reader, focus order, visited link, motion, forced-color,

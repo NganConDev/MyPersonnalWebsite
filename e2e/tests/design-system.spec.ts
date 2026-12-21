@@ -133,6 +133,47 @@ for (const os of ['light', 'dark'] as const) {
     expect(violations).toEqual([]);
   });
 }
+test('history and cookie expiry keep the current appearance', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const light = 'rgb(247, 250, 252)';
+  const dark = 'rgb(15, 23, 42)';
+  const root = page.locator('html');
+  const header = page.locator('header');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/en/dev/design-system');
+  await header.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await page.getByRole('link', { name: 'Tiếng Việt' }).click();
+  await expect(page).toHaveURL(/\/vi\/dev\/design-system/);
+  await expect(root).toHaveCSS('background-color', dark);
+  await header.getByRole('radio', { name: 'Sáng', exact: true }).check();
+  // The newest choice wins over the earlier page's history entry in both directions.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en\/dev\/design-system/);
+  await expect(root).toHaveCSS('background-color', light);
+  await expect(header.getByRole('radio', { name: 'Light', exact: true })).toBeChecked();
+  await page.goForward();
+  await expect(root).toHaveCSS('background-color', light);
+  await expect(header.getByRole('radio', { name: 'Sáng', exact: true })).toBeChecked();
+  // An expired preference falls back to System on the next server render.
+  await context.clearCookies({ name: 'ds_appearance' });
+  await context.addCookies([
+    {
+      url: baseURL ?? '',
+      name: 'ds_appearance',
+      value: 'dark',
+      expires: Math.floor(Date.now() / 1000) + 2,
+    },
+  ]);
+  await page.reload();
+  await expect(root).toHaveAttribute('data-mode', 'dark');
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(root).toHaveAttribute('data-mode', 'system');
+  await expect(root).toHaveCSS('background-color', light);
+});
 test('storage failure leaves appearance usable on the page', async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(document, 'cookie', {

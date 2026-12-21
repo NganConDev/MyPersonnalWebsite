@@ -12,6 +12,8 @@ const roles = [
   'muted',
   'accent',
   'emphasis',
+  'sky',
+  'accent-surface',
   'on-accent',
   'rule',
   'border',
@@ -45,14 +47,14 @@ export function Palette({ copy, mode }: { copy: Copy; mode: Mode }) {
 }
 
 const types = {
-  title: ['Newsreader', '500'],
-  heading: ['Newsreader', '500'],
-  subheading: ['Geist', '600'],
-  body: ['Geist', '400'],
-  article: ['Newsreader', '400'],
-  control: ['Geist', '500'],
-  caption: ['Geist', '400'],
-  code: ['JetBrains Mono', '400'],
+  title: ['System sans', '700'],
+  heading: ['System sans', '650'],
+  subheading: ['System sans', '600'],
+  body: ['System sans', '400'],
+  article: ['System sans', '400'],
+  control: ['System sans', '500'],
+  caption: ['System sans', '400'],
+  code: ['System mono', '400'],
 } as const;
 export function Specimens({ locale }: { locale: Locale }) {
   const copy = dictionaries[locale];

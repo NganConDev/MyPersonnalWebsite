@@ -1,6 +1,7 @@
 # Editorial Minimalism
 
-**Impeccable design brief · Feature 002 · Editorial direction approved 2026-12-20**
+**Impeccable design brief · Feature 002 · Editorial direction approved 2026-12-20,
+refined to Bright Ocean Blue with native type 2026-12-21**
 
 The [web shell and showcase](specs/002-design-system/spec.md) use the approved
 type roles and light and dark palettes. [PRODUCT.md](PRODUCT.md) owns the audience,
@@ -15,8 +16,8 @@ reviewing the showcase should be able to judge the same composition in Vietnames
 and English. Give the writing the most space and the strongest contrast.
 
 Use the rhythm of a typeset essay. A quiet masthead and one fine rule lead into a
-large serif title. Align the title, opening paragraph and section headings on the
-same left edge. On wide screens a narrow left margin holds the section label or
+bold, moderately sized sans-serif title. Align the title, opening paragraph and
+section headings on the same left edge. On wide screens a narrow left margin holds the section label or
 specimen number, aligned with the first line of the heading. On a phone that label
 becomes a line above the heading. Leave the far margin empty.
 
@@ -42,23 +43,27 @@ language. New visitors start in English and follow their device's appearance.
 
 | Role | Typeface | Size / line height at default settings | Weight |
 | --- | --- | --- | --- |
-| Page title | Newsreader | 36–64 px / 1.18 | 500 |
-| Section heading | Newsreader | 28–40 px / 1.25 | 500 |
-| Subheading | Geist | 20–24 px / 1.4 | 600 |
-| General body and introduction | Geist | 17–18 px / 1.65 | 400 |
-| Long-form article text, future use | Newsreader | 18–20 px / 1.65 | 400 |
-| Navigation and controls | Geist | 16 px / 1.5 | 500 |
-| Caption | Geist | 14 px / 1.5 | 400 |
-| Code, technical values and specimen numbers | JetBrains Mono | 14 px / 1.55 | 400 |
+| Page title | System sans | 32–48 px / 1.15 | 700 |
+| Section heading | System sans | 24–32 px / 1.25 | 650 |
+| Subheading | System sans | 18–20 px / 1.4 | 600 |
+| General body and introduction | System sans | 16–17 px / 1.65 | 400 |
+| Long-form article text, future use | System sans | 17–19 px / 1.75 | 400 |
+| Navigation and controls | System sans | 16 px / 1.5 | 500 |
+| Caption | System sans | 14 px / 1.5 | 400 |
+| Code, technical values and specimen numbers | System mono | 14 px / 1.55 | 400 |
+
+System sans is `system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+'Helvetica Neue', Arial, sans-serif`. System mono is `ui-monospace, 'SF Mono',
+'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace`.
+The page downloads no fonts and declares no font preloads. Each reader sees their
+platform's interface face, which keeps the page familiar and fast.
 
 Scale text with the reader's settings. Keep natural spacing and sentence case.
-Let headings wrap freely. Compare “Tiếng Việt”, “Nguyễn”, “kỹ thuật” and
-“HƯỚNG DẪN” in every used weight, including adjacent lines with stacked marks.
-Reject any face that clips marks or silently substitutes individual Vietnamese
-letters. Test the whole page again with local serif, sans-serif and monospace
-fallbacks. Deliver fonts locally with their license notices. Verify the exact
-shipped files for precomposed letters and combining marks. The article style is
-a specimen only. Feature 002 adds no article page.
+Let headings wrap freely and keep display sizes moderate. Compare “Tiếng Việt”,
+“Nguyễn”, “kỹ thuật” and “HƯỚNG DẪN” in every used weight, including adjacent lines
+with stacked marks. Each specimen must render from a single platform face, with no
+per-letter fallback. The article style is a specimen only. Feature 002 adds no
+article page.
 
 ## Semantic color tokens
 
@@ -67,27 +72,43 @@ System uses the same roles as the effective Light or Dark palette.
 
 | Role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| Canvas | `#FAF8F2` | `#181C19` | Page background |
-| Surface | `#F1EFE7` | `#212823` | Open navigation or code example |
-| Text | `#232621` | `#F1EFE6` | Titles, body and labels |
-| Secondary text | `#5B6159` | `#B5BDB3` | Captions and supporting text |
-| Accent | `#20543E` | `#97D1AF` | Links, selection and primary action |
-| Accent emphasis | `#153D2D` | `#B5E5C7` | Hover and pressed action |
-| Text on accent | `#FFFFFF` | `#13241B` | Text on either solid accent fill |
-| Rule | `#DAD9CF` | `#3A433C` | Decorative separators only |
-| Border | `#757C72` | `#869288` | Required control boundaries |
+| Canvas | `#F7FAFC` | `#0F172A` | Page background |
+| Surface | `#FFFFFF` | `#1E293B` | Open navigation or code example |
+| Text | `#172B4D` | `#F1F5F9` | Titles, body and labels |
+| Secondary text | `#4B5D78` | `#A7B4C7` | Captions and supporting text |
+| Accent | `#0866D9` | `#60A5FA` | Links, current state and primary action |
+| Accent emphasis | `#0550AE` | `#38BDF8` | Hover and pressed action |
+| Sky | `#38BDF8` | `#38BDF8` | Bright fill behind dark text, such as text selection. Never text on light |
+| Accent surface | `#E8F4FF` | `#1E3A5F` | Selected option background |
+| Text on accent | `#FFFFFF` | `#0F172A` | Text on any solid accent fill |
+| Rule | `#DBE4EE` | `#334155` | Decorative separators only |
+| Border | `#7A8AA3` | `#7D8BA1` | Required control boundaries |
 | Focus | Accent | Accent | Outer ring separated from the control by the surrounding neutral |
 | Disabled text | Secondary text | Secondary text | Inactive labels and explanation |
 | Disabled surface | Surface | Surface | Inactive fill |
 | Disabled border | Border | Border | Inactive outline |
-| Error | `#96352D` | `#FFABA3` | Error label and indicator |
-| Success | `#266044` | `#9BD8B0` | Success label and indicator |
-| Warning | `#784B0A` | `#F1C477` | Warning label and indicator |
+| Error | `#B42318` | `#FCA5A5` | Error label and indicator |
+| Success | `#08703F` | `#6EE7A8` | Success label and indicator |
+| Warning | `#8A4B00` | `#FBBF5E` | Warning label and indicator |
 
-Use forest green sparingly. Reserve solid color for a single primary action within
-a group. The three feedback colors extend the base palettes for meaning only.
-Place them on canvas or surface with a translated text label. Keep illustrations,
-gradients, shadows and decorative panels out of the shell.
+Calculated minimum contrast on canvas, surface and accent surface:
+
+| Pair | Light | Dark |
+| --- | ---: | ---: |
+| Text | 12.64:1 | 10.50:1 |
+| Secondary text | 6.00:1 | 5.48:1 |
+| Accent text and focus | 4.81:1 | 4.52:1 |
+| Feedback labels | 5.53:1 | 6.06:1 |
+| Control borders | 3.14:1 | 3.33:1 |
+| Text on accent, rest and hover | 5.37:1 | 7.02:1 |
+| Selection text on sky or accent | 6.58:1 | 7.02:1 |
+
+Use blue with restraint. Reserve solid accent for a single primary action within
+a group. Sky blue is a bright accent, not a text color: on the light canvas it
+reaches only 2.04:1. The three feedback colors extend the base palettes for
+meaning only. Place them on canvas or surface with a translated text label. Keep
+illustrations, gradients, shadows, rounded cards, decorative badges and decorative
+panels out of the shell.
 
 ### Interaction states
 

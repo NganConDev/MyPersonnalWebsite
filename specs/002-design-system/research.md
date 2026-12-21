@@ -40,6 +40,9 @@ trust preference values as arbitrary style, class, path or module names.
 
 ## R3. Check the actual font sources
 
+> **Superseded 2026-12-21.** The owner replaced these faces with native system
+> stacks. The fonts were removed. This record is kept for history.
+
 Downloaded the normal variable TrueType files to temporary storage from Google
 Fonts on 2026-12-20. The family metadata links below identify the source filenames
 and OFL notices. No font binary or tooling was added to the repository.

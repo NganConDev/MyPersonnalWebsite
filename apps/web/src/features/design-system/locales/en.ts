@@ -31,6 +31,8 @@ export const en = {
   muted: 'Secondary text',
   accent: 'Accent',
   emphasis: 'Emphasis',
+  sky: 'Sky',
+  'accent-surface': 'Accent surface',
   'on-accent': 'On accent',
   rule: 'Rule',
   border: 'Border',

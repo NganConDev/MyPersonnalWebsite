@@ -58,7 +58,7 @@ for (const lang of ['en', 'vi'])
           await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
           await expect(page.locator('html')).toHaveCSS(
             'background-color',
-            (mode === 'system' ? os : mode) === 'dark' ? 'rgb(24, 28, 25)' : 'rgb(250, 248, 242)',
+            (mode === 'system' ? os : mode) === 'dark' ? 'rgb(15, 23, 42)' : 'rgb(247, 250, 252)',
           );
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator('.palette code').first()).toHaveText(/^#[A-F0-9]{6}$/);

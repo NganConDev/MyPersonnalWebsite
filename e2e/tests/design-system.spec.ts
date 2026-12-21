@@ -71,7 +71,7 @@ test('language links survive unavailable storage', async ({ page }) => {
 
 for (const os of ['light', 'dark'] as const) {
   test('first paint, hydration and live choices on ' + os, async ({ page, context, baseURL }) => {
-    const colors = { light: 'rgb(250, 248, 242)', dark: 'rgb(24, 28, 25)' };
+    const colors = { light: 'rgb(247, 250, 252)', dark: 'rgb(15, 23, 42)' };
     const other = os === 'dark' ? 'light' : 'dark';
     await page.emulateMedia({ colorScheme: os });
     const violations: string[] = [];
@@ -212,7 +212,7 @@ test('showcase inventory tracks real roles and survives an API outage', async ({
 }) => {
   test.setTimeout(90000);
   await page.goto('/en/dev/design-system');
-  await expect(page.locator('[data-swatch]')).toHaveCount(16);
+  await expect(page.locator('[data-swatch]')).toHaveCount(18);
   for (const mode of ['Dark', 'Light']) {
     await page.locator('header').getByRole('radio', { name: mode, exact: true }).check();
     for (const swatch of await page.locator('[data-swatch]').all()) {
@@ -294,7 +294,11 @@ test.describe('bilingual reflow', () => {
 });
 
 test('forced colors, long content, enlarged text and blocked fonts', async ({ page }) => {
-  await page.route('**/*.woff2*', (r) => r.abort());
+  const fontRequests: string[] = [];
+  await page.route('**/*.{woff,woff2,ttf,otf}*', (r) => {
+    fontRequests.push(r.request().url());
+    return r.abort();
+  });
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/vi/dev/design-system');
@@ -313,11 +317,12 @@ test('forced colors, long content, enlarged text and blocked fonts', async ({ pa
   await noOverflow(page);
   await page.keyboard.press('Escape');
   await noOverflow(page);
-  await expect(page.locator('.palette code').first()).toHaveText('#FAF8F2');
+  await expect(page.locator('.palette code').first()).toHaveText('#F7FAFC');
   const menuMotion = await menu
     .locator('span')
     .evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(menuMotion).toBe('0s');
+  expect(fontRequests).toEqual([]);
 });
 
 test('target size, stable menu and synchronized palette controls', async ({ page }) => {
@@ -418,8 +423,9 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(nodeIds).toHaveLength(8);
     for (const nodeId of nodeIds) {
       const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-      expect(fonts.length).toBeGreaterThan(0);
-      expect(fonts.filter((font) => !font.isCustomFont)).toEqual([]);
+      // One platform face per specimen: no web fonts and no per-glyph fallback.
+      expect(fonts).toHaveLength(1);
+      expect(fonts[0].isCustomFont).toBe(false);
     }
     await cdp.detach();
   });

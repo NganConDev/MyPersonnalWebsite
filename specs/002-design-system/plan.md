@@ -38,7 +38,7 @@ font delivery and visual checks. Existing acceptance gaps remain open.
 | --- | --- |
 | I, VII | One feature in the existing web app. Reuse HTML, CSS, framework APIs and installed test tools. Extract shared code only after another feature needs it. |
 | II, III | Strict TypeScript, server rendering and browser preferences only. No business logic, API endpoint, backend persistence, database access or contract changes. API workload and latency targets stay unchanged. |
-| IV | Same-origin fonts, runtime access checks, validated preferences, nonce CSP and current headers. No new credentials or secrets. |
+| IV | No downloaded fonts, runtime access checks, validated preferences, nonce CSP and current headers. No new credentials or secrets. |
 | V, VI | WCAG 2.2 AA, English and Vietnamese, responsive journeys and browser evidence in [quickstart](quickstart.md). No public route. Constitution V budgets remain mandatory at public launch. |
 | VIII, IX | Pinned toolchain and local containers stay intact. The spec is committed separately. Plans and tasks require their own review. All existing gates remain in force before merge. |
 | X | [Product](../../PRODUCT.md), [design](../../DESIGN.md), [specification](spec.md) and this Spec Kit plan retain distinct responsibilities. |
@@ -64,7 +64,6 @@ apps/web/src/
 │   └── [locale]/dev/design-system/{layout,page}.tsx
 ├── features/design-system/
 │   ├── tokens.css
-│   ├── fonts/                 local faces, loader and license notices
 │   ├── preferences.ts         pure parsing and selection rules
 │   ├── locales/               typed English and Vietnamese dictionaries
 │   ├── components/            type, layout, links, buttons and feedback
@@ -116,14 +115,11 @@ metadata, readiness adapter, test identifiers, status copy and production 404.
   [approved design table](../../DESIGN.md). Test for missing roles and literal
   colors outside the palette. Read resolved specimen values from computed CSS
   after palette changes so the showcase cannot drift from the actual tokens.
-- Package [the checked TrueType sources](research.md) for `next/font/local`,
-  using normal variable WOFF2, `display: swap`, route-scoped classes and measured
-  fallbacks. Disable preload by default. Enable it for Geist or Newsreader only
-  where a cold trace proves initial viewport use and a benefit. Never preload
-  mono. Verify the actual WOFF2 glyphs, rendering, licenses and network bytes.
-  Commit reviewed assets, notices, hashes and provenance during implementation. The
-  standalone image already copies built static assets. No runtime download,
-  remote stylesheet, inline style attribute or extra Docker copy is required.
+- Use native system font stacks, defined once as `--ds-sans` and `--ds-mono` in
+  `tokens.css`. Ship no font files, `next/font` loaders or preloads. Verify each
+  specimen renders in one platform face, including Vietnamese NFC and NFD text.
+  This refinement, approved 2026-12-21, replaces the self-hosted Newsreader, Geist
+  and JetBrains Mono plan recorded in [R3](research.md).
 - Use native headings at the document's actual levels, anchors for movement,
   buttons for actions, a fieldset of radios for mode and text-backed feedback.
   Style small, explicit variants with classes. Forward native labels, focus and
@@ -189,13 +185,11 @@ browser profile in the [validation guide](quickstart.md). Results remain pending
 | Measure | Target and method |
 | --- | --- |
 | Initial browser code | At most 15 KiB additional JavaScript and 10 KiB additional CSS, gzip. Compare unique initial response bodies against `/` from the same build using identical compression. Record raw totals and the difference. |
-| Fonts | At most 384 KiB combined WOFF2 transfer on a cold preview, at most two font preloads and zero font requests from the foundation page. Confirm warm-cache reuse. |
+| Fonts | Zero font requests and zero font preloads on the preview and the foundation page. |
 | Reading stability | CLS ≤ 0.1 and mobile lab LCP ≤ 2.5 s. Inspect delayed-font reflow, theme filmstrips and interaction traces. Keep input response within 200 ms in the lab. Field INP remains unmeasured until public traffic exists. |
 
 No new runtime, npm, Rust, test or infrastructure dependency is approved.
-Use a pinned, one-time offline WOFF2 encoder if matching verified web fonts are
-unavailable. Record its version with the assets. Keep conversion out of normal
-builds. Recheck coverage, notices and measurements before accepting the files.
+
 
 ## Risks and approval boundary
 

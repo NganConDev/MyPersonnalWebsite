@@ -32,6 +32,8 @@ export const vi = {
   muted: 'Chữ phụ',
   accent: 'Nhấn',
   emphasis: 'Nhấn mạnh',
+  sky: 'Xanh trời',
+  'accent-surface': 'Nền nhấn nhẹ',
   'on-accent': 'Chữ trên nền nhấn',
   rule: 'Đường phân cách',
   border: 'Đường viền',

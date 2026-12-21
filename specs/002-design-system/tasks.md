@@ -23,7 +23,8 @@ code. Preserve all foundation behavior, security, tooling and gates.
 ## Phase 1 — Semantic design tokens and typography
 
 **Setup and foundation** · FR-001, FR-008, FR-009 · SC-001, SC-002, SC-004, SC-005.
-Checkpoint — complete token sets and licensed, reproducible local fonts.
+Checkpoint — complete token sets and licensed, reproducible local fonts
+(superseded 2026-12-21 by native system stacks; see T043).
 
 - [X] T001 Confirm the pinned environment, clean baseline, existing status and security checks using `specs/002-design-system/quickstart.md`. Record original build identity and root assets in the local evidence log. After approval.
 - [X] T002 [P] Write failing role parity, missing-token, hardcoded-color and unrounded pair-contrast tests in `apps/web/src/design-system.test.ts` against `DESIGN.md`. After T001.
@@ -116,6 +117,16 @@ the fixed-host visual suite separately.
 T030 + T033 `test(web): establish bilingual appearance baselines`.
 T032 evidence is collected for Phase 9. Recheck goldens after performance tuning.
 
+## Design refinement — 2026-12-21
+
+Owner-requested after manual UI review. Bright Ocean Blue palettes and native
+system type replace forest green and the bundled fonts. Supersedes T003 and T005
+assets. FR-008 is updated.
+
+- [X] T043 Replace the palette and type tokens, remove font assets and loaders, update DESIGN.md and the affected spec artifacts, keep contrast for every text and interactive state, rerun the functional, unit and gate suites, then review and regenerate all 27 visual baselines with pinned capture fonts.
+
+**Commit** T043 `feat(web): refine the design system to bright ocean blue`.
+
 ## Phase 8 — Performance and security verification
 
 **All stories** · FR-005–FR-011 · SC-002–SC-005.
@@ -124,8 +135,8 @@ it outside development. Measure without opening a production route.
 
 - [ ] T034 Extend `e2e/tests/design-system-gate.spec.ts` with controlled failure probes for incorrect environment, cache headers, cookie renewal and scope, CSP deltas, prefetch, client navigation and leakage. Assert both existing foundation suites still run. After T033.
 - [ ] T035 Add repeatable budget checks in `e2e/tests/design-system-performance.spec.ts` using the pinned browser and Node compression. Validate the comparison with an over-budget fixture before measuring real assets. Use a separate explicit measurement flag. After T034.
-- [ ] T036 Rebuild using `specs/002-design-system/quickstart.md` step 2. Record the production image ID, root reference, each preview's cold and warm results, gzip deltas, response WOFF2 hashes, transfer bytes and interaction traces in `specs/002-design-system/acceptance.md`. After T035.
-- [ ] T037 Inspect waterfall and first-viewport use for `apps/web/src/features/design-system/fonts/index.ts`. Retain only justified hints. Verify delivered font licenses, provenance, coverage and rendered faces against R3 and the network capture. Repeat measurements after any change. After T036.
+- [ ] T036 Rebuild using `specs/002-design-system/quickstart.md` step 2. Record the production image ID, root reference, each preview's cold and warm results, gzip deltas, font request count, transfer bytes and interaction traces in `specs/002-design-system/acceptance.md`. After T035.
+- [ ] T037 Inspect the waterfall and confirm zero font requests and preloads. Verify rendered system faces and Vietnamese coverage per specimen against the network capture. Repeat measurements after any change. After T036.
 - [ ] T038 Verify first-paint frames before hydration through live device changes and history, blocked-storage fallback and cookie expiry in `e2e/tests/design-system.spec.ts`. Run all journeys, visual comparisons and budgets on the final development build. After T037.
 - [ ] T039 Run the test and production denial suites in `e2e/tests/design-system-gate.spec.ts` per `quickstart.md` step 3. Include browser-driven navigation with isolated TLS trust, RSC, both prefetch headers, discovery files, no leaked preview content and zero header regressions. Preserve proof of all root and health checks. After T038.
 

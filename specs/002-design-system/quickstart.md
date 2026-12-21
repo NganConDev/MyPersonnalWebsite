@@ -74,7 +74,7 @@ after device changes in both directions and on Back. Fail any wrong frame.
 
 On the development stack use the lockfile Chromium revision, a fixed Linux
 image digest and architecture, headless mode, 1× scale, UTC, fixed browser
-locale `en-US`, exact font hashes, fresh profiles and no Chrome channel override.
+locale `en-US`, the pinned fontconfig in the snapshot folder, fresh profiles and no Chrome channel override.
 Record those inputs in the baseline manifest. After font readiness, stable
 layout and a verified palette, disable animations and hide the caret for
 screenshots only. Compare the full page without masking content.
@@ -92,11 +92,11 @@ with a reviewed diff. Missing or mismatched baselines leave acceptance pending.
 Keep functional and axe checks in ordinary runs. Capture first-paint and motion
 evidence separately with animations enabled.
 
-### Production-build baseline and font evidence
+### Production-build baseline and type evidence
 
 Use the same standalone `next build` image from step 2, with development access
 through Caddy. Never enable previews in production. Record commit, image ID,
-toolchain, lockfile, OS, browser revision and font hashes. Compare each preview
+toolchain, lockfile, OS and browser revision. Compare each preview
 against the unchanged `/` status page from this image. Confirm no showcase assets
 are loaded on `/` and retain its absolute sizes so baseline growth is visible.
 
@@ -110,15 +110,10 @@ Use lab interaction timing only as a diagnostic for future field INP.
 
 Count each initial script and stylesheet URL once. Gzip decoded bodies at level
 9 with the pinned Node runtime. Subtract the matching root totals and report
-absolute and incremental bytes. Record cold WOFF2 network transfer bytes,
-preload links and headers, first-viewport use and warm cache reuse. Compare
-preload on and off before retaining a hint. Reject duplicates or unused preloads.
+absolute and incremental bytes. Confirm zero font requests and font preloads.
 
-Match captured WOFF2 response hashes to the packaged files. Decode those exact
-files offline and repeat [R3](research.md) including NFC and NFD. Record the
-decoder version, family-specific OFL text, source attribution and any naming
-or redistribution conditions. Inspect actual rendered faces, clipping and mark
-placement at every weight. Reject fallback, license gaps or budget overruns.
+Inspect rendered system faces, clipping and mark placement at every used weight
+in NFC and NFD. Reject per-letter fallback or budget overruns.
 
 ## 3. Test and production exclusion
 

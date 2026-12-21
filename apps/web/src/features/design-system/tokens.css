@@ -9,42 +9,48 @@
   color-scheme: light dark;
   background-color: var(--ds-canvas);
   color: var(--ds-text);
-  --ds-light-canvas: #faf8f2;
-  --ds-dark-canvas: #181c19;
+  --ds-light-canvas: #f7fafc;
+  --ds-dark-canvas: #0f172a;
   --ds-canvas: light-dark(var(--ds-light-canvas), var(--ds-dark-canvas));
-  --ds-light-surface: #f1efe7;
-  --ds-dark-surface: #212823;
+  --ds-light-surface: #ffffff;
+  --ds-dark-surface: #1e293b;
   --ds-surface: light-dark(var(--ds-light-surface), var(--ds-dark-surface));
-  --ds-light-text: #232621;
-  --ds-dark-text: #f1efe6;
+  --ds-light-text: #172b4d;
+  --ds-dark-text: #f1f5f9;
   --ds-text: light-dark(var(--ds-light-text), var(--ds-dark-text));
-  --ds-light-muted: #5b6159;
-  --ds-dark-muted: #b5bdb3;
+  --ds-light-muted: #4b5d78;
+  --ds-dark-muted: #a7b4c7;
   --ds-muted: light-dark(var(--ds-light-muted), var(--ds-dark-muted));
-  --ds-light-accent: #20543e;
-  --ds-dark-accent: #97d1af;
+  --ds-light-accent: #0866d9;
+  --ds-dark-accent: #60a5fa;
   --ds-accent: light-dark(var(--ds-light-accent), var(--ds-dark-accent));
-  --ds-light-emphasis: #153d2d;
-  --ds-dark-emphasis: #b5e5c7;
+  --ds-light-emphasis: #0550ae;
+  --ds-dark-emphasis: #38bdf8;
   --ds-emphasis: light-dark(var(--ds-light-emphasis), var(--ds-dark-emphasis));
   --ds-light-on-accent: #ffffff;
-  --ds-dark-on-accent: #13241b;
+  --ds-dark-on-accent: #0f172a;
   --ds-on-accent: light-dark(var(--ds-light-on-accent), var(--ds-dark-on-accent));
-  --ds-light-rule: #dad9cf;
-  --ds-dark-rule: #3a433c;
+  --ds-light-rule: #dbe4ee;
+  --ds-dark-rule: #334155;
   --ds-rule: light-dark(var(--ds-light-rule), var(--ds-dark-rule));
-  --ds-light-border: #757c72;
-  --ds-dark-border: #869288;
+  --ds-light-border: #7a8aa3;
+  --ds-dark-border: #7d8ba1;
   --ds-border: light-dark(var(--ds-light-border), var(--ds-dark-border));
-  --ds-light-error: #96352d;
-  --ds-dark-error: #ffaba3;
+  --ds-light-error: #b42318;
+  --ds-dark-error: #fca5a5;
   --ds-error: light-dark(var(--ds-light-error), var(--ds-dark-error));
-  --ds-light-success: #266044;
-  --ds-dark-success: #9bd8b0;
+  --ds-light-success: #08703f;
+  --ds-dark-success: #6ee7a8;
   --ds-success: light-dark(var(--ds-light-success), var(--ds-dark-success));
-  --ds-light-warning: #784b0a;
-  --ds-dark-warning: #f1c477;
+  --ds-light-warning: #8a4b00;
+  --ds-dark-warning: #fbbf5e;
   --ds-warning: light-dark(var(--ds-light-warning), var(--ds-dark-warning));
+  --ds-sky: #38bdf8;
+  --ds-light-accent-surface: #e8f4ff;
+  --ds-dark-accent-surface: #1e3a5f;
+  --ds-accent-surface: light-dark(var(--ds-light-accent-surface), var(--ds-dark-accent-surface));
+  --ds-selection: light-dark(var(--ds-sky), var(--ds-accent));
+  --ds-on-selection: light-dark(var(--ds-text), var(--ds-on-accent));
   --ds-disabled-text: var(--ds-muted);
   --ds-disabled-surface: var(--ds-surface);
   --ds-disabled-border: var(--ds-border);
@@ -67,14 +73,19 @@
   --ds-width: 72rem;
   --ds-gutter: clamp(1rem, 4vw, 3rem);
   --ds-section: clamp(3rem, 6vw, 6rem);
-  --ds-font-title: 500 clamp(2.25rem, 5.1vw, 4rem)/1.18 var(--editorial, Georgia, serif);
-  --ds-font-heading: 500 clamp(1.75rem, 3.3vw, 2.5rem)/1.25 var(--editorial, Georgia, serif);
-  --ds-font-subheading: 600 clamp(1.25rem, 2vw, 1.5rem)/1.4 var(--sans, sans-serif);
-  --ds-font-body: 400 clamp(1.0625rem, 1.6vw, 1.125rem)/1.65 var(--sans, sans-serif);
-  --ds-font-article: 400 clamp(1.125rem, 2vw, 1.25rem)/1.65 var(--editorial, Georgia, serif);
-  --ds-font-control: 500 1rem/1.5 var(--sans, sans-serif);
-  --ds-font-caption: 400 0.875rem/1.5 var(--sans, sans-serif);
-  --ds-font-code: 400 0.875rem/1.55 var(--mono, monospace);
+  --ds-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --ds-mono:
+    ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono',
+    monospace;
+  --ds-font-title: 700 clamp(2rem, 4.2vw, 3rem)/1.15 var(--ds-sans);
+  --ds-font-heading: 650 clamp(1.5rem, 2.6vw, 2rem)/1.25 var(--ds-sans);
+  --ds-font-subheading: 600 clamp(1.125rem, 1.8vw, 1.25rem)/1.4 var(--ds-sans);
+  --ds-font-body: 400 clamp(1rem, 1.4vw, 1.0625rem)/1.65 var(--ds-sans);
+  --ds-font-article: 400 clamp(1.0625rem, 1.8vw, 1.1875rem)/1.75 var(--ds-sans);
+  --ds-font-control: 500 1rem/1.5 var(--ds-sans);
+  --ds-font-caption: 400 0.875rem/1.5 var(--ds-sans);
+  --ds-font-code: 400 0.875rem/1.55 var(--ds-mono);
   --ds-duration: 120ms;
   --ds-disclosure: 180ms;
   --ds-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -105,8 +116,8 @@
   overflow-wrap: anywhere;
 }
 .ds ::selection {
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
+  background: var(--ds-selection);
+  color: var(--ds-on-selection);
 }
 .ds :focus-visible {
   outline: var(--ds-outline);
@@ -122,11 +133,11 @@
 }
 .ds h1 {
   font: var(--ds-font-title);
-  letter-spacing: -0.032em;
+  letter-spacing: -0.022em;
 }
 .ds h2 {
   font: var(--ds-font-heading);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 .ds h3 {
   font: var(--ds-font-subheading);
@@ -319,7 +330,7 @@
   border-radius: var(--ds-radius);
 }
 .ds .appearance label:has(:checked) {
-  background: var(--ds-surface);
+  background: var(--ds-accent-surface);
   color: var(--ds-accent);
 }
 .ds .appearance input {
@@ -425,6 +436,12 @@
 }
 .ds [data-swatch='accent'] {
   background: var(--ds-accent);
+}
+.ds [data-swatch='sky'] {
+  background: var(--ds-sky);
+}
+.ds [data-swatch='accent-surface'] {
+  background: var(--ds-accent-surface);
 }
 .ds [data-swatch='emphasis'] {
   background: var(--ds-emphasis);

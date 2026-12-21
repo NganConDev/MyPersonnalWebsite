@@ -45,9 +45,26 @@ Every command, the acceptance tests and the performance workload are documented 
 [`specs/001-platform-foundation/quickstart.md`](specs/001-platform-foundation/quickstart.md).
 `make help` lists the targets and `make check` runs every local quality gate.
 
+## Design system
+
+The development-only preview is at <http://localhost:8080/dev/design-system>, with explicit
+`/en/…` and `/vi/…` routes. It returns 404 when `APP_ENV` is `test` or `production`. The
+header switches language and appearance (System, Light or Dark). Choices are saved in two
+first-party cookies for 365 days.
+
+- Direction, tokens, type and contrast: [`DESIGN.md`](DESIGN.md). Components use the semantic
+  `--ds-*` roles in `apps/web/src/features/design-system/tokens.css`, never literal colors.
+- Type uses native system stacks, with no downloaded fonts. The browser suite checks each
+  specimen renders in one platform face, including Vietnamese.
+- Gates, visual baselines, budgets and exclusion runs:
+  [`specs/002-design-system/quickstart.md`](specs/002-design-system/quickstart.md). Reproduce
+  the 27 pinned screenshots with the command in
+  [`e2e/tests/design-system-visual.spec.ts-snapshots/README.md`](e2e/tests/design-system-visual.spec.ts-snapshots/README.md).
+
 ## Status
 
 - Acceptance evidence: [`specs/001-platform-foundation/acceptance.md`](specs/001-platform-foundation/acceptance.md)
+  and [`specs/002-design-system/acceptance.md`](specs/002-design-system/acceptance.md)
 - **Branch protection: pending GitHub remote.** The CI workflow (`.github/workflows/ci.yml`,
   required check `ci-ok`) has not run on GitHub yet. Branch protection on `main` is not
   configured.

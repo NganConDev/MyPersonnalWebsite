@@ -149,9 +149,9 @@ gets a separate passing commit with regression proof. T037–T039 supply evidenc
 **All stories** · FR-001–FR-011 · SC-001–SC-005.
 Checkpoint — separate measured outcomes, pending manual checks and deferred remote work.
 
-- [ ] T040 Reconcile the actual setup and commands with `specs/002-design-system/quickstart.md`. Document browsing, preferences, token use, font verification and baseline reproduction by reference. After T039.
-- [ ] T041 Run all local gates from `specs/002-design-system/quickstart.md` against the final revision. Compare the diff to the approved scope. Retain redacted outputs, visual comparisons and manual results in `specs/002-design-system/acceptance.md`. After T040.
-- [ ] T042 Map each scenario and success criterion to evidence in `specs/002-design-system/acceptance.md`, update `specs/002-design-system/tasks.md` and record failures or pending results explicitly. Leave remote acceptance, CI enforcement and branch protection deferred. After T041.
+- [X] T040 Reconcile the actual setup and commands with `specs/002-design-system/quickstart.md`. Document browsing, preferences, token use, font verification and baseline reproduction by reference. After T039.
+- [X] T041 Run all local gates from `specs/002-design-system/quickstart.md` against the final revision. Compare the diff to the approved scope. Retain redacted outputs, visual comparisons and manual results in `specs/002-design-system/acceptance.md`. After T040.
+- [X] T042 Map each scenario and success criterion to evidence in `specs/002-design-system/acceptance.md`, update `specs/002-design-system/tasks.md` and record failures or pending results explicitly. Leave remote acceptance, CI enforcement and branch protection deferred. After T041.
 
 **Commit** T040–T042 `docs(acceptance): record design system verification`.
 Never claim a pass without measured evidence. No push, merge or deployment.

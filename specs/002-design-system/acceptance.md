@@ -79,10 +79,50 @@ strings, discovery files, an unchanged CSP and security headers with a fresh
 nonce, no caching and no preview content in any denial. The foundation suites
 (smoke, a11y, headers, degraded) still pass in development and production.
 
+## Phase 9 — Final local gates (T041)
+
+Final revision: the web image is `platform-web:882285d`, and the documentation
+commit follows it.
+
+- `make check` on `make up-deps` passes every gate. That covers Prettier, Rust
+  format and clippy, all backend tests, the sqlx check, web lint, typecheck,
+  api-client and web unit tests, the contract check, cargo-deny and pnpm audit
+  ("No known vulnerabilities"), the secrets scan ("no leaks found"), CI lint, and
+  the Compose and web environment checks.
+- The full browser suite on the development stack shows 29 passed and 31 skipped.
+  The skips are production-only, pinned-visual and explicit-measurement runs.
+- The visual comparison on the pinned image matched all 27 references with zero
+  differing pixels.
+- The diff against `main` touches only `apps/web`, `e2e`, `DESIGN.md`, `README.md`
+  and `specs/002-design-system`. The backend, database, API contracts,
+  infrastructure and workflows are unchanged.
+
+## Traceability (T042)
+
+| Scenario or criterion | Evidence | Status |
+| --- | --- | --- |
+| US1.1–US1.4 skip link, sections, compact menu, return link | `design-system.spec.ts` `skip, section, return, menu focus and resize`, `target size, stable menu…` | Pass |
+| US2.1, US2.4, US2.5 first display, unqualified entry, explicit routes | `design-system.spec.ts` `locales render before script…`, `choice persists without overriding direct routes…`; `design-system-gate.spec.ts` eligibility (307 entry) | Pass |
+| US2.2, US2.3 equivalent section and preferences in the menu | `design-system.spec.ts` `choice persists…`, `target size, stable menu and synchronized palette controls` | Pass |
+| US2.6 unavailable storage | `design-system.spec.ts` `language links survive unavailable storage` | Pass |
+| US3.1–US3.3 first frame, live device changes, return to System | `design-system.spec.ts` `first paint, hydration and live choices` (light and dark), `history and cookie expiry…` | Pass |
+| US3.4 storage denied | `design-system.spec.ts` `storage failure leaves appearance usable on the page` | Pass |
+| US4.1 inspect the specimen | `design-system.spec.ts` `showcase inventory tracks real roles and survives an API outage` | Pass |
+| US4.2 reduced motion | `design-system.spec.ts` `forced colors, long content, enlarged text and blocked fonts` | Pass |
+| US4.3 denial outside development | `design-system-gate.spec.ts` in development, test and production, including the HTTPS browser pass | Pass |
+| US4.4 every component state in both palettes | `design-system.spec.ts` `interactive pairs and Vietnamese glyphs` (light and dark), `primitives have usable states…` | Pass |
+| SC-001 inventory labeled and complete | `design-system.spec.ts` inventory test with 18 roles; the web unit test checks role parity with DESIGN.md | Pass |
+| SC-002 reflow at 320–1,440 px in both languages and modes | `design-system.spec.ts` `bilingual reflow` (4 combinations), 200% text and long strings; `design-system-visual.spec.ts` 27 references | Pass |
+| SC-003 appearance in all modes from both device settings | `design-system.spec.ts` first-paint tests and the history and expiry test | Pass |
+| SC-004 keyboard and screen reader, contrast | Keyboard, axe and contrast-state tests pass | **Partial** — the manual screen-reader pass (T032) is pending |
+| SC-005 development only, noindex, production unchanged | `design-system-gate.spec.ts` all environments; `design-system-performance.spec.ts` budgets; foundation suites pass | Pass |
+
 ## Pending
 
 - **T032** — manual screen-reader, focus order, visited link, motion, forced-color,
   alt text and Vietnamese rendering checks on mobile and desktop need the owner.
   Automated equivalents pass in `e2e/tests/design-system.spec.ts`.
+- **Remote acceptance, CI enforcement and branch protection** — deferred by the
+  owner. Nothing was pushed.
 - **Pinned-browser timing** — repeat the budget run on the pinned Chromium once a
   host can launch it multi-process.

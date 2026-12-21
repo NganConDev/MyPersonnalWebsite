@@ -120,13 +120,13 @@ Commit `feat(web): add icons to public navigation, actions and facts`.
 
 - [X] T018 Regenerate both visual suites in the pinned container, review every diff, and commit the
   reviewed references. Record the result in `specs/003a-brand-and-icons/acceptance.md`.
-- [ ] T019 Run the performance harness and Lighthouse on all public templates. Record:
+- [X] T019 Run the performance harness and Lighthouse on all public templates. Record:
   - the JavaScript and CSS deltas (JS ≤ 5 KB gzip over the 003 baseline);
   - the size of the brand files (≤ 30 KB);
   - *lab interaction latency*, kept separate from field INP, which is not measured.
-- [ ] T020 Bundle scan: check that only inventory icon names appear in `.next/static`. Run
+- [X] T020 Bundle scan: check that only inventory icon names appear in `.next/static`. Run
   `make check`, the full development e2e suite and `make e2e-prod`.
-- [ ] T021 Write `acceptance.md`, mapping each scenario and SC-001 to SC-007 to evidence. Commit
+- [X] T021 Write `acceptance.md`, mapping each scenario and SC-001 to SC-007 to evidence. Commit
   `docs(spec): record 003a-brand-and-icons acceptance`.
 
 ## Phase 7: Owner-gated (not blocking)

@@ -109,15 +109,15 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 6: Projects and case studies (US2, P1)
 
-- [ ] T023 [P] [US2] Write failing tests in `e2e/tests/portfolio-projects.spec.ts`:
+- [X] T023 [P] [US2] Write failing tests in `e2e/tests/portfolio-projects.spec.ts`:
   - featured-first ordering per `Project.featured`
   - list fields
   - a link to a case study only when `Project.caseStudy` exists, otherwise 404
   - sections omitted when empty
   - only verified `CaseStudy.results` render
   - media has alt text and no layout shift (CLS 0 on load)
-- [ ] T024 [P] [US2] Create `Figure` in `apps/web/src/features/portfolio/components/Figure.tsx`: `next/image` for rasters, `<img>` for checked SVGs, reserved dimensions, localized alt text and caption. Configure `images.formats` in `apps/web/next.config.ts` and add `outputFileTracingIncludes` for the content assets.
-- [ ] T025 [US2] Build `projects/page.tsx` and `projects/[slug]/page.tsx` with the `CaseStudy` layout component in `apps/web/src/features/portfolio/components/CaseStudy.tsx`. Cover overview, context, architecture, challenges with solutions, screenshots, verified results and links ([plan §6](plan.md#6-project-case-study-structure)). Depends on T023, T024.
+- [X] T024 [P] [US2] Create `Figure` in `apps/web/src/features/portfolio/components/Figure.tsx`: `next/image` for rasters, `<img>` for checked SVGs, reserved dimensions, localized alt text and caption. Configure `images.formats` in `apps/web/next.config.ts` and add `outputFileTracingIncludes` for the content assets.
+- [X] T025 [US2] Build `projects/page.tsx` and `projects/[slug]/page.tsx` with the `CaseStudy` layout component in `apps/web/src/features/portfolio/components/CaseStudy.tsx`. Cover overview, context, architecture, challenges with solutions, screenshots, verified results and links ([plan §6](plan.md#6-project-case-study-structure)). Depends on T023, T024.
 
 **Commit**: T023–T025 `feat(web): add projects and case studies`.
 

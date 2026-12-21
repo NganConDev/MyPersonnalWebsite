@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { fixtures } from './fixtures/index.ts';
-import { byRecency, featuredFirst, localize, select, shown } from './load.ts';
+import { byRecency, featuredFirst, localize, mediaFiles, select, shown } from './load.ts';
 import { emptySet, type ContentSet } from './model.ts';
 
 const verified = { status: 'verified', approvedOn: '2026-12-20' } as const;
@@ -41,11 +41,11 @@ test('production drops unverified media and links inside published items', () =>
       links: [{ ...fixtures.projects[0]!.links[0]!, verified: false }],
       caseStudy: {
         ...fixtures.projects[0]!.caseStudy,
+        architecture: { text: [], diagrams: [] },
         screenshots: [{ ...fixtures.projects[0]!.caseStudy!.screenshots![0]!, status: 'draft' }],
       },
     },
   ];
-  set.projects[0]!.caseStudy!.architecture!.diagrams = [];
   const project = select('production', { published: set, fixtures: null }).set.projects[0]!;
   assert.equal(project.links.length, 0);
   assert.equal(project.caseStudy!.screenshots!.length, 0);
@@ -87,4 +87,14 @@ test('projects order featured first, then by start date; roles by start date', (
     ),
     ['2024-05', '2020-01'],
   );
+});
+
+test('media files are exactly the images the loaded content shows, never documents', () => {
+  const files = mediaFiles(fixtures!);
+  assert.deepEqual([...files].sort(), [
+    'fixtures/assets/architecture.svg',
+    'fixtures/assets/screenshot-dashboard.png',
+    'fixtures/assets/screenshot-report.png',
+  ]);
+  assert.equal(mediaFiles(emptySet()).size, 0);
 });

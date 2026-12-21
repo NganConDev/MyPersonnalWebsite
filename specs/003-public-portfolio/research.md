@@ -67,6 +67,13 @@ approved [spec](spec.md).
   excluded from the proxy and allowed by `img-src 'self'`.
 - **Rejected**: `dangerouslyAllowSVG` (security) and unoptimized `<img>` for raster
   media (fails LCP on phones).
+- **Implementation deviation**: content is data, so static imports would make every
+  page bundle import every asset, and a release build could not drop the fixtures.
+  Instead a `/media/{file}` route reads the file through `assetPath` and serves it only
+  when the loaded content references it. Rasters still go through `/_next/image`
+  (`next/image` with intrinsic width and height). SVG is served directly with
+  `default-src 'none'; sandbox`. `/media` is excluded from the proxy so its own policy
+  applies, and the asset folders are traced into the standalone output.
 
 ## R7. Canonical origin and alternates
 

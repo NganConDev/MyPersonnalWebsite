@@ -14,6 +14,7 @@ the existing nonce CSP and Caddy security headers.
 | `/{l}/projects` | 200 | 200 or 404 when empty | default | prod only |
 | `/{l}/projects/{slug}` | 200 when a case study exists, else 404 | same | default | prod only |
 | `/{l}/resume` | 200 | 200 or 404 when no approved file | default | prod only |
+| `/media/{file}` | 200 only for images the loaded content shows, else 404 | same | `no-store` outside production, `public, max-age=3600` in production | CSP `default-src 'none'; sandbox`, `nosniff`, not proxied |
 | `/{l}/resume/file[?download=1]` | 200 PDF, `inline` or `attachment` | same, approved files only | `public, max-age=3600` | `X-Robots-Tag: noindex` |
 | `/{l}/contact` | 200 | 200 | default | prod only |
 | unknown `/{l}/…` | 404, localized | same | default | noindex |

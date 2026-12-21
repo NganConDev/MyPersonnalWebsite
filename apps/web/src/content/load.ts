@@ -105,3 +105,16 @@ export function featuredFirst<T extends { period: Period; featured?: number }>(i
     (a, b) => (a.featured ?? 99) - (b.featured ?? 99) || start(b).localeCompare(start(a)),
   );
 }
+
+/** Image files the set shows: the only files `/media` may serve. Résumé PDFs are not media. */
+export function mediaFiles(set: ContentSet): Set<string> {
+  const media = [
+    set.profile?.portrait,
+    set.profile?.shareImage,
+    ...set.projects.flatMap((p) => [
+      ...(p.caseStudy?.architecture?.diagrams ?? []),
+      ...(p.caseStudy?.screenshots ?? []),
+    ]),
+  ];
+  return new Set(media.flatMap((m) => (m ? [m.file] : [])));
+}

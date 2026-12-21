@@ -70,7 +70,11 @@ test('unknown locales and paths are 404; flight requests get the not-found paylo
   ] as const) {
     const document = await request.get(path, { maxRedirects: 0 });
     expect(document.status(), path).toBe(status);
-    for (const headers of [{ rsc: '1' }, { rsc: '1', 'next-router-prefetch': '1' }]) {
+    const variants: Record<string, string>[] = [
+      { rsc: '1' },
+      { rsc: '1', 'next-router-prefetch': '1' },
+    ];
+    for (const headers of variants) {
       // Next first normalizes the cache key with a same-path redirect, then answers flight
       // requests with 200 and, for a missing page, the not-found payload instead of content.
       let flight = await request.get(path, { headers, maxRedirects: 0 });

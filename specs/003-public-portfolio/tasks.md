@@ -152,7 +152,7 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 9: Accessibility, responsive, visual regression and performance
 
-- [ ] T032 [P] Add `e2e/tests/portfolio-a11y.spec.ts` to run on every template in both languages:
+- [X] T032 [P] Add `e2e/tests/portfolio-a11y.spec.ts` to run on every template in both languages:
   - axe
   - reflow at 320, 390, 768, 1,024 and 1,440 px
   - 200% text, long-string fixtures, forced colors and reduced motion
@@ -160,7 +160,7 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
   - keyboard journeys
   - two-activation résumé and one-activation contact checks (SC-002)
   - a negative probe for each check
-- [ ] T033 [P] Add `e2e/tests/portfolio-visual.spec.ts` with 64 named references (8 templates × en, vi × light, dark × 390, 1,440) on the pinned container with `fonts.conf`. Review the first images, regenerate deliberately and compare twice with zero diff. Recheck the 27 Feature 002 references.
+- [X] T033 [P] Add `e2e/tests/portfolio-visual.spec.ts` with 64 named references (8 templates × en, vi × light, dark × 390, 1,440) on the pinned container with `fonts.conf`. Review the first images, regenerate deliberately and compare twice with zero diff. Recheck the 27 Feature 002 references.
 - [ ] T034 Add the pinned `lighthouse` devDependency to `e2e/package.json` (R10) and `e2e/tests/portfolio-lighthouse.mjs`. Use the [plan §10](plan.md#10-testing) settings, record Lighthouse, Chrome and Node versions, and validate against an over-budget fixture first. Extend the Feature 002 performance harness to the public templates. Depends on T031.
 - [ ] T035 Run the test-mode and local-production verification ([quickstart §6](quickstart.md)) and `make release-check` (it must fail, naming owner inputs only). Record the results in `specs/003-public-portfolio/acceptance.md`. Depends on T032–T034.
 

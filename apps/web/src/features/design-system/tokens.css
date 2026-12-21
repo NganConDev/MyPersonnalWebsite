@@ -333,7 +333,7 @@
   text-decoration: underline 2px;
   color: var(--ds-accent);
 }
-.ds .index :is(a, label):hover,
+.ds .index :is(a:not(.action), label):hover,
 .ds .menu:hover {
   text-decoration: underline;
   color: var(--ds-emphasis);
@@ -351,6 +351,10 @@
 .ds a.primary:is(:hover, :active) {
   background: var(--ds-emphasis);
   border-color: var(--ds-emphasis);
+}
+.ds a.secondary:is(:hover, :active) {
+  border-color: currentColor;
+  color: var(--ds-emphasis);
 }
 .ds .reach.compact {
   display: none;

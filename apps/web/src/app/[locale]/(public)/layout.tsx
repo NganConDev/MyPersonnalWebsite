@@ -72,6 +72,7 @@ export default async function PublicLayout({
                       {contact.address}
                     </a>
                   )}
+                  {s.pages.resume && <TextLink href={s.routes.resume}>{copy.resume}</TextLink>}
                   <ProfileLinks profiles={s.set.social} locale={locale} />
                 </span>
                 <span className="cluster">

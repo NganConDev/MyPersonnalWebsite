@@ -93,10 +93,10 @@ Checkpoint — complete US1.1–US1.4 and US2.3 at narrow and wide widths with k
 **US4 · P2** · FR-001, FR-002, FR-006, FR-008, FR-010, FR-011 · SC-001, SC-004, SC-005.
 Checkpoint — complete US4.1–US4.4, including offline backend behavior and production exclusion.
 
-- [ ] T025 [US4] Assert inventory completeness, live role parity, translations, actionable examples, keyboard guidance, motion, denial and outage behavior in `e2e/tests/design-system.spec.ts`. Use the existing Compose helper on an isolated stack and restore readiness in finally. After T024.
-- [ ] T026 [P] [US4] Render the bilingual type roles, future article specimen, semantic values and live palette changes in `apps/web/src/features/design-system/showcase/Specimens.tsx` and `showcase/TokenValues.tsx`. Read values from computed CSS. After T025.
-- [ ] T027 [P] [US4] Complete native examples, combined states, accessible guidance and translated feedback in `apps/web/src/features/design-system/showcase/Components.tsx` and `apps/web/src/features/design-system/locales/`. Keep sample data server-side. After T025.
-- [ ] T028 [US4] Integrate all three sections in `apps/web/src/app/[locale]/dev/design-system/page.tsx`. Pass T025, dictionary parity and the entire environment matrix with the final specimen content. After T026, T027.
+- [X] T025 [US4] Assert inventory completeness, live role parity, translations, actionable examples, keyboard guidance, motion, denial and outage behavior in `e2e/tests/design-system.spec.ts`. Use the existing Compose helper on an isolated stack and restore readiness in finally. After T024.
+- [X] T026 [P] [US4] Render the bilingual type roles, future article specimen, semantic values and live palette changes in `apps/web/src/features/design-system/showcase/Specimens.tsx` and `showcase/TokenValues.tsx`. Read values from computed CSS. After T025.
+- [X] T027 [P] [US4] Complete native examples, combined states, accessible guidance and translated feedback in `apps/web/src/features/design-system/showcase/Components.tsx` and `apps/web/src/features/design-system/locales/`. Keep sample data server-side. After T025.
+- [X] T028 [US4] Integrate all three sections in `apps/web/src/app/[locale]/dev/design-system/page.tsx`. Pass T025, dictionary parity and the entire environment matrix with the final specimen content. After T026, T027.
 
 **Commit** T025–T028 `feat(web): complete the development component showcase`.
 

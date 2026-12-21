@@ -52,10 +52,16 @@ test('client-initiated navigation follows the same access rule', async ({ page, 
     document.body.append(a);
   });
   const [response] = await Promise.all([
-    page.waitForNavigation(),
+    // Chromium can replace an empty 404 document with a browser error page.
+    page.waitForResponse(
+      (r) => r.request().isNavigationRequest() && r.url().endsWith('/vi/dev/design-system'),
+    ),
     page.getByText('Visit specimen').click(),
   ]);
   expect(response?.status()).toBe(dev ? 200 : 404);
   if (dev) await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-  else await expect(page.locator('body')).not.toContainText('Hệ thống thiết kế');
+  else {
+    expect(response.headers()['location']).toBeUndefined();
+    await expect(page.getByText('Hệ thống thiết kế')).toHaveCount(0);
+  }
 });

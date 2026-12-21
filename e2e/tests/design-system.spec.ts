@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { isProd } from './support.ts';
+import { compose, isProd } from './support.ts';
 
 test.skip(
   ({ baseURL }) => isProd(baseURL) || process.env.APP_ENV === 'test',
@@ -197,4 +197,47 @@ test('skip, section, return, menu focus and resize', async ({ page }) => {
   await page.goto('/vi/dev/design-system#missing');
   await expect(page.getByRole('navigation', { name: 'Các mục' })).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('showcase inventory tracks real roles and survives an API outage', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90000);
+  await page.goto('/en/dev/design-system');
+  await expect(page.locator('[data-swatch]')).toHaveCount(16);
+  for (const mode of ['Dark', 'Light']) {
+    await page.getByRole('radio', { name: mode, exact: true }).check();
+    for (const swatch of await page.locator('[data-swatch]').all()) {
+      const color = await swatch.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const hex =
+        '#' +
+        (color.match(/\d+/g) ?? []).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      await expect(swatch.locator('..').locator('code')).toHaveText(hex.toUpperCase());
+    }
+  }
+  await expect(page.locator('[data-type]')).toHaveCount(8);
+  await expect(page.getByText(/Escape/)).toBeVisible();
+  await expect(page.getByText(/reduced motion/i)).toBeVisible();
+  expect((await request.get('/api/v1/health/ready')).status()).toBe(200);
+  try {
+    compose('stop', 'api');
+    expect((await request.get('/api/v1/health/ready')).ok()).toBe(false);
+    for (const lang of ['vi', 'en']) {
+      const res = await page.goto('/' + lang + '/dev/design-system');
+      expect(res?.status()).toBe(200);
+      await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute(
+        'content',
+        /noindex/,
+      );
+      await expect(page.locator('[data-type]')).toHaveCount(8);
+      await page.getByRole('button', { name: /Show example|Xem ví dụ/ }).click();
+      await expect(page.getByRole('status')).not.toBeEmpty();
+    }
+  } finally {
+    compose('start', 'api');
+    await expect
+      .poll(async () => (await request.get('/api/v1/health/ready')).status(), { timeout: 30000 })
+      .toBe(200);
+  }
 });

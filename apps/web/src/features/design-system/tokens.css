@@ -410,3 +410,145 @@
     display: none;
   }
 }
+
+.ds [data-swatch='canvas'] {
+  background: var(--ds-canvas);
+}
+.ds [data-swatch='surface'] {
+  background: var(--ds-surface);
+}
+.ds [data-swatch='text'] {
+  background: var(--ds-text);
+}
+.ds [data-swatch='muted'] {
+  background: var(--ds-muted);
+}
+.ds [data-swatch='accent'] {
+  background: var(--ds-accent);
+}
+.ds [data-swatch='emphasis'] {
+  background: var(--ds-emphasis);
+}
+.ds [data-swatch='on-accent'] {
+  background: var(--ds-on-accent);
+}
+.ds [data-swatch='rule'] {
+  background: var(--ds-rule);
+}
+.ds [data-swatch='border'] {
+  background: var(--ds-border);
+}
+.ds [data-swatch='focus'] {
+  background: var(--ds-focus);
+}
+.ds [data-swatch='disabled-text'] {
+  background: var(--ds-disabled-text);
+}
+.ds [data-swatch='disabled-border'] {
+  background: var(--ds-disabled-border);
+}
+.ds [data-swatch='disabled-surface'] {
+  background: var(--ds-disabled-surface);
+}
+.ds [data-swatch='success'] {
+  background: var(--ds-success);
+}
+.ds [data-swatch='warning'] {
+  background: var(--ds-warning);
+}
+.ds [data-swatch='error'] {
+  background: var(--ds-error);
+}
+.ds [data-type='title'] {
+  font: var(--ds-font-title);
+}
+.ds [data-type='heading'] {
+  font: var(--ds-font-heading);
+}
+.ds [data-type='subheading'] {
+  font: var(--ds-font-subheading);
+}
+.ds [data-type='body'] {
+  font: var(--ds-font-body);
+}
+.ds [data-type='article'] {
+  font: var(--ds-font-article);
+}
+.ds [data-type='control'] {
+  font: var(--ds-font-control);
+}
+.ds [data-type='caption'] {
+  font: var(--ds-font-caption);
+}
+.ds [data-type='code'] {
+  font: var(--ds-font-code);
+}
+.ds .palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  column-gap: var(--ds-space-32);
+}
+.ds .palette li {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  border-bottom: var(--ds-edge) solid var(--ds-rule);
+  padding-block: var(--ds-space-16);
+  font: var(--ds-font-control);
+}
+.ds [data-swatch] {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--ds-radius);
+  outline: 1px solid var(--ds-rule);
+}
+.ds .palette code {
+  margin-inline-start: auto;
+  color: var(--ds-muted);
+  flex: none;
+}
+.ds .specimens li {
+  padding-block: var(--ds-space-24);
+}
+.ds .specimens li + li {
+  border-top: var(--ds-edge) solid var(--ds-rule);
+}
+.ds .specimens .caption {
+  color: var(--ds-accent);
+  margin-bottom: var(--ds-space-12);
+}
+.ds [data-type] > :last-child {
+  color: var(--ds-muted);
+}
+.ds .metrics {
+  padding-block: var(--ds-space-16);
+}
+.ds .metrics dt {
+  font: var(--ds-font-control);
+}
+.ds .metrics dd {
+  font: var(--ds-font-code);
+  margin-bottom: var(--ds-space-12);
+}
+.ds summary {
+  color: var(--ds-accent);
+  font: var(--ds-font-control);
+  cursor: pointer;
+  min-height: var(--ds-target);
+  padding-block: var(--ds-space-12);
+}
+.ds .examples {
+  margin-top: var(--ds-space-32);
+}
+.ds .examples > p {
+  margin-block: var(--ds-space-12);
+}
+.ds .examples .text-link {
+  display: inline-block;
+  margin-top: var(--ds-space-16);
+}
+.ds .examples .result:empty {
+  margin: 0;
+  min-height: 0;
+}

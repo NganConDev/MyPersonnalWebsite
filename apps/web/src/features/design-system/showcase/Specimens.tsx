@@ -1,0 +1,90 @@
+import type { Locale } from '../locales/location';
+import { dictionaries, type Copy } from '../locales/messages';
+import { Caption } from '../components/Typography';
+import { TokenValues } from './TokenValues';
+
+const roles = [
+  'canvas',
+  'surface',
+  'text',
+  'muted',
+  'accent',
+  'emphasis',
+  'on-accent',
+  'rule',
+  'border',
+  'focus',
+  'disabled-text',
+  'disabled-border',
+  'disabled-surface',
+  'success',
+  'warning',
+  'error',
+] as const;
+export function Palette({ copy }: { copy: Copy }) {
+  return (
+    <>
+      <p>{copy.paletteGuide}</p>
+      <TokenValues>
+        {roles.map((role) => (
+          <li key={role}>
+            <span data-swatch={role} aria-hidden="true" />
+            <span>{copy[role]}</span>
+            <code />
+          </li>
+        ))}
+      </TokenValues>
+    </>
+  );
+}
+
+const types = {
+  title: ['Newsreader', '500'],
+  heading: ['Newsreader', '500'],
+  subheading: ['Geist', '600'],
+  body: ['Geist', '400'],
+  article: ['Newsreader', '400'],
+  control: ['Geist', '500'],
+  caption: ['Geist', '400'],
+  code: ['JetBrains Mono', '400'],
+} as const;
+export function Specimens({ locale }: { locale: Locale }) {
+  const copy = dictionaries[locale];
+  const order = locale === 'en' ? (['en', 'vi'] as const) : (['vi', 'en'] as const);
+  return (
+    <>
+      <p>{copy.typeGuide}</p>
+      <ul className="specimens">
+        {(Object.keys(types) as (keyof typeof types)[]).map((key) => (
+          <li key={key}>
+            <Caption>
+              {copy[`role_${key}`]} · {types[key].join(' ')}
+            </Caption>
+            <div data-type={key}>
+              {order.map((lang) => (
+                <div key={lang} lang={lang}>
+                  {dictionaries[lang][`sample_${key}`]}
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <details>
+        <summary>{copy.metrics}</summary>
+        <dl className="metrics">
+          <dt>{copy.spacing}</dt>
+          <dd>4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 / 96 px</dd>
+          <dt>{copy.measure}</dt>
+          <dd>64 ch · 1152 px</dd>
+          <dt>{copy.geometry}</dt>
+          <dd>1 px · 4 px · 44 px</dd>
+          <dt>{copy.focus}</dt>
+          <dd>2 px + 3 px</dd>
+          <dt>{copy.motion}</dt>
+          <dd>120 ms · 180 ms</dd>
+        </dl>
+      </details>
+    </>
+  );
+}

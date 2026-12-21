@@ -1,3 +1,4 @@
+import { Specimens, Palette } from '@/features/design-system/showcase/Specimens';
 import { Shell } from '@/features/design-system/shell/Shell';
 import { Section } from '@/features/design-system/components/Layout';
 import { Components } from '@/features/design-system/showcase/Components';
@@ -28,23 +29,30 @@ export default async function Preview({ params }: Props) {
     <Shell locale={locale} mode={await initialAppearance()}>
       {sections.map((id, index) => (
         <Section key={id} id={id} index={index} title={copy[id]}>
+          {id === 'typography' && <Specimens locale={locale} />}
+          {id === 'color' && <Palette copy={copy} />}
           {id === 'components' && (
-            <Components
-              labels={{
-                show: copy.show,
-                reset: copy.reset,
-                shown: copy.shown,
-                disabled: copy.disabled,
-                reason: copy.reason,
-                success: copy.success,
-                error: copy.error,
-                warning: copy.warning,
-                successText: copy.successText,
-                errorText: copy.errorText,
-                warningText: copy.warningText,
-                typography: copy.typography,
-              }}
-            />
+            <div className="examples">
+              <p>{copy.keyboard}</p>
+              <p>{copy.motionHelp}</p>
+              <Components
+                labels={{
+                  show: copy.show,
+                  reset: copy.reset,
+                  shown: copy.shown,
+                  disabled: copy.disabled,
+                  reason: copy.reason,
+                  success: copy.success,
+                  error: copy.error,
+                  warning: copy.warning,
+                  successText: copy.successText,
+                  errorText: copy.errorText,
+                  warningText: copy.warningText,
+                  typography: copy.typography,
+                  samples: copy.samples,
+                }}
+              />
+            </div>
           )}
         </Section>
       ))}

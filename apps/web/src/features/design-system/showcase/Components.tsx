@@ -9,6 +9,7 @@ export function Components({
 }: {
   labels: Pick<
     Copy,
+    | 'samples'
     | 'show'
     | 'reset'
     | 'shown'
@@ -41,6 +42,7 @@ export function Components({
       <p className="result" role="status">
         {shown ? labels.shown : ''}
       </p>
+      <h3>{labels.samples}</h3>
       {(['success', 'warning', 'error'] as const).map((k) => (
         <Feedback key={k} kind={k} label={labels[k]} detail={labels[`${k}Text`]} />
       ))}

@@ -7,14 +7,16 @@ import { dictionaries, message } from '../locales/messages';
 import type { Mode } from '../preferences';
 import { LanguageSwitch } from './LanguageSwitch';
 import { Appearance } from './Appearance';
-import { Navigation, type NavItem } from './Navigation';
+import { Navigation } from './Navigation';
+import { Icon } from '../icons';
+import type { IconName } from '../icons/inventory';
 
 export type ShellProps = {
   locale: Locale;
   mode: Mode;
   /** The masthead identity: plain text or a link home. */
   identity: ReactNode;
-  items: NavItem[];
+  items: { href: string; label: string; icon?: IconName }[];
   action?: ReactNode;
   languages: { scope: 'preview' | 'site'; unavailable?: string[] };
   copy: {
@@ -52,12 +54,21 @@ export function Shell({
         <Container>
           <div className="masthead">
             <span className="identity">{identity}</span>
-            <Navigation labels={{ menu: copy.menu, nav: copy.nav }} items={items} action={action}>
+            <Navigation
+              labels={{ menu: copy.menu, nav: copy.nav }}
+              icons={{
+                open: <Icon name="Menu" className="open" />,
+                close: <Icon name="Close" className="close" />,
+              }}
+              items={items.map((i) => ({ ...i, icon: i.icon && <Icon name={i.icon} /> }))}
+              action={action}
+            >
               <LanguageSwitch
                 locale={locale}
                 label={copy.language}
                 scope={languages.scope}
                 unavailable={languages.unavailable}
+                icon={<Icon name="Language" />}
               />
               <Appearance
                 initial={mode}
@@ -66,6 +77,11 @@ export function Shell({
                   light: copy.light,
                   dark: copy.dark,
                   mode: copy.mode,
+                }}
+                icons={{
+                  system: <Icon name="ThemeSystem" />,
+                  light: <Icon name="ThemeLight" />,
+                  dark: <Icon name="ThemeDark" />,
                 }}
               />
             </Navigation>

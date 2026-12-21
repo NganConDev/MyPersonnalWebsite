@@ -9,8 +9,11 @@ export type Concept = {
   labelKey: `${'ds' | 'portfolio'}.${string}`;
 };
 
-/** FR-008: the only concepts that may appear without visible text. */
-export const iconOnly: string[] = ['Copy'];
+/**
+ * FR-008: the only concepts that may appear without visible text. Theme options are icon-only
+ * in the wide masthead; the compact menu shows their text.
+ */
+export const iconOnly: string[] = ['Copy', 'ThemeLight', 'ThemeDark', 'ThemeSystem'];
 
 export const inventory = {
   Home: { lucide: 'house', label: 'visible', labelKey: 'portfolio.homeTitle' },
@@ -22,9 +25,9 @@ export const inventory = {
   Menu: { lucide: 'menu', label: 'visible', labelKey: 'ds.menu' },
   Close: { lucide: 'x', label: 'visible', labelKey: 'ds.menu' },
   Language: { lucide: 'languages', label: 'visible', labelKey: 'ds.language' },
-  ThemeLight: { lucide: 'sun', label: 'visible', labelKey: 'ds.light' },
-  ThemeDark: { lucide: 'moon', label: 'visible', labelKey: 'ds.dark' },
-  ThemeSystem: { lucide: 'monitor', label: 'visible', labelKey: 'ds.system' },
+  ThemeLight: { lucide: 'sun', label: 'icon-only', labelKey: 'ds.light' },
+  ThemeDark: { lucide: 'moon', label: 'icon-only', labelKey: 'ds.dark' },
+  ThemeSystem: { lucide: 'monitor', label: 'icon-only', labelKey: 'ds.system' },
   ResumeView: { lucide: 'eye', label: 'visible', labelKey: 'portfolio.view' },
   ResumeDownload: { lucide: 'download', label: 'visible', labelKey: 'portfolio.download' },
   Copy: { lucide: 'copy', label: 'icon-only', labelKey: 'portfolio.copy' },
@@ -37,7 +40,6 @@ export const inventory = {
   Period: { lucide: 'calendar-days', label: 'visible', labelKey: 'portfolio.period' },
   Team: { lucide: 'users-round', label: 'visible', labelKey: 'portfolio.team' },
   Technologies: { lucide: 'layers', label: 'visible', labelKey: 'portfolio.technologies' },
-  Links: { lucide: 'link', label: 'visible', labelKey: 'portfolio.links' },
   NotFound: { lucide: 'search-x', label: 'visible', labelKey: 'portfolio.notFoundTitle' },
 } as const satisfies Record<string, Concept>;
 

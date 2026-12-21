@@ -428,17 +428,15 @@
   .ds .menu {
     display: inline-flex;
   }
-  .ds .menu span {
-    width: 0.55em;
-    height: 0.55em;
-    border-right: 2px solid;
-    border-bottom: 2px solid;
-    transform: rotate(45deg);
-    transition: transform var(--ds-disclosure) var(--ds-ease);
-    margin-inline: 0.25em;
+  .ds .menu {
+    gap: var(--ds-space-8);
   }
-  .ds .menu[aria-expanded='true'] span {
-    transform: rotate(225deg);
+  .ds .menu-icon {
+    display: inline-flex;
+  }
+  .ds .menu[aria-expanded='true'] .icon.open,
+  .ds .menu[aria-expanded='false'] .icon.close {
+    display: none;
   }
   .ds .menu[aria-expanded='false'] + .index {
     display: none;
@@ -760,10 +758,11 @@
 .ds .tip {
   display: none;
   position: absolute;
-  inset-block-end: 100%;
+  z-index: 1;
+  inset-block-start: 100%;
   inset-inline-start: 50%;
   translate: -50% 0;
-  padding-block-end: var(--ds-space-4);
+  padding-block-start: var(--ds-space-4);
   white-space: nowrap;
   pointer-events: auto;
 }
@@ -775,12 +774,20 @@
   color: var(--ds-canvas);
   font: var(--ds-font-caption);
 }
-.ds .has-tip:is(:hover, :focus-visible) > .tip,
+.ds .has-tip:is(:hover, :has(:focus-visible)) > .tip,
 .ds .has-tip > .tip:hover {
   display: block;
 }
-.ds .has-tip[data-tip-off] > .tip {
+.ds .has-tip[data-tip-off] > .tip,
+.ds [data-tip-off] > .has-tip > .tip {
   display: none;
+}
+.ds .action[data-icon-only] {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 44px;
+  padding-inline: 0;
+  justify-content: center;
 }
 @media (forced-colors: active) {
   .ds .tip > span {
@@ -808,5 +815,26 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+/* Wide masthead: the appearance options are icons with tooltips; the compact menu keeps text. */
+@media (width >= 75rem) {
+  /* Horizontal nav links read clearly as text; their icons appear in the compact menu list. */
+  .ds nav .icon {
+    display: none;
+  }
+  .ds .appearance .mode-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (width < 75rem) {
+  .ds .appearance .tip {
+    display: none !important;
   }
 }

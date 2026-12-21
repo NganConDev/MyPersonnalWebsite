@@ -23,7 +23,6 @@ import * as IdCard from 'lucide-react/icons/id-card';
 import * as CalendarDays from 'lucide-react/icons/calendar-days';
 import * as UsersRound from 'lucide-react/icons/users-round';
 import * as Layers from 'lucide-react/icons/layers';
-import * as Link from 'lucide-react/icons/link';
 import * as SearchX from 'lucide-react/icons/search-x';
 
 import type { IconName } from './inventory';
@@ -61,7 +60,6 @@ const data: Record<IconName, IconData> = {
   Period: (CalendarDays as unknown as IconModule).__iconData,
   Team: (UsersRound as unknown as IconModule).__iconData,
   Technologies: (Layers as unknown as IconModule).__iconData,
-  Links: (Link as unknown as IconModule).__iconData,
   NotFound: (SearchX as unknown as IconModule).__iconData,
 };
 

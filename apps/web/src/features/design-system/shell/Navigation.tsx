@@ -8,15 +8,18 @@ function subscribe(listener: () => void) {
 }
 
 /** `#section` items mark the current section; path items mark the current page. */
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; icon?: ReactNode };
 
 export function Navigation({
   labels,
+  icons,
   items,
   action,
   children,
 }: {
   labels: { nav: string; menu: string };
+  /** Menu and close icons, rendered on the server (DESIGN.md: Icons). */
+  icons?: { open: ReactNode; close: ReactNode };
   items: NavItem[];
   /** The one primary action: beside the menu button when compact, after the links when wide. */
   action?: ReactNode;
@@ -74,13 +77,25 @@ export function Navigation({
         aria-controls="index"
         onClick={() => setOpen(!open)}
       >
+        {icons && (
+          <span className="menu-icon" aria-hidden="true">
+            {icons.open}
+            {icons.close}
+          </span>
+        )}
         {labels.menu}
-        <span aria-hidden="true" />
       </button>
       <div id="index" ref={panel} className="index">
         <nav aria-label={labels.nav}>
-          {items.map(({ href, label }) => (
-            <a key={href} href={href} aria-current={current(href)} onClick={() => setOpen(false)}>
+          {items.map(({ href, label, icon }) => (
+            <a
+              key={href}
+              href={href}
+              className={icon ? 'with-icon' : undefined}
+              aria-current={current(href)}
+              onClick={() => setOpen(false)}
+            >
+              {icon}
               {label}
             </a>
           ))}

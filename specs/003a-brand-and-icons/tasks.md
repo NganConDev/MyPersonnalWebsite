@@ -83,20 +83,20 @@ pass, and I check the result in the browser. Commit `feat(web): add the NNK bran
 Independent test: every concept in the inventory appears with its assigned icon, there are 0 axe
 violations, and each control's name is announced once.
 
-- [ ] T011 [US2] Write tests first in `e2e/tests/portfolio-icons.spec.ts`. It covers:
+- [X] T011 [US2] Write tests first in `e2e/tests/portfolio-icons.spec.ts`. It covers:
   - each inventory concept's icon on its template;
   - icon-only controls having an accessible name and a tooltip on hover and focus, with Escape hiding the tooltip;
   - decorative icons being `aria-hidden`;
   - external links being marked.
-- [ ] T012 [P] [US2] Add icons to the shell, in `Navigation.tsx`, `Appearance.tsx` and
+- [X] T012 [P] [US2] Add icons to the shell, in `Navigation.tsx`, `Appearance.tsx` and
   `LanguageSwitch.tsx`. The menu (with menu and close icons), the theme options and the language
   options all keep their visible text.
-- [ ] T013 [P] [US2] Add icons to the actions and contact, in `features/portfolio/components/ResumeLink.tsx`,
+- [X] T013 [P] [US2] Add icons to the actions and contact, in `features/portfolio/components/ResumeLink.tsx`,
   `CopyAddress.tsx` and `ProfileLinks.tsx`, and to the contact page. Copy becomes icon-only with a
   `Tip`, and its "Copied" state stays visible.
-- [ ] T014 [P] [US2] Add icons to the project facts and links in `EntryRow.tsx` and the project
+- [X] T014 [P] [US2] Add icons to the project facts and links in `EntryRow.tsx` and the project
   pages, and to the back link and the 404 status.
-- [ ] T015 [US2] Apply the text reductions listed in research R7, but only where the meaning holds
+- [X] T015 [US2] Apply the text reductions listed in research R7, but only where the meaning holds
   in both languages. Update `apps/web/src/i18n` messages in `en` and `vi`.
 
 ★ **Checkpoint C**: all portfolio suites pass, including axe at 320, 390 and 1,440 px.

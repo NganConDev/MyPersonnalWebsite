@@ -1,4 +1,6 @@
 'use client';
+
+import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { localized, type Locale } from '../locales/location';
@@ -15,9 +17,12 @@ export function LanguageSwitch({
   label,
   scope = 'preview',
   unavailable = [],
+  icon,
 }: {
   locale: Locale;
   label: string;
+  /** A decorative icon before the languages, rendered on the server. */
+  icon?: ReactNode;
   scope?: 'preview' | 'site';
   unavailable?: string[];
 }) {
@@ -31,6 +36,7 @@ export function LanguageSwitch({
   };
   return (
     <div role="group" aria-label={label} className="languages">
+      {icon}
       {languages.map((lang) => (
         <a
           key={lang}

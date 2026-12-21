@@ -1,4 +1,5 @@
 import type { Locale } from '@/content/model';
+import { Icon } from '@/features/design-system/icons';
 
 /** View and download actions for the résumé file; hreflang marks a fallback language. */
 export function ResumeLink({
@@ -15,16 +16,23 @@ export function ResumeLink({
   const hrefLang = fileLocale === locale ? undefined : fileLocale;
   return (
     <div className="actions">
-      <a className="action primary" href={href} hrefLang={hrefLang} type="application/pdf">
+      <a
+        className="action primary with-icon"
+        href={href}
+        hrefLang={hrefLang}
+        type="application/pdf"
+      >
+        <Icon name="ResumeView" />
         {labels.view}
       </a>
       <a
-        className="action secondary"
+        className="action secondary with-icon"
         href={`${href}?download=1`}
         hrefLang={hrefLang}
         type="application/pdf"
         download
       >
+        <Icon name="ResumeDownload" />
         {labels.download}
       </a>
     </div>

@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useId, useSyncExternalStore } from 'react';
+
+import type { ReactNode } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import { type Mode, modes, savePreference, readPreference } from '../preferences';
 
 function subscribe(notify: () => void) {
@@ -11,11 +13,15 @@ function subscribe(notify: () => void) {
 export function Appearance({
   initial,
   labels,
+  icons,
 }: {
   initial: Mode;
   labels: Record<Mode | 'mode', string>;
+  /** One icon per mode, rendered on the server. */
+  icons?: Partial<Record<Mode, ReactNode>>;
 }) {
   const name = useId();
+  const [tipOff, setTipOff] = useState(false);
   const mode = useSyncExternalStore(
     subscribe,
     () => document.documentElement.dataset.mode,
@@ -39,10 +45,17 @@ export function Appearance({
     return () => window.removeEventListener('pageshow', restore);
   }, []);
   return (
-    <fieldset className="appearance">
+    <fieldset
+      className="appearance"
+      // Wide layouts show the options as icons with tooltips (DESIGN.md: Icons); Escape hides them.
+      data-tip-off={tipOff || undefined}
+      onKeyDown={(e) => e.key === 'Escape' && setTipOff(true)}
+      onPointerLeave={() => setTipOff(false)}
+      onBlur={() => setTipOff(false)}
+    >
       <legend className="sr-only">{labels.mode}</legend>
       {modes.map((choice) => (
-        <label key={choice}>
+        <label key={choice} className={icons ? 'has-tip' : undefined}>
           <input
             type="radio"
             name={name}
@@ -56,7 +69,8 @@ export function Appearance({
               savePreference('appearance', choice);
             }}
           />
-          <span>
+          {icons?.[choice]}
+          <span className="mode-label">
             {labels[choice]}
             {choice === 'system' && mode === 'system' && (
               <>
@@ -65,6 +79,11 @@ export function Appearance({
               </>
             )}
           </span>
+          {icons && (
+            <span className="tip" aria-hidden="true">
+              <span>{labels[choice]}</span>
+            </span>
+          )}
         </label>
       ))}
     </fieldset>

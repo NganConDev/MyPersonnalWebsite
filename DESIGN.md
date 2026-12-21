@@ -222,9 +222,9 @@ check the wide layout for heading wrap and line length.
 | `Menu`           | `menu`               | visible   | `ds.menu`                 |
 | `Close`          | `x`                  | visible   | `ds.menu`                 |
 | `Language`       | `languages`          | visible   | `ds.language`             |
-| `ThemeLight`     | `sun`                | visible   | `ds.light`                |
-| `ThemeDark`      | `moon`               | visible   | `ds.dark`                 |
-| `ThemeSystem`    | `monitor`            | visible   | `ds.system`               |
+| `ThemeLight`     | `sun`                | icon-only   | `ds.light`                |
+| `ThemeDark`      | `moon`               | icon-only   | `ds.dark`                 |
+| `ThemeSystem`    | `monitor`            | icon-only   | `ds.system`               |
 | `ResumeView`     | `eye`                | visible   | `portfolio.view`          |
 | `ResumeDownload` | `download`           | visible   | `portfolio.download`      |
 | `Copy`           | `copy`               | icon-only | `portfolio.copy`          |
@@ -237,5 +237,4 @@ check the wide layout for heading wrap and line length.
 | `Period`         | `calendar-days`      | visible   | `portfolio.period`        |
 | `Team`           | `users-round`        | visible   | `portfolio.team`          |
 | `Technologies`   | `layers`             | visible   | `portfolio.technologies`  |
-| `Links`          | `link`               | visible   | `portfolio.links`         |
 | `NotFound`       | `search-x`           | visible   | `portfolio.notFoundTitle` |

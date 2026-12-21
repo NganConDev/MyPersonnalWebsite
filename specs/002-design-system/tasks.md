@@ -111,7 +111,7 @@ the fixed-host visual suite separately.
 - [X] T030 [P] Define `e2e/tests/design-system-visual.spec.ts` and its host manifest under `e2e/tests/design-system-visual.spec.ts-snapshots/` per `quickstart.md`. Assert all 24 named combinations and stress states before recording images. Reject host drift and missing cases. After T028.
 - [X] T031 Measure every applicable interactive and combined state in `e2e/tests/design-system.spec.ts`, including feedback, focus, disabled and selected. Fail below SC-004 thresholds and verify actual delivered font faces and NFC/NFD lines at every weight. After T029.
 - [ ] T032 Record manual screen-reader, focus order, visited link, motion, forced-color, alt text and Vietnamese rendering evidence for mobile and desktop in `specs/002-design-system/acceptance.md`. Record observed gaps and retest fixes. After T031.
-- [ ] T033 Capture, review and compare the golden files under `e2e/tests/design-system-visual.spec.ts-snapshots/` twice without updates on the pinned host. Require exact matches including 320 px, compact menu and visible focus. After T030, T032.
+- [X] T033 Capture, review and compare the golden files under `e2e/tests/design-system-visual.spec.ts-snapshots/` twice without updates on the pinned host. Require exact matches including 320 px, compact menu and visible focus. After T030, T032.
 
 **Commits** T029 + T031 `test(web): verify accessible states and reflow`,
 T030 + T033 `test(web): establish bilingual appearance baselines`.
@@ -133,7 +133,7 @@ assets. FR-008 is updated.
 Checkpoint — the same production build supports the allowed preview and denies
 it outside development. Measure without opening a production route.
 
-- [ ] T034 Extend `e2e/tests/design-system-gate.spec.ts` with controlled failure probes for incorrect environment, cache headers, cookie renewal and scope, CSP deltas, prefetch, client navigation and leakage. Assert both existing foundation suites still run. After T033.
+- [X] T034 Extend `e2e/tests/design-system-gate.spec.ts` with controlled failure probes for incorrect environment, cache headers, cookie renewal and scope, CSP deltas, prefetch, client navigation and leakage. Assert both existing foundation suites still run. After T033.
 - [ ] T035 Add repeatable budget checks in `e2e/tests/design-system-performance.spec.ts` using the pinned browser and Node compression. Validate the comparison with an over-budget fixture before measuring real assets. Use a separate explicit measurement flag. After T034.
 - [ ] T036 Rebuild using `specs/002-design-system/quickstart.md` step 2. Record the production image ID, root reference, each preview's cold and warm results, gzip deltas, font request count, transfer bytes and interaction traces in `specs/002-design-system/acceptance.md`. After T035.
 - [ ] T037 Inspect the waterfall and confirm zero font requests and preloads. Verify rendered system faces and Vietnamese coverage per specimen against the network capture. Repeat measurements after any change. After T036.

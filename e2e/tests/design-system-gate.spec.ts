@@ -65,3 +65,84 @@ test('client-initiated navigation follows the same access rule', async ({ page, 
     await expect(page.getByText('Hệ thống thiết kế')).toHaveCount(0);
   }
 });
+
+const isDev = (baseURL: string | undefined) =>
+  !isProd(baseURL) && (process.env.APP_ENV ?? 'development') === 'development';
+const policyHeaders = [
+  'content-security-policy',
+  'x-frame-options',
+  'x-content-type-options',
+  'referrer-policy',
+  'permissions-policy',
+];
+const policy = (headers: Record<string, string>) =>
+  Object.fromEntries(
+    policyHeaders.map((h) => [h, (headers[h] ?? '').replace(/'nonce-[^']+'/g, "'nonce'")]),
+  );
+const nonce = (headers: Record<string, string>) =>
+  headers['content-security-policy']?.match(/'nonce-([^']+)'/)?.[1];
+
+test('preview keeps the root security policy and is never cached', async ({ request }) => {
+  const root = (await request.get('/', { maxRedirects: 0 })).headers();
+  expect(policy(root)['content-security-policy']).toContain("'nonce'");
+  for (const path of paths.slice(1)) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    const headers = response.headers();
+    expect(policy(headers), path).toEqual(policy(root));
+    expect(nonce(headers)).not.toBe(nonce(root));
+    expect(headers['set-cookie']).toBeUndefined();
+    expect(headers['cache-control'] ?? '').not.toMatch(/public|s-maxage/);
+    if (response.status() === 200) expect(headers['cache-control']).toMatch(/private.*no-store/);
+  }
+  // Controlled probe: a weakened policy or a missing header must register as a delta.
+  const weakened = { ...root };
+  weakened['content-security-policy'] = root['content-security-policy'].replace(
+    "script-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+  );
+  expect(policy(weakened)).not.toEqual(policy(root));
+  const { ['x-frame-options']: _dropped, ...missing } = root;
+  expect(policy(missing)).not.toEqual(policy(root));
+});
+
+test('preference cookies are validated, scoped and renewed', async ({ page, context, baseURL }) => {
+  test.skip(!isDev(baseURL), 'Preferences are only reachable on the development preview');
+  const origin = baseURL ?? '';
+  await context.addCookies([{ url: origin, name: 'ds_appearance', value: 'evil' }]);
+  await page.goto('/en/dev/design-system');
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
+  const read = async (name: string) =>
+    (await context.cookies()).find((c) => c.name === name && c.value !== 'evil');
+  const year = 365 * 24 * 3600;
+  const header = page.locator('header');
+  await header.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await expect.poll(async () => (await read('ds_appearance'))?.value).toBe('dark');
+  const first = (await read('ds_appearance'))!;
+  expect(first).toMatchObject({ path: '/', sameSite: 'Lax', secure: false, httpOnly: false });
+  expect(first.expires - Date.now() / 1000).toBeGreaterThan(year - 60);
+  expect(first.expires - Date.now() / 1000).toBeLessThanOrEqual(year + 1);
+  await page.waitForTimeout(1100);
+  await header.getByRole('radio', { name: 'Light', exact: true }).check();
+  await expect.poll(async () => (await read('ds_appearance'))?.value).toBe('light');
+  expect((await read('ds_appearance'))!.expires).toBeGreaterThan(first.expires);
+
+  await header.getByRole('link', { name: 'Tiếng Việt' }).click();
+  await expect(page).toHaveURL(/\/vi\/dev\/design-system/);
+  const language = (await read('ds_language'))!;
+  expect(language).toMatchObject({ value: 'vi', path: '/dev/design-system', sameSite: 'Lax' });
+  // Scope: the language choice never travels with the foundation or API requests.
+  expect((await context.cookies(origin + '/')).map((c) => c.name)).not.toContain('ds_language');
+  expect((await context.cookies(origin + '/api/v1/health')).map((c) => c.name)).not.toContain(
+    'ds_language',
+  );
+  const names = (await context.cookies()).map((c) => c.name).filter((n) => n.startsWith('ds_'));
+  expect(new Set(names)).toEqual(new Set(['ds_appearance', 'ds_language']));
+});
+
+test('an incorrect environment cannot silently pass', async ({ request, baseURL }) => {
+  // The suite's expectation must match what the server actually serves.
+  const served = (await request.get(paths[1], { maxRedirects: 0 })).status();
+  expect(served, 'APP_ENV for the tests does not match the running stack').toBe(
+    isDev(baseURL) ? 200 : 404,
+  );
+});

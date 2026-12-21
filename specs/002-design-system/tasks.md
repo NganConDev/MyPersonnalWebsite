@@ -106,7 +106,7 @@ Checkpoint — complete US4.1–US4.4, including offline backend behavior and pr
 Checkpoint — keep routine browser checks unconditional in development and review
 the fixed-host visual suite separately.
 
-- [ ] T029 [P] Extend `e2e/tests/design-system.spec.ts` with axe, both menu states, keyboard and touch journeys, every SC-002 viewport, text resizing, long unbroken strings, blocked fonts, forced colors and reduced motion. Prove failures with isolated negative fixtures. After T028.
+- [X] T029 [P] Extend `e2e/tests/design-system.spec.ts` with axe, both menu states, keyboard and touch journeys, every SC-002 viewport, text resizing, long unbroken strings, blocked fonts, forced colors and reduced motion. Prove failures with isolated negative fixtures. After T028.
 - [ ] T030 [P] Define `e2e/tests/design-system-visual.spec.ts` and its host manifest under `e2e/tests/design-system-visual.spec.ts-snapshots/` per `quickstart.md`. Assert all 24 named combinations and stress states before recording images. Reject host drift and missing cases. After T028.
 - [ ] T031 Measure every applicable interactive and combined state in `e2e/tests/design-system.spec.ts`, including feedback, focus, disabled and selected. Fail below SC-004 thresholds and verify actual delivered font faces and NFC/NFD lines at every weight. After T029.
 - [ ] T032 Record manual screen-reader, focus order, visited link, motion, forced-color, alt text and Vietnamese rendering evidence for mobile and desktop in `specs/002-design-system/acceptance.md`. Record observed gaps and retest fixes. After T031.

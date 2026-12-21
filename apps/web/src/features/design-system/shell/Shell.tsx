@@ -32,7 +32,6 @@ export function Shell({
             <Navigation
               labels={{
                 menu: copy.menu,
-                close: copy.close,
                 nav: copy.nav,
                 typography: copy.typography,
                 color: copy.color,

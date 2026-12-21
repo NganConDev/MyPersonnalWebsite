@@ -1,3 +1,5 @@
+import { Appearance } from '../shell/Appearance';
+import type { Mode } from '../preferences';
 import type { Locale } from '../locales/location';
 import { dictionaries, type Copy } from '../locales/messages';
 import { Caption } from '../components/Typography';
@@ -21,10 +23,14 @@ const roles = [
   'warning',
   'error',
 ] as const;
-export function Palette({ copy }: { copy: Copy }) {
+export function Palette({ copy, mode }: { copy: Copy; mode: Mode }) {
   return (
     <>
       <p>{copy.paletteGuide}</p>
+      <Appearance
+        initial={mode}
+        labels={{ light: copy.light, dark: copy.dark, system: copy.system, mode: copy.mode }}
+      />
       <TokenValues>
         {roles.map((role) => (
           <li key={role}>

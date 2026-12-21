@@ -1,6 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useSyncExternalStore } from 'react';
 import { type Mode, modes, savePreference, readPreference } from '../preferences';
+
+function subscribe(notify: () => void) {
+  const observer = new MutationObserver(notify);
+  observer.observe(document.documentElement, { attributeFilter: ['data-mode'] });
+  return () => observer.disconnect();
+}
 
 export function Appearance({
   initial,
@@ -9,7 +15,12 @@ export function Appearance({
   initial: Mode;
   labels: Record<Mode | 'mode', string>;
 }) {
-  const [mode, setMode] = useState(initial);
+  const name = useId();
+  const mode = useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.dataset.mode,
+    () => initial,
+  );
   useEffect(() => {
     function restore(event: PageTransitionEvent) {
       if (!event.persisted) return;
@@ -20,7 +31,6 @@ export function Appearance({
           .map((pair) => pair.slice('ds_appearance='.length));
         const choice = readPreference('appearance', ...values);
         document.documentElement.dataset.mode = choice;
-        setMode(choice);
       } catch {
         /* Keep the in-memory choice if storage is blocked. */
       }
@@ -35,12 +45,12 @@ export function Appearance({
         <label key={choice}>
           <input
             type="radio"
-            name="appearance"
+            name={name}
             value={choice}
             checked={choice === mode}
             onChange={() => {
               document.documentElement.dataset.mode = choice;
-              setMode(choice);
+
               savePreference('appearance', choice);
             }}
           />

@@ -7,7 +7,7 @@ function subscribe(listener: () => void) {
   window.addEventListener('hashchange', listener);
   return () => window.removeEventListener('hashchange', listener);
 }
-type Labels = Pick<Copy, 'nav' | 'menu' | 'close' | (typeof sections)[number]>;
+type Labels = Pick<Copy, 'nav' | 'menu' | (typeof sections)[number]>;
 export function Navigation({ labels, children }: { labels: Labels; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const fragment = useSyncExternalStore(
@@ -18,7 +18,7 @@ export function Navigation({ labels, children }: { labels: Labels; children: Rea
   const toggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const narrow = matchMedia('(width < 66rem)');
+    const narrow = matchMedia('(width < 75rem)');
     let previous: EventTarget | null = document.activeElement;
     function track(event: FocusEvent) {
       previous = event.target;
@@ -55,7 +55,7 @@ export function Navigation({ labels, children }: { labels: Labels; children: Rea
         aria-controls="index"
         onClick={() => setOpen(!open)}
       >
-        {open ? labels.close : labels.menu}
+        {labels.menu}
         <span aria-hidden="true" />
       </button>
       <div id="index" ref={panel} className="index">

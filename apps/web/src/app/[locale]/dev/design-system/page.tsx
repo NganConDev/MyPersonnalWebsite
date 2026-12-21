@@ -25,12 +25,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Preview({ params }: Props) {
   const locale = await previewLocale(params);
   const copy = dictionaries[locale];
+  const mode = await initialAppearance();
   return (
-    <Shell locale={locale} mode={await initialAppearance()}>
+    <Shell locale={locale} mode={mode}>
       {sections.map((id, index) => (
         <Section key={id} id={id} index={index} title={copy[id]}>
           {id === 'typography' && <Specimens locale={locale} />}
-          {id === 'color' && <Palette copy={copy} />}
+          {id === 'color' && <Palette mode={mode} copy={copy} />}
           {id === 'components' && (
             <div className="examples">
               <p>{copy.keyboard}</p>

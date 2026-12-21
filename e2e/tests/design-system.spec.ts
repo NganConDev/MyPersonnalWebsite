@@ -1,3 +1,5 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 import { compose, isProd } from './support.ts';
 
@@ -107,7 +109,9 @@ for (const os of ['light', 'dark'] as const) {
       }
       await page.waitForLoadState('networkidle');
       await page.unroute('**/*.js*');
-      await expect(page.getByRole('radio', { name: new RegExp('^' + mode, 'i') })).toBeChecked();
+      await expect(
+        page.locator('header').getByRole('radio', { name: new RegExp('^' + mode, 'i') }),
+      ).toBeChecked();
       expect(
         await page.evaluate(() => Array.from(new Set(Reflect.get(window, 'frames002')))),
       ).toEqual([initial]);
@@ -116,12 +120,15 @@ for (const os of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: os });
       await expect(root).toHaveCSS('background-color', initial);
     }
-    await page.getByRole('radio', { name: /Light/ }).check();
+    await page.locator('header').getByRole('radio', { name: /Light/ }).check();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
     await page.getByRole('link', { name: 'Tiếng Việt' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
-    await page.getByRole('radio', { name: /Hệ thống/ }).check();
+    await page
+      .locator('header')
+      .getByRole('radio', { name: /Hệ thống/ })
+      .check();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
     expect(violations).toEqual([]);
   });
@@ -135,7 +142,7 @@ test('storage failure leaves appearance usable on the page', async ({ page }) =>
     }),
   );
   await page.goto('/en/dev/design-system');
-  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await page.locator('header').getByRole('radio', { name: 'Dark', exact: true }).check();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'system');
@@ -146,14 +153,14 @@ test('primitives have usable states, actions and cues', async ({ page }) => {
   await page.goto('/en/dev/design-system#components');
   await expect(page.locator('.number')).toHaveText(['01', '02', '03']);
   const group = page.locator('[aria-labelledby="components"]');
-  const action = group.getByRole('button', { name: 'Show example' });
+  const action = group.getByRole('button', { name: 'Show status message' });
   await expect(action).toBeVisible();
   await action.focus();
   await expect(action).toHaveCSS('outline-style', 'solid');
   await expect(action).toHaveCSS('transition-duration', '0s');
   expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.keyboard.press('Enter');
-  await expect(group.getByRole('status')).toContainText('Example shown');
+  await expect(group.getByRole('status')).toContainText('Message shown');
   await group.getByRole('button', { name: 'Reset' }).click();
   await expect(group.getByRole('status')).toBeEmpty();
   await expect(group.getByRole('button', { name: 'Unavailable' })).toBeDisabled();
@@ -207,7 +214,7 @@ test('showcase inventory tracks real roles and survives an API outage', async ({
   await page.goto('/en/dev/design-system');
   await expect(page.locator('[data-swatch]')).toHaveCount(16);
   for (const mode of ['Dark', 'Light']) {
-    await page.getByRole('radio', { name: mode, exact: true }).check();
+    await page.locator('header').getByRole('radio', { name: mode, exact: true }).check();
     for (const swatch of await page.locator('[data-swatch]').all()) {
       const color = await swatch.evaluate((el) => getComputedStyle(el).backgroundColor);
       const hex =
@@ -231,7 +238,7 @@ test('showcase inventory tracks real roles and survives an API outage', async ({
         /noindex/,
       );
       await expect(page.locator('[data-type]')).toHaveCount(8);
-      await page.getByRole('button', { name: /Show example|Xem ví dụ/ }).click();
+      await page.getByRole('button', { name: /Show status message|Hiện thông báo/ }).click();
       await expect(page.getByRole('status')).not.toBeEmpty();
     }
   } finally {
@@ -240,4 +247,98 @@ test('showcase inventory tracks real roles and survives an API outage', async ({
       .poll(async () => (await request.get('/api/v1/health/ready')).status(), { timeout: 30000 })
       .toBe(200);
   }
+});
+
+async function checkAxe(page: Page) {
+  const scan = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(scan.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+}
+async function noOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+}
+test.describe('bilingual reflow', () => {
+  test.use({ hasTouch: true });
+  for (const locale of ['en', 'vi'])
+    for (const scheme of ['light', 'dark'] as const) {
+      test(locale + ' ' + scheme, async ({ page }) => {
+        test.setTimeout(90000);
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        for (const width of [320, 390, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.goto('/' + locale + '/dev/design-system');
+          await page.evaluate(() => document.fonts.ready);
+          await noOverflow(page);
+          if (width === 390 || width === 1440) await checkAxe(page);
+          const menu = page.locator('.menu');
+          if (await menu.isVisible()) {
+            await menu.tap();
+            await noOverflow(page);
+            if (width === 390) await checkAxe(page);
+          }
+          await page.locator('nav [href="#components"]').tap();
+          await expect(page.locator('#components')).toBeFocused();
+          if (await menu.isVisible()) await menu.tap();
+          await page.locator('.languages a:not([aria-current])').tap();
+          await expect(page.locator('html')).toHaveAttribute('lang', locale === 'vi' ? 'en' : 'vi');
+          await expect(page.locator('#components')).toBeFocused();
+          await noOverflow(page);
+        }
+      });
+    }
+});
+
+test('forced colors, long content, enlarged text and blocked fonts', async ({ page }) => {
+  await page.route('**/*.woff2*', (r) => r.abort());
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/vi/dev/design-system');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    const code = document.querySelector('main [data-type=code]');
+    if (code) code.textContent = 'Nguyễn'.repeat(60);
+  });
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.skip')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const menu = page.locator('.menu');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS('outline-style', 'solid');
+  await menu.click();
+  await noOverflow(page);
+  await page.keyboard.press('Escape');
+  await noOverflow(page);
+  await expect(page.locator('.palette code').first()).toHaveText('#FAF8F2');
+  const menuMotion = await menu
+    .locator('span')
+    .evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(menuMotion).toBe('0s');
+});
+
+test('target size, stable menu and synchronized palette controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/vi/dev/design-system');
+  await page.evaluate(() => document.fonts.ready);
+  const menu = page.locator('.menu');
+  const initial = await menu.boundingBox();
+  await menu.click();
+  expect.soft((await menu.boundingBox())?.y).toBe(initial?.y);
+  expect
+    .soft((await page.locator('.examples .text-link').boundingBox())?.height)
+    .toBeGreaterThanOrEqual(44);
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 1056, height: 800 });
+  expect.soft((await page.locator('header').boundingBox())?.height).toBeLessThan(110);
+  const palette = page.locator('[aria-labelledby=color]');
+  await palette.getByRole('radio', { name: 'Tối', exact: true }).check({ timeout: 2500 });
+  if (await menu.isVisible()) await menu.click();
+  await expect(
+    page.locator('header').getByRole('radio', { name: 'Tối', exact: true }),
+  ).toBeChecked();
 });

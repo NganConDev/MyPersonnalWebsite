@@ -9,6 +9,7 @@ import {
   validLocale,
 } from '@/features/design-system';
 import { format } from '@/features/portfolio/copy';
+import { ProfileLinks } from '@/features/portfolio/components/ProfileLinks';
 import { site } from '@/features/portfolio/site';
 import '@/app/globals.css';
 import '@/features/design-system/tokens.css';
@@ -67,11 +68,7 @@ export default async function PublicLayout({
                       {contact.address}
                     </a>
                   )}
-                  {s.set.social.map((p) => (
-                    <a key={p.link.url} className="text-link" href={p.link.url} rel="me">
-                      {p.link.label[locale] ?? p.link.label.en}
-                    </a>
-                  ))}
+                  <ProfileLinks profiles={s.set.social} locale={locale} />
                 </span>
                 <span className="cluster">
                   {s.updated && <span>{format(copy.updated, { year: s.updated })}</span>}

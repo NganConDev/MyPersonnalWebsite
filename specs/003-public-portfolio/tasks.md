@@ -123,7 +123,7 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 ## Phase 7: Résumé and contact (US3, US4, P1)
 
-- [ ] T026 [P] [US3] Write failing tests in `e2e/tests/portfolio-resume.spec.ts` for `/{l}/resume/file`:
+- [X] T026 [P] [US3] Write failing tests in `e2e/tests/portfolio-resume.spec.ts` for `/{l}/resume/file`:
   - only approved files are served
   - `inline` versus `attachment` with `?download=1`
   - ASCII and UTF-8 filenames
@@ -131,9 +131,9 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
   - Vietnamese falls back to the labeled English file (D3)
   - 404 when there is none
   - the résumé page states language, format, size and date
-- [ ] T027 [US3] Implement `apps/web/src/app/[locale]/(public)/resume/file/route.ts`, `resume/page.tsx` and `ResumeLink.tsx`, reading [data-model.md](data-model.md) `Resume.locale`, `Resume.bytes`, `Resume.updatedOn` and `Resume.filename`. Depends on T026, T024.
-- [ ] T028 [P] [US4] Write failing tests in `e2e/tests/portfolio-contact.spec.ts`: contact action on every page, the contact page shows the channel and response time, only verified `SocialProfile.link` entries are listed, and the email is a `mailto:` link and copyable text with `Feedback` confirmation.
-- [ ] T029 [US4] Implement `contact/page.tsx` and `ProfileLinks.tsx` from `ContactChannel.address`, `ContactChannel.responseTime` and `SocialProfile.platform`, and add them to the footer. Depends on T028.
+- [X] T027 [US3] Implement `apps/web/src/app/[locale]/(public)/resume/file/route.ts`, `resume/page.tsx` and `ResumeLink.tsx`, reading [data-model.md](data-model.md) `Resume.locale`, `Resume.bytes`, `Resume.updatedOn` and `Resume.filename`. Depends on T026, T024.
+- [X] T028 [P] [US4] Write failing tests in `e2e/tests/portfolio-contact.spec.ts`: contact action on every page, the contact page shows the channel and response time, only verified `SocialProfile.link` entries are listed, and the email is a `mailto:` link and copyable text with `Feedback` confirmation.
+- [X] T029 [US4] Implement `contact/page.tsx` and `ProfileLinks.tsx` from `ContactChannel.address`, `ContactChannel.responseTime` and `SocialProfile.platform`, and add them to the footer. Depends on T028.
 
 **Commit**: T026–T029 `feat(web): add résumé delivery and contact`.
 

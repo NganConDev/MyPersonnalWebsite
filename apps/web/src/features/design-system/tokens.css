@@ -729,3 +729,10 @@
     padding-top: 0.25em;
   }
 }
+.ds .address {
+  font: var(--ds-font-subheading);
+  overflow-wrap: anywhere;
+}
+.ds .opening .facts {
+  margin-top: var(--ds-space-32);
+}

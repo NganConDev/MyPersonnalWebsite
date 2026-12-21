@@ -81,10 +81,10 @@ Checkpoint — activate each primitive in isolation on the guarded specimen.
 **US1 · P1** · FR-003, FR-004, FR-006, FR-007, FR-009 · SC-002, SC-004.
 Checkpoint — complete US1.1–US1.4 and US2.3 at narrow and wide widths with keyboard and touch.
 
-- [ ] T021 [US1] Write failing skip, current-link, section, footer, compact menu, Escape, resize, localized state, long-label and return-focus scenarios in `e2e/tests/design-system.spec.ts`. After T020.
-- [ ] T022 [P] [US1] Build the neutral masthead, skip link, margin layout, ordered main and footer in `apps/web/src/features/design-system/shell/Shell.tsx`. Keep the DOM order stable, include one main and page title and avoid private destinations. After T021.
-- [ ] T023 [P] [US1] Implement the in-flow disclosure, active fragment, focus restoration and resize reconciliation in `apps/web/src/features/design-system/shell/Navigation.tsx` per [data-model.md](data-model.md#transient-controls) and `contracts/README.md`. Keep native links available without scripts. After T021.
-- [ ] T024 [US1] Compose both preferences and the shared shell in `apps/web/src/app/[locale]/dev/design-system/page.tsx`. Tune the content breakpoint for both translations. Pass T021, direct-link and history journeys including unknown fragments. After T022, T023.
+- [X] T021 [US1] Write failing skip, current-link, section, footer, compact menu, Escape, resize, localized state, long-label and return-focus scenarios in `e2e/tests/design-system.spec.ts`. After T020.
+- [X] T022 [P] [US1] Build the neutral masthead, skip link, margin layout, ordered main and footer in `apps/web/src/features/design-system/shell/Shell.tsx`. Keep the DOM order stable, include one main and page title and avoid private destinations. After T021.
+- [X] T023 [P] [US1] Implement the in-flow disclosure, active fragment, focus restoration and resize reconciliation in `apps/web/src/features/design-system/shell/Navigation.tsx` per [data-model.md](data-model.md#transient-controls) and `contracts/README.md`. Keep native links available without scripts. After T021.
+- [X] T024 [US1] Compose both preferences and the shared shell in `apps/web/src/app/[locale]/dev/design-system/page.tsx`. Tune the content breakpoint for both translations. Pass T021, direct-link and history journeys including unknown fragments. After T022, T023.
 
 **Commit** T021–T024 `feat(web): compose the responsive bilingual shell`.
 

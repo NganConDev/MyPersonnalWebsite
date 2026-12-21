@@ -139,7 +139,7 @@ async function measure(browser: Browser, path: string): Promise<{ run: Run; page
   const fontPreloads =
     (await page.locator('link[rel=preload][as=font]').count()) +
     (/as="?font/.test(response?.headers().link ?? '') ? 1 : 0);
-  if (path !== '/') {
+  if (path !== '/status') {
     const menu = page.getByRole('button', { name: /Menu|Trình đơn/ });
     await menu.click();
     await page
@@ -177,7 +177,7 @@ test('production build stays within budget', async ({ browser, baseURL }) => {
   );
   test.setTimeout(10 * 60_000);
   const results: Route[] = [];
-  for (const path of ['/', '/en/dev/design-system', '/vi/dev/design-system']) {
+  for (const path of ['/status', '/en/dev/design-system', '/vi/dev/design-system']) {
     const cold: Run[] = [];
     let warmTransfer = 0;
     for (let i = 0; i < 3; i++) {

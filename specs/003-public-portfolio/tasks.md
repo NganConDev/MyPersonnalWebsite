@@ -51,17 +51,17 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 **Goal**: the [route contract](contracts/routes.md). Maps to FR-014, FR-018, US5 and R1, R4, R11.
 
-- [ ] T009 [P] Write failing browser tests in `e2e/tests/portfolio-routing.spec.ts` for:
+- [X] T009 [P] Write failing browser tests in `e2e/tests/portfolio-routing.spec.ts` for:
   - `/` → 307 to `/en`, or to the saved `site_language`, with `Cache-Control: private, no-store` and `Vary: Cookie`
   - an explicit locale beats the cookie
   - two isolated cookie jars never receive each other's redirect
   - unknown locale and unknown path return 404
   - prefetch and RSC requests get the same status
   - no `Set-Cookie` on public responses
-- [ ] T010 [P] Update the foundation suites to `/status` first, so they fail: `e2e/tests/smoke.spec.ts`, `a11y.spec.ts`, `degraded.spec.ts`, `headers.spec.ts` (`/status` 404 in production, `/` redirect in production) and the Feature 002 suites that treat `/` as the foundation page. In `design-system-gate.spec.ts` that's the root status, the injected-navigation start page and the header-policy baseline. In `design-system-performance.spec.ts` the root baseline becomes `/status`, so budget deltas stay against the foundation page.
-- [ ] T011 Move `apps/web/src/app/(foundation)/page.tsx` to `apps/web/src/app/(foundation)/status/page.tsx` unchanged, with its production 404 kept. Depends on T010.
-- [ ] T012 Extend `apps/web/src/features/design-system/preferences.ts` with the `site_language` key (Path `/`, same validation and attributes) and unit tests in `apps/web/src/design-system.test.ts`. Leave the `ds_language` behavior unchanged. Depends on T009.
-- [ ] T013 Extend `apps/web/src/proxy.ts`: the root redirect with private, no-store and `Vary: Cookie`, the public matcher, and the unchanged nonce CSP. Add `SITE_URL` (required only in production) to `apps/web/src/config.ts` and `config.test.ts`. Depends on T011, T012.
+- [X] T010 [P] Update the foundation suites to `/status` first, so they fail: `e2e/tests/smoke.spec.ts`, `a11y.spec.ts`, `degraded.spec.ts`, `headers.spec.ts` (`/status` 404 in production, `/` redirect in production) and the Feature 002 suites that treat `/` as the foundation page. In `design-system-gate.spec.ts` that's the root status, the injected-navigation start page and the header-policy baseline. In `design-system-performance.spec.ts` the root baseline becomes `/status`, so budget deltas stay against the foundation page.
+- [X] T011 Move `apps/web/src/app/(foundation)/page.tsx` to `apps/web/src/app/(foundation)/status/page.tsx` unchanged, with its production 404 kept. Depends on T010.
+- [X] T012 Extend `apps/web/src/features/design-system/preferences.ts` with the `site_language` key (Path `/`, same validation and attributes) and unit tests in `apps/web/src/design-system.test.ts`. Leave the `ds_language` behavior unchanged. Depends on T009.
+- [X] T013 Extend `apps/web/src/proxy.ts`: the root redirect with private, no-store and `Vary: Cookie`, the public matcher, and the unchanged nonce CSP. Add `SITE_URL` to `apps/web/src/config.ts` and `config.test.ts`: optional at runtime so local production verification needs no domain, validated as an https origin when set, and required by `make release-check` (D9, FR-016). Depends on T011, T012.
 
 **Checkpoint**: T009, T010 and the existing design-system suites pass in development. Test and production modes follow [quickstart §3 and §6](quickstart.md).
 **Commit**: T009–T013 `feat(web): route the site root by locale and move status to /status`.

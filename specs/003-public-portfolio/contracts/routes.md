@@ -24,8 +24,10 @@ the existing nonce CSP and Caddy security headers.
 | `/robots.txt` | `Disallow: /` | allow public routes; disallow `/dev/`, `/status`, `/api/`; sitemap URL | default | — |
 | `/api/v1/health/*` | unchanged | unchanged | unchanged | — |
 
-**Prefetch and RSC requests** for any public route follow the same status as the
-document request.
+**Prefetch and RSC requests** for any public route never carry content the document
+request would not show. Next first normalizes the cache key with a same-path 307
+(`?_rsc=…`), then answers with 200. For a route whose document is 404, the payload is
+the not-found tree (`NEXT_HTTP_ERROR_FALLBACK;404`), never page content.
 
 **Language switch.** `/{l}/x#section` becomes `/{other}/x#section`, keeping the
 query. When the target page is omitted in the other locale, the switch goes to that

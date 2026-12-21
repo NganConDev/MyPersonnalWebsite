@@ -1,0 +1,150 @@
+# Editorial Minimalism
+
+**Impeccable design brief · Feature 002 · Editorial direction approved 2026-12-20,
+refined to Bright Ocean Blue with native type 2026-12-21**
+
+The [web shell and showcase](specs/002-design-system/spec.md) use the approved
+type roles and light and dark palettes. [PRODUCT.md](PRODUCT.md) owns the audience,
+identity and content decisions. Keep the masthead neutral until personal branding
+is established.
+
+## Reading experience
+
+**Mode — Read.** Someone opening a technical piece on a phone should see where they
+are, read the title and start the first paragraph in the opening screen. A developer
+reviewing the showcase should be able to judge the same composition in Vietnamese
+and English. Give the writing the most space and the strongest contrast.
+
+Use the rhythm of a typeset essay. A quiet masthead and one fine rule lead into a
+bold, moderately sized sans-serif title. Align the title, opening paragraph and
+section headings on the masthead's left edge. Sections carry no numbers or margin
+labels; a fine rule and the heading mark each one. Leave the far margin empty.
+
+## First screen
+
+| Position | English | Tiếng Việt |
+| --- | --- | --- |
+| Masthead | Design system | Hệ thống thiết kế |
+| Navigation | Typography · Color · Components | Kiểu chữ · Màu sắc · Thành phần |
+| Page title | Reading in two languages | Đọc bằng hai ngôn ngữ |
+| Opening | Switch languages and check how the headings wrap. | Hãy đổi ngôn ngữ và xem cách các tiêu đề xuống dòng. |
+| First heading | Typography | Kiểu chữ |
+| Footer link | Back to top | Về đầu trang |
+
+Use this copy only in the development specimen. The masthead names the document.
+The current section has a persistent underline. A change of language keeps the
+reader at the equivalent section, even when the heading gains a line. Show the
+current language by its own name and the selected appearance in the active
+language. New visitors start in English and follow their device's appearance.
+
+## Type
+
+| Role | Typeface | Size / line height at default settings | Weight |
+| --- | --- | --- | --- |
+| Page title | System sans | 32–48 px / 1.15 | 700 |
+| Section heading | System sans | 24–32 px / 1.25 | 650 |
+| Subheading | System sans | 18–20 px / 1.4 | 600 |
+| General body and introduction | System sans | 16–17 px / 1.65 | 400 |
+| Long-form article text, future use | System sans | 17–19 px / 1.75 | 400 |
+| Navigation and controls | System sans | 16 px / 1.5 | 500 |
+| Caption | System sans | 14 px / 1.5 | 400 |
+| Code and technical values | System mono | 14 px / 1.55 | 400 |
+
+System sans is `system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+'Helvetica Neue', Arial, sans-serif`. System mono is `ui-monospace, 'SF Mono',
+'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace`.
+The page downloads no fonts and declares no font preloads. Each reader sees their
+platform's interface face, which keeps the page familiar and fast.
+
+Scale text with the reader's settings. Keep natural spacing and sentence case.
+Let headings wrap freely and keep display sizes moderate. Compare “Tiếng Việt”,
+“Nguyễn”, “kỹ thuật” and “HƯỚNG DẪN” in every used weight, including adjacent lines
+with stacked marks. Each specimen must render from a single platform face, with no
+per-letter fallback. The article style is a specimen only. Feature 002 adds no
+article page.
+
+## Semantic color tokens
+
+Components refer to the roles below. Keep literal colors in the palette only.
+System uses the same roles as the effective Light or Dark palette.
+
+| Role | Light | Dark | Use |
+| --- | --- | --- | --- |
+| Canvas | `#F7FAFC` | `#0F172A` | Page background |
+| Surface | `#FFFFFF` | `#1E293B` | Open navigation or code example |
+| Text | `#172B4D` | `#F1F5F9` | Titles, body and labels |
+| Secondary text | `#4B5D78` | `#A7B4C7` | Captions and supporting text |
+| Accent | `#0866D9` | `#60A5FA` | Links, current state and primary action |
+| Accent emphasis | `#0550AE` | `#38BDF8` | Hover and pressed action |
+| Sky | `#38BDF8` | `#38BDF8` | Bright fill behind dark text, such as text selection. Never text on light |
+| Accent surface | `#E8F4FF` | `#1E3A5F` | Selected option background |
+| Text on accent | `#FFFFFF` | `#0F172A` | Text on any solid accent fill |
+| Rule | `#DBE4EE` | `#334155` | Decorative separators only |
+| Border | `#7A8AA3` | `#7D8BA1` | Required control boundaries |
+| Focus | Accent | Accent | Outer ring separated from the control by the surrounding neutral |
+| Disabled text | Secondary text | Secondary text | Inactive labels and explanation |
+| Disabled surface | Surface | Surface | Inactive fill |
+| Disabled border | Border | Border | Inactive outline |
+| Error | `#B42318` | `#FCA5A5` | Error label and indicator |
+| Success | `#08703F` | `#6EE7A8` | Success label and indicator |
+| Warning | `#8A4B00` | `#FBBF5E` | Warning label and indicator |
+
+Calculated minimum contrast on canvas, surface and accent surface:
+
+| Pair | Light | Dark |
+| --- | ---: | ---: |
+| Text | 12.64:1 | 10.50:1 |
+| Secondary text | 6.00:1 | 5.48:1 |
+| Accent text and focus | 4.81:1 | 4.52:1 |
+| Feedback labels | 5.53:1 | 6.06:1 |
+| Control borders | 3.14:1 | 3.33:1 |
+| Text on accent, rest and hover | 5.37:1 | 7.02:1 |
+| Selection text on sky or accent | 6.58:1 | 7.02:1 |
+
+Use blue with restraint. Reserve solid accent for a single primary action within
+a group. Sky blue is a bright accent, not a text color: on the light canvas it
+reaches only 2.04:1. The three feedback colors extend the base palettes for
+meaning only. Place them on canvas or surface with a translated text label. Keep
+illustrations, gradients, shadows, rounded cards, decorative badges and decorative
+panels out of the shell.
+
+### Interaction states
+
+| Control | Rest | Hover or press | Persistent cue |
+| --- | --- | --- | --- |
+| Prose link | Underlined accent | Accent emphasis and thicker underline | Visited links keep the same contrast |
+| Navigation, language and disclosure | Text | Accent emphasis and underline | Current link underlined, disclosure names its expanded state |
+| Appearance choice | Text with border | Accent emphasis and border | Check mark and selected name in accent |
+| Primary button | Text on accent over accent | Same label over accent emphasis | Inset line in label color on press |
+| Secondary button | Text with border | Accent emphasis for text and edge | Inset edge on press |
+| Disabled button | Disabled text, surface and border | Unchanged | Explanation and unavailable state |
+
+Add the focus ring independently to every focusable state, including hover and
+selection. Check text at 4.5:1 or better and essential indicators, edges and rings
+at 3:1 or better against their adjacent backgrounds. Apply the same thresholds to
+disabled examples as a project choice. Never fade the whole control. Keep native
+forced-color cues. Use text or shape alongside color for every state.
+
+## Space and layout
+
+- **Spacing scale** — 4, 8, 12, 16, 24, 32, 48, 64 and 96 px at default text size.
+  Use 8 px within a control, 16–24 px between related elements and 48–96 px
+  between major sections. Start with the smaller gaps on phones.
+- **Measure** — Keep the shell within 1,152 px. Allow 16–48 px side gutters and
+  aim for 64 characters per line of body text where space permits. Yield the
+  margin column before narrowing the reading column.
+- **Masthead** — Align identity left, navigation across the middle and language
+  and appearance at the end. When that row no longer fits, keep identity and a
+  labeled menu button. Expand links and preferences in the document flow.
+  Long labels may wrap. Keep the header and footer in normal reading order.
+- **Controls** — Use a 1 px edge where needed, a 4 px corner radius and at least
+  44 × 44 px for standalone targets. Show a 2 px focus outline with 3 px of
+  separation on the surrounding neutral. Keep it visible in forced colors.
+- **Motion** — Allow 120 ms for an underline change and up to 180 ms for a
+  disclosure indicator to turn, easing out. Reveal content immediately.
+  Switch language and theme without a page fade. Reduced motion removes all
+  transitions and smooth scrolling. Avoid moving text, parallax and entrance effects.
+
+The main review risk is a beautiful single-line English specimen hiding collisions
+in Vietnamese. Review the longer translation first at the narrowest width, then
+check the wide layout for heading wrap and line length.

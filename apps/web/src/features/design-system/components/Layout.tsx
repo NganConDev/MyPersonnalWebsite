@@ -8,20 +8,15 @@ export function ReadingColumn({ children }: { children: ReactNode }) {
 }
 export function Section({
   id,
-  index,
   title,
   children,
 }: {
   id: string;
-  index: number;
   title: string;
   children: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="section">
-      <span className="number" aria-hidden="true">
-        {String(index + 1).padStart(2, '0')}
-      </span>
       <ReadingColumn>
         <Heading level={2} id={id}>
           {title}

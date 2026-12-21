@@ -97,6 +97,38 @@ commit follows it.
   and `specs/002-design-system`. The backend, database, API contracts,
   infrastructure and workflows are unchanged.
 
+## Owner's manual UI review (2026-12-21)
+
+The owner reviewed the rendered preview by hand and gave two rounds of visual
+feedback:
+
+1. The forest-green, serif direction looked too AI-generated. The owner asked for a
+   familiar, bright direction: Bright Ocean Blue with native system type (T043).
+2. On the refined preview, the owner asked to remove decorative section numbers,
+   badges, labels and filler while keeping every control (T044).
+
+The owner reported no screen-reader, focus-order, visited-link, forced-color or
+alt-text results. T032 and the screen-reader part of SC-004 stay pending.
+
+## Final polish (T044)
+
+- Removed the decorative `01 / 02 / 03` numbering and the margin column that only
+  held it. Section headings, the page title and the masthead now share one left edge.
+- Specimen role labels use secondary text instead of the accent, which is now
+  reserved for links, the current state and the primary action.
+- Kept all navigation, preferences, examples and the keyboard, motion and
+  disabled-state guidance (FR-010).
+- Reran on image `platform-web:polish`:
+  - Web unit tests: 8 passed.
+  - Accessibility, reflow, locale, theme and gate suites: 25 passed.
+  - Test mode: 5 passed, 1 skipped.
+  - Production requests: 10 passed.
+  - Production gate with the isolated HTTPS browser: 5 passed.
+- Reviewed and regenerated all 27 visual references. Two consecutive comparisons
+  matched every reference with zero differing pixels.
+- The performance evidence above predates this CSS-only removal and is kept as
+  recorded, including the 208 ms outlier and the browser limitation.
+
 ## Traceability (T042)
 
 | Scenario or criterion | Evidence | Status |
@@ -112,7 +144,7 @@ commit follows it.
 | US4.3 denial outside development | `design-system-gate.spec.ts` in development, test and production, including the HTTPS browser pass | Pass |
 | US4.4 every component state in both palettes | `design-system.spec.ts` `interactive pairs and Vietnamese glyphs` (light and dark), `primitives have usable states…` | Pass |
 | SC-001 inventory labeled and complete | `design-system.spec.ts` inventory test with 18 roles; the web unit test checks role parity with DESIGN.md | Pass |
-| SC-002 reflow at 320–1,440 px in both languages and modes | `design-system.spec.ts` `bilingual reflow` (4 combinations), 200% text and long strings; `design-system-visual.spec.ts` 27 references | Pass |
+| SC-002 reflow at 320–1,440 px in both languages and modes (rerun after T044) | `design-system.spec.ts` `bilingual reflow` (4 combinations), 200% text and long strings; `design-system-visual.spec.ts` 27 references | Pass |
 | SC-003 appearance in all modes from both device settings | `design-system.spec.ts` first-paint tests and the history and expiry test | Pass |
 | SC-004 keyboard and screen reader, contrast | Keyboard, axe and contrast-state tests pass | **Partial** — the manual screen-reader pass (T032) is pending |
 | SC-005 development only, noindex, production unchanged | `design-system-gate.spec.ts` all environments; `design-system-performance.spec.ts` budgets; foundation suites pass | Pass |

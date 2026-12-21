@@ -111,7 +111,6 @@
 }
 
 .ds {
-  --ds-margin: clamp(6rem, 12vw, 10rem);
   font: var(--ds-font-body);
   overflow-wrap: anywhere;
 }
@@ -142,8 +141,7 @@
 .ds h3 {
   font: var(--ds-font-subheading);
 }
-.ds code,
-.ds .number {
+.ds code {
   font: var(--ds-font-code);
 }
 .ds .caption {
@@ -157,12 +155,6 @@
 .ds .section {
   border-top: var(--ds-edge) solid var(--ds-rule);
   padding-block: calc(var(--ds-section) * 0.7);
-  display: grid;
-  gap: var(--ds-space-12);
-  align-items: baseline;
-}
-.ds .number {
-  color: var(--ds-accent);
 }
 .ds .reading {
   max-width: var(--ds-measure);
@@ -173,15 +165,6 @@
 }
 .ds .reading > h3 {
   margin-top: var(--ds-space-32);
-}
-@media (min-width: 48rem) {
-  .ds .section {
-    grid-template-columns: var(--ds-margin) minmax(0, 1fr);
-    column-gap: 0;
-  }
-  .ds .frame > .reading {
-    margin-inline-start: var(--ds-margin);
-  }
 }
 .ds :is(a, button, label) {
   cursor: pointer;
@@ -547,7 +530,7 @@
   border-top: var(--ds-edge) solid var(--ds-rule);
 }
 .ds .specimens .caption {
-  color: var(--ds-accent);
+  color: var(--ds-muted);
   margin-bottom: var(--ds-space-12);
 }
 .ds [data-type] > :last-child {

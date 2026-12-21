@@ -127,6 +127,10 @@ assets. FR-008 is updated.
 
 **Commit** T043 `feat(web): refine the design system to bright ocean blue`.
 
+- [X] T044 Polish after the owner's review: remove decorative section numbering and its margin column, quiet the specimen labels, keep all controls and guidance, rerun the affected suites and exclusion runs, then review, regenerate and twice verify all 27 baselines.
+
+**Commit** T044 `style(web): remove decorative numbering and quiet specimen labels`.
+
 ## Phase 8 — Performance and security verification
 
 **All stories** · FR-005–FR-011 · SC-002–SC-005.

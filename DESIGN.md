@@ -17,9 +17,8 @@ and English. Give the writing the most space and the strongest contrast.
 
 Use the rhythm of a typeset essay. A quiet masthead and one fine rule lead into a
 bold, moderately sized sans-serif title. Align the title, opening paragraph and
-section headings on the same left edge. On wide screens a narrow left margin holds the section label or
-specimen number, aligned with the first line of the heading. On a phone that label
-becomes a line above the heading. Leave the far margin empty.
+section headings on the masthead's left edge. Sections carry no numbers or margin
+labels; a fine rule and the heading mark each one. Leave the far margin empty.
 
 ## First screen
 
@@ -29,7 +28,6 @@ becomes a line above the heading. Leave the far margin empty.
 | Navigation | Typography · Color · Components | Kiểu chữ · Màu sắc · Thành phần |
 | Page title | Reading in two languages | Đọc bằng hai ngôn ngữ |
 | Opening | Switch languages and check how the headings wrap. | Hãy đổi ngôn ngữ và xem cách các tiêu đề xuống dòng. |
-| First margin label | 01 | 01 |
 | First heading | Typography | Kiểu chữ |
 | Footer link | Back to top | Về đầu trang |
 
@@ -50,7 +48,7 @@ language. New visitors start in English and follow their device's appearance.
 | Long-form article text, future use | System sans | 17–19 px / 1.75 | 400 |
 | Navigation and controls | System sans | 16 px / 1.5 | 500 |
 | Caption | System sans | 14 px / 1.5 | 400 |
-| Code, technical values and specimen numbers | System mono | 14 px / 1.55 | 400 |
+| Code and technical values | System mono | 14 px / 1.55 | 400 |
 
 System sans is `system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
 'Helvetica Neue', Arial, sans-serif`. System mono is `ui-monospace, 'SF Mono',
@@ -149,4 +147,4 @@ forced-color cues. Use text or shape alongside color for every state.
 
 The main review risk is a beautiful single-line English specimen hiding collisions
 in Vietnamese. Review the longer translation first at the narrowest width, then
-check the wide layout for excess space between the margin label and its heading.
+check the wide layout for heading wrap and line length.

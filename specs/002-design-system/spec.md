@@ -155,7 +155,7 @@ Compare its examples with live controls, then request the same addresses in prod
 
 | Family | Required examples and behavior |
 | --- | --- |
-| Layout | Page container, reading column, section and rule. Show short and wrapping headings with and without a margin label. |
+| Layout | Page container, reading column, section and rule. Show short and wrapping headings. Sections are unnumbered (polish 2026-12-21). |
 | Type | Page title, section heading, subheading, general paragraph, article specimen, caption and inline code with both languages represented in each role. |
 | Feedback | Error, success and warning specimens with localized labels and a cue beyond color. |
 | Actions | Text link, primary and secondary button. Show idle, hover, keyboard focus and press. Demonstrate disabled buttons that cannot activate, with an explanation. |

@@ -28,8 +28,8 @@ export default async function Preview({ params }: Props) {
   const mode = await initialAppearance();
   return (
     <Shell locale={locale} mode={mode}>
-      {sections.map((id, index) => (
-        <Section key={id} id={id} index={index} title={copy[id]}>
+      {sections.map((id) => (
+        <Section key={id} id={id} title={copy[id]}>
           {id === 'typography' && <Specimens locale={locale} />}
           {id === 'color' && <Palette mode={mode} copy={copy} />}
           {id === 'components' && (

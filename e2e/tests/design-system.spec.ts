@@ -192,7 +192,7 @@ test('storage failure leaves appearance usable on the page', async ({ page }) =>
 test('primitives have usable states, actions and cues', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/dev/design-system#components');
-  await expect(page.locator('.number')).toHaveText(['01', '02', '03']);
+  await expect(page.locator('.number')).toHaveCount(0);
   const group = page.locator('[aria-labelledby="components"]');
   const action = group.getByRole('button', { name: 'Show status message' });
   await expect(action).toBeVisible();

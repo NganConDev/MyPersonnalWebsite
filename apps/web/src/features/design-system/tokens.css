@@ -690,6 +690,7 @@
 }
 .ds .figure img {
   display: block;
+  color: transparent;
   width: 100%;
   height: auto;
   border: var(--ds-edge) solid var(--ds-rule);

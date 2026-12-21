@@ -11,9 +11,12 @@ const config: NextConfig = {
   // The generated client is shipped as TypeScript source.
   transpilePackages: ['@platform/api-client'],
   // Content assets are read at request time by /media and the résumé route. A release
-  // build deletes the fixtures folder first, so its glob then matches nothing.
+  // build has no fixtures and must not even name their folder (release-scan).
   outputFileTracingIncludes: {
-    '/**': ['./src/content/assets/**/*', './src/content/fixtures/assets/**/*'],
+    '/**': [
+      './src/content/assets/**/*',
+      ...(process.env.CONTENT_RELEASE === '1' ? [] : ['./src/content/fixtures/assets/**/*']),
+    ],
   },
 };
 

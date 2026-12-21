@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 
 import { localize } from '@/content/load';
 import type { Locale, Media } from '@/content/model';
@@ -32,14 +32,7 @@ export function Figure({
       decoding="async"
     />
   ) : (
-    <Image
-      src={src}
-      alt={alt}
-      width={media.width}
-      height={media.height}
-      sizes={SIZES}
-      priority={priority}
-    />
+    <OptimizedImage src={src} alt={alt} media={media} priority={priority} />
   );
   return (
     <figure className="figure">
@@ -49,4 +42,33 @@ export function Figure({
       )}
     </figure>
   );
+}
+
+/**
+ * next/image markup without its inline `style` attribute, which the nonce CSP blocks
+ * (style-src has no 'unsafe-inline'). The stylesheet supplies `color: transparent`.
+ */
+function OptimizedImage({
+  src,
+  alt,
+  media,
+  priority,
+}: {
+  src: string;
+  alt: string;
+  media: Media;
+  priority?: boolean;
+}) {
+  const { props } = getImageProps({
+    src,
+    alt,
+    width: media.width,
+    height: media.height,
+    sizes: SIZES,
+    priority,
+  });
+  const rest: Partial<typeof props> = { ...props };
+  delete rest.style;
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  return <img {...rest} />;
 }

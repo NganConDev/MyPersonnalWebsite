@@ -161,8 +161,8 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
   - two-activation résumé and one-activation contact checks (SC-002)
   - a negative probe for each check
 - [X] T033 [P] Add `e2e/tests/portfolio-visual.spec.ts` with 64 named references (8 templates × en, vi × light, dark × 390, 1,440) on the pinned container with `fonts.conf`. Review the first images, regenerate deliberately and compare twice with zero diff. Recheck the 27 Feature 002 references.
-- [ ] T034 Add the pinned `lighthouse` devDependency to `e2e/package.json` (R10) and `e2e/tests/portfolio-lighthouse.mjs`. Use the [plan §10](plan.md#10-testing) settings, record Lighthouse, Chrome and Node versions, and validate against an over-budget fixture first. Extend the Feature 002 performance harness to the public templates. Depends on T031.
-- [ ] T035 Run the test-mode and local-production verification ([quickstart §6](quickstart.md)) and `make release-check` (it must fail, naming owner inputs only). Record the results in `specs/003-public-portfolio/acceptance.md`. Depends on T032–T034.
+- [X] T034 Add the pinned `lighthouse` devDependency to `e2e/package.json` (R10) and `e2e/tests/portfolio-lighthouse.mjs`. Use the [plan §10](plan.md#10-testing) settings, record Lighthouse, Chrome and Node versions, and validate against an over-budget fixture first. Extend the Feature 002 performance harness to the public templates. Depends on T031.
+- [X] T035 Run the test-mode and local-production verification ([quickstart §6](quickstart.md)) and `make release-check` (it must fail, naming owner inputs only). Record the results in `specs/003-public-portfolio/acceptance.md`. Depends on T032–T034.
 
 **Commits**: T032–T033 `test(web): verify public pages across languages, themes and widths`. T034–T035 `test(web): measure public budgets and verify exclusion`.
 

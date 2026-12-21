@@ -28,3 +28,22 @@ export const routes = (l: Locale) => ({
   resume: `/${l}/resume`,
   contact: `/${l}/contact`,
 });
+
+/** "Mar 2025 – Present"; a single month when start and end match. */
+export function period(p: { start: string; end?: string }, locale: Locale, present: string) {
+  const start = month(p.start, locale, present);
+  if (p.end === p.start) return start;
+  return `${start} – ${month(p.end, locale, present)}`;
+}
+
+/** Stable fragment ids, e.g. role-example-corp-2025-03. */
+export function anchor(...parts: string[]) {
+  return parts
+    .join('-')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}

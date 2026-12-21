@@ -89,14 +89,14 @@ unsafe assets. Maps to FR-011, FR-016, FR-017, SC-005, R2, R3, R6 and R9.
 
 **Independent test**: [spec US1](spec.md#user-story-1--judge-fit-in-the-first-screen-priority-p1) on fixtures at 390 px in both languages.
 
-- [ ] T017 [P] [US1] Write failing tests in `e2e/tests/portfolio-home.spec.ts`:
+- [X] T017 [P] [US1] Write failing tests in `e2e/tests/portfolio-home.spec.ts`:
   - home block order per [design proposal §5](design-proposal.md#5-homepage-information-architecture)
   - omitted blocks leave no gaps
   - About bio and `#skills`
   - no placeholder text when the content is complete
-- [ ] T018 [P] [US1] Create `EntryRow` in `apps/web/src/features/portfolio/components/EntryRow.tsx`, a dated row for roles, education and projects, using [data-model.md](data-model.md) `Period.start` and `Period.end` formatting. Add a unit test for locale date formats and "Present".
-- [ ] T019 [US1] Build the home page in `apps/web/src/app/[locale]/(public)/page.tsx` from `Profile.name`, `Profile.role`, `Profile.positioning` and `Profile.bioShort` ([data-model.md](data-model.md)), with featured projects, the recent-roles summary and the closing contact. Depends on T016–T018.
-- [ ] T020 [US1] Build the About page in `apps/web/src/app/[locale]/(public)/about/page.tsx` from `Profile.bioLong`, `Profile.portrait` and `SkillGroup` with evidence links, with no ratings. Depends on T019.
+- [X] T018 [P] [US1] Create `EntryRow` in `apps/web/src/features/portfolio/components/EntryRow.tsx`, a dated row for roles, education and projects, using [data-model.md](data-model.md) `Period.start` and `Period.end` formatting. Add a unit test for locale date formats and "Present".
+- [X] T019 [US1] Build the home page in `apps/web/src/app/[locale]/(public)/page.tsx` from `Profile.name`, `Profile.role`, `Profile.positioning` and `Profile.bioShort` ([data-model.md](data-model.md)), with featured projects, the recent-roles summary and the closing contact. Depends on T016–T018.
+- [X] T020 [US1] Build the About page in `apps/web/src/app/[locale]/(public)/about/page.tsx` from `Profile.bioLong`, `Profile.portrait` and `SkillGroup` with evidence links, with no ratings. Depends on T019.
 
 **Commit**: T017–T020 `feat(web): add the homepage and About page`.
 

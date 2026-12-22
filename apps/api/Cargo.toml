@@ -32,7 +32,7 @@ sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "migrate", "macros", "time", "uuid"] }
 subtle = "2.6.1"
 thiserror = "2.0.21"
-time = "0.3.55"
+time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync"] }
 totp-rs = { version = "6.0.0", default-features = false, features = ["std"] }
 tower-http = { version = "0.7.1", features = ["trace"] }
@@ -48,3 +48,10 @@ uuid = { version = "1.29.3", features = ["v4"] }
 tokio = { version = "1.54.2", features = ["test-util"] }
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }
+
+# Argon2 is deliberately slow; unoptimized it makes every sign-in test take seconds. Release
+# builds are unaffected (they optimize everything).
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

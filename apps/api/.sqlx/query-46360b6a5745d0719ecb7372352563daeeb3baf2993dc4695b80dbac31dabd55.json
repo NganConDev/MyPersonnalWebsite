@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM auth_challenges\n         WHERE LEAST(COALESCE(consumed_at, 'infinity'), expires_at) < now() - interval '24 hours'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "46360b6a5745d0719ecb7372352563daeeb3baf2993dc4695b80dbac31dabd55"
+}

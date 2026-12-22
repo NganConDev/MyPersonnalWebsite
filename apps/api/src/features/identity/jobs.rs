@@ -3,8 +3,8 @@
 //! One Tokio task, started from `serve`, runs once a minute after startup and then every 24
 //! hours. A transaction-level advisory lock makes one instance do the work, and is released by
 //! commit or rollback, so a failure can never leave it held.
-//! - With the runtime pool it deletes sessions dead for more than 24 hours (FR-011). Challenge and
-//!   throttle rows join here when their tables exist (T047).
+//! - With the runtime pool it deletes sessions dead for more than 24 hours (FR-011), and
+//!   challenges and throttle rows a day after they end.
 //! - With a retention pool of 1 connection, opened only for the call, it runs
 //!   `purge_expired_security_events()` (FR-031) and records `retention_purge` with the count.
 //!   A failure is logged and recorded, retried the next day, and never touches readiness.
@@ -59,6 +59,20 @@ pub async fn run_once(
     .execute(&mut *tx)
     .await?
     .rows_affected();
+    // Challenges live 5 minutes and throttle windows 15; both go a day later (T047).
+    sqlx::query!(
+        "DELETE FROM auth_challenges
+         WHERE LEAST(COALESCE(consumed_at, 'infinity'), expires_at) < now() - interval '24 hours'"
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM auth_throttle
+         WHERE GREATEST(window_start, COALESCE(blocked_until, '-infinity'))
+               < now() - interval '24 hours'"
+    )
+    .execute(&mut *tx)
+    .await?;
 
     let events_purged = match retention {
         None => None,

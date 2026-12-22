@@ -222,19 +222,19 @@ Tests first:
     fail closed.
 - [X] T038 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/throttle.rs`, the gap
   sequence, the 60-second cap, the 100-failure ceiling within 24 hours, and the source window.
-- [ ] T039 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_signin.rs`:
+- [X] T039 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_signin.rs`:
   - an unknown user, wrong password, wrong code, reused code, earlier step or expired challenge each
     return an identical 401 body;
   - a correct password plus code gives a full session with a new token, and the challenge is
     consumed;
   - a 6th attempt is refused;
   - a challenge cookie grants nothing else (FR-003).
-- [ ] T040 [US1] Test `[V:B]` (FR-004 evidence, not proof): in
+- [X] T040 [US1] Test `[V:B]` (FR-004 evidence, not proof): in
   `apps/api/tests/identity_timing.rs`, in a controlled test environment, run 50 comparable attempts
   for each failure kind (unknown user, wrong password). Assert that the medians are within 20% of
   each other, that every path runs exactly one Argon2 verification (by instrumented count), and
   that the bodies are byte-identical. A failure is a regression signal.
-- [ ] T041 [US1] Test (neg) `[V:B]`: replay in `apps/api/tests/identity_signin.rs`. Two concurrent
+- [X] T041 [US1] Test (neg) `[V:B]`: replay in `apps/api/tests/identity_signin.rs`. Two concurrent
   submissions of one code give at most one success, and an earlier step is refused (DM
   `owner_totp.last_used_step`).
 - [ ] T042 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_sessions.rs`:
@@ -244,20 +244,20 @@ Tests first:
   - rotation keeps DM `sessions.absolute_expires_at`;
   - a request racing a revocation cannot revive it;
   - two concurrent rotations cannot both succeed (SC-003).
-- [ ] T043 [US1] Test (neg) `[V:C]`: in `apps/api/tests/identity_throttle.rs`:
+- [X] T043 [US1] Test (neg) `[V:C]`: in `apps/api/tests/identity_throttle.rs`:
   - with 50 parallel sign-ins from one source, at most 10 are evaluated;
   - the 11th gets 429 with `Retry-After`, its credentials are not checked, and one event is
     recorded;
   - the account gap is reserved atomically;
   - the ceiling triggers and is recorded;
   - another source is still evaluated, and a delay is still possible, as documented (SC-007).
-- [ ] T044 [US1] Test (neg) `[V:C]`: resource exhaustion in `apps/api/tests/identity_throttle.rs`:
+- [X] T044 [US1] Test (neg) `[V:C]`: resource exhaustion in `apps/api/tests/identity_throttle.rs`:
   - with a pool of 1, hashing never holds the connection, and `GET /health/ready` still succeeds;
   - a saturated semaphore returns 503 with `Retry-After` and `hash_capacity_exceeded`;
   - a 5 KiB body returns 413;
   - a 10,000-character password is refused without hashing;
   - nothing sleeps.
-- [ ] T045 [US1] Test (neg) `[V:C]`: in `apps/api/tests/identity_csrf.rs`, the pre-sign-in
+- [X] T045 [US1] Test (neg) `[V:C]`: in `apps/api/tests/identity_csrf.rs`, the pre-sign-in
   double-submit token and the challenge token are enforced on `POST /auth/sign-in` and
   `POST /auth/second-factor`, with every case in T024. In `apps/api/tests/identity_headers.rs`,
   every `/auth/*` and `/owner/*` response, including 4xx and 5xx, has `Cache-Control: no-store` and
@@ -273,7 +273,7 @@ Tests first:
 
 Then implementation:
 
-- [ ] T047 [US1] Migration `apps/api/migrations/<v>_identity_owner_auth.sql`:
+- [X] T047 [US1] Migration `apps/api/migrations/<v>_identity_owner_auth.sql`:
   - **`owner`**, with DM `owner.id`, `owner.owner_singleton`, `owner.username`,
     `owner.password_hash`, `owner.password_changed_at`, `owner.failed_attempts`,
     `owner.next_attempt_at`, `owner.ceiling_until` and `owner.created_at`.
@@ -287,13 +287,13 @@ Then implementation:
     `auth_throttle.attempts` and `auth_throttle.blocked_until`.
   - The runtime grants. Extend the T035 cleanup, and its T034 test, to challenges and throttle
     rows.
-- [ ] T048 [US1] Impl: in `apps/api/src/features/identity/password.rs`, Argon2id over DM
+- [X] T048 [US1] Impl: in `apps/api/src/features/identity/password.rs`, Argon2id over DM
   `owner.password_hash`, the policy, the bundled SecLists blocklist with its licence, NFC, the dummy
   hash, and `spawn_blocking` behind a 2-permit semaphore with a 2-second wait.
-- [ ] T049 [US1] Impl: in `apps/api/src/features/identity/totp.rs`, the verifier, the AEAD over DM
+- [X] T049 [US1] Impl: in `apps/api/src/features/identity/totp.rs`, the verifier, the AEAD over DM
   `owner_totp.secret_ciphertext`, `owner_totp.nonce` and `owner_totp.key_id`, and the replay-safe
   update of DM `owner_totp.last_used_step`.
-- [ ] T050 [US1] Impl: in `apps/api/src/features/identity/throttle.rs`:
+- [X] T050 [US1] Impl: in `apps/api/src/features/identity/throttle.rs`:
   - reservations over DM `auth_throttle.scope_key`, `auth_throttle.attempts` and
     `auth_throttle.blocked_until`;
   - the account gap and ceiling over DM `owner.failed_attempts`, `owner.next_attempt_at` and
@@ -301,11 +301,11 @@ Then implementation:
   - the challenge reservation over DM `auth_challenges.attempts`, `auth_challenges.expires_at` and
     `auth_challenges.consumed_at`;
   - short statements only.
-- [ ] T051 [US1] Impl: in `apps/api/src/features/identity/routes.rs`, `GET /auth/csrf`,
+- [X] T051 [US1] Impl: in `apps/api/src/features/identity/routes.rs`, `GET /auth/csrf`,
   `POST /auth/sign-in`, `POST /auth/second-factor` (TOTP), `POST /auth/sign-out` and
   `GET /auth/session`, per contracts/auth-api.md, with the cookies listed there. Add the
   `no-store` layer and the 4 KiB body limit.
-- [ ] T052 [US1] Regenerate the contract and client (`make contract`). Commit them with T051.
+- [X] T052 [US1] Regenerate the contract and client (`make contract`). Commit them with T051.
 - [ ] T053 [US1] Impl: `apps/web/src/app/workspace/sign-in/page.tsx`, with `OtpField`,
   `TextField` and `PasswordField` in `apps/web/src/features/workspace/components/`, and Server
   Actions in `apps/web/src/features/workspace/actions/auth.ts` (design-proposal §5.1).

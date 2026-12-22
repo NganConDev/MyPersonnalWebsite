@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner (id, username, password_hash, password_changed_at, created_at)\n           VALUES ($1, $2, $3, now(), now())\n           ON CONFLICT (owner_singleton) DO NOTHING\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "563c3cfd26f65733b26ade468a158b00ce24e7526927cdf71208fe63b93de26a"
+}

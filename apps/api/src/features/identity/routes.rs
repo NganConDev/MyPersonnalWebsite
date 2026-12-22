@@ -1,1 +1,541 @@
-//! See specs/004-auth-workspace/plan.md § Architecture.
+//! Identity routes (contracts/auth-api.md). Every decision is made here, in Rust (R1): the web
+//! app only forwards. Each handler states its access level through its extractors; a handler
+//! with none is public.
+//!
+//! Order on credential steps (R6): CSRF, then the source reservation, then the account (and
+//! challenge) reservation, then hashing off the runtime with no connection held, then one short
+//! statement or transaction to record the result.
+
+use axum::extract::State;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{AppendHeaders, IntoResponse, Response};
+use axum::Json;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use super::events::{self, Details, Event, EventType, Outcome, Step, ThrottleScope};
+use super::extract::{self, Client, JsonBody, Session, level};
+use super::sessions::{self, CookieKind, EndReason, Level, NewToken};
+use super::{challenge, owner, password, throttle, totp};
+use crate::AppState;
+use crate::core::error::{ApiError, Problem};
+
+/// Bodies of authentication requests are at most 4 KiB (R6).
+pub const BODY_LIMIT: usize = 4 * 1024;
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(csrf))
+        .routes(routes!(sign_in))
+        .routes(routes!(second_factor))
+        .routes(routes!(sign_out))
+        .routes(routes!(session))
+}
+
+/// `Cache-Control: no-store` and `Pragma: no-cache` on every `/auth` and `/owner` response,
+/// errors included, even 404 and 405 from the global fallbacks (R19, contracts § Conventions).
+pub async fn no_store(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let path = req.uri().path();
+    let sensitive = ["/api/v1/auth", "/api/v1/owner"]
+        .iter()
+        .any(|p| path == *p || path.starts_with(&format!("{p}/")));
+    let mut res = next.run(req).await;
+    if !sensitive {
+        return res;
+    }
+    let h = res.headers_mut();
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert(header::PRAGMA, HeaderValue::from_static("no-cache"));
+    res
+}
+
+fn internal(context: &'static str) -> impl FnOnce(sqlx::Error) -> ApiError {
+    move |e| ApiError::internal(context, e)
+}
+
+fn set_cookie(value: String) -> (header::HeaderName, String) {
+    (header::SET_COOKIE, value)
+}
+
+async fn refuse_csrf(state: &AppState, client: &Client, why: extract::CsrfFailure) -> ApiError {
+    let event = Event::new(EventType::CsrfRejected, Outcome::Failure)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            csrf: Some(why),
+            ..Details::default()
+        });
+    events::record_or_log(&state.pool, &event).await;
+    ApiError::Csrf
+}
+
+/// The source reservation, with its one `rate_limited` event per window.
+async fn reserve_source(state: &AppState, client: &Client) -> Result<(), ApiError> {
+    let key = extract::source_key(client.ip);
+    match throttle::reserve_source(&state.pool, &key)
+        .await
+        .map_err(internal("source throttle"))?
+    {
+        throttle::Source::Allowed => Ok(()),
+        throttle::Source::Limited { retry_after, first } => {
+            let retry_after_secs = throttle::retry_after_secs(retry_after);
+            if first {
+                let event = Event::new(EventType::RateLimited, Outcome::Failure)
+                    .client(&client.source, &client.browser)
+                    .details(Details {
+                        scope: Some(ThrottleScope::Source),
+                        retry_after_secs: Some(retry_after_secs),
+                        ..Details::default()
+                    });
+                events::record_or_log(&state.pool, &event).await;
+            }
+            Err(ApiError::RateLimited { retry_after_secs })
+        }
+    }
+}
+
+/// The account reservation. `Ok(None)`: no owner is provisioned.
+async fn reserve_account(
+    state: &AppState,
+    client: &Client,
+) -> Result<Option<owner::Credentials>, ApiError> {
+    match owner::reserve(&state.pool).await.map_err(internal("account throttle"))? {
+        owner::Reservation::Go(c) => Ok(c),
+        owner::Reservation::Wait(wait) => {
+            let retry_after_secs = throttle::retry_after_secs(wait);
+            let _ = client;
+            Err(ApiError::RateLimited { retry_after_secs })
+        }
+    }
+}
+
+async fn busy(state: &AppState, client: &Client) -> ApiError {
+    let event = Event::new(EventType::HashCapacityExceeded, Outcome::Failure)
+        .client(&client.source, &client.browser);
+    events::record_or_log(&state.pool, &event).await;
+    ApiError::Busy { retry_after_secs: 2 }
+}
+
+/// A failed credential step: the account counters, the event, and the generic `401`.
+async fn fail(state: &AppState, client: &Client, kind: EventType, step: Step) -> ApiError {
+    let tripped = match owner::record_failure(&state.pool).await {
+        Ok(t) => t,
+        Err(e) => return ApiError::internal("account failure", e),
+    };
+    let event = Event::new(kind, Outcome::Failure)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            step: Some(step),
+            ..Details::default()
+        });
+    events::record_or_log(&state.pool, &event).await;
+    if tripped {
+        let event = Event::new(EventType::RateLimited, Outcome::Failure)
+            .client(&client.source, &client.browser)
+            .details(Details {
+                scope: Some(ThrottleScope::Ceiling),
+                retry_after_secs: Some(throttle::CEILING_PAUSE.as_secs()),
+                ..Details::default()
+            });
+        events::record_or_log(&state.pool, &event).await;
+    }
+    ApiError::AuthFailed
+}
+
+// --- GET /auth/csrf -------------------------------------------------------------------------------
+
+/// Issues the pre-sign-in double-submit token (R7): set as a cookie and echoed in `X-CSRF-Token`.
+#[utoipa::path(
+    get,
+    path = "/csrf",
+    operation_id = "getSignInCsrf",
+    tag = "auth",
+    responses(
+        (status = 204, description = "Token set in the cookie and echoed in the X-CSRF-Token header",
+            headers(("x-csrf-token" = String, description = "The token to send back"))),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn csrf(State(state): State<AppState>) -> Result<Response, ApiError> {
+    let token = NewToken::generate().map_err(|e| ApiError::internal("csrf token", e))?;
+    let cookie = sessions::set_cookie(CookieKind::Csrf, state.identity.secure_cookies, token.expose());
+    let mut res = (StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response();
+    res.headers_mut().insert(
+        extract::X_CSRF_TOKEN,
+        HeaderValue::from_str(token.expose()).map_err(|e| ApiError::internal("csrf header", e))?,
+    );
+    Ok(res)
+}
+
+// --- POST /auth/sign-in ---------------------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SignInRequest {
+    pub username: String,
+    pub password: String,
+}
+
+impl std::fmt::Debug for SignInRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SignInRequest(***)")
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInNext {
+    SecondFactor,
+    Enroll,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SignInResponse {
+    pub next: SignInNext,
+    /// The challenge's CSRF token for the code step (R7). Present with `second_factor`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub csrf_token: Option<String>,
+}
+
+/// Step 1: username and password. Every failure is the same `401` (FR-005).
+#[utoipa::path(
+    post,
+    path = "/sign-in",
+    operation_id = "signIn",
+    tag = "auth",
+    request_body = SignInRequest,
+    params(("x-csrf-token" = String, Header, description = "The pre-sign-in token from GET /auth/csrf")),
+    responses(
+        (status = 200, description = "Password accepted: a challenge or an enrollment session", body = SignInResponse),
+        (status = 401, description = "Authentication failed", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "Body over 4 KiB", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn sign_in(
+    State(state): State<AppState>,
+    client: Client,
+    headers: HeaderMap,
+    JsonBody(body): JsonBody<SignInRequest>,
+) -> Result<Response, ApiError> {
+    let secure = state.identity.secure_cookies;
+    if let Err(why) = extract::check_double_submit(
+        &headers,
+        &state.identity.site_origin,
+        sessions::cookie_name(CookieKind::Csrf, secure),
+    ) {
+        return Err(refuse_csrf(&state, &client, why).await);
+    }
+    reserve_source(&state, &client).await?;
+    let account = reserve_account(&state, &client).await?;
+
+    // An unknown or malformed username is checked against the dummy hash: the same work (FR-004).
+    let wanted = owner::normalize_username(&body.username);
+    let matched = account.filter(|a| wanted.as_deref() == Some(a.username.as_str()));
+    let stored = matched.as_ref().map(|a| a.password_hash.clone());
+    let candidate = body.password;
+    let verdict = match state.identity.hasher.verify(candidate.clone(), stored).await {
+        Ok(v) => v,
+        Err(password::Saturated) => return Err(busy(&state, &client).await),
+    };
+    let (owner, needs_rehash) = match (verdict, matched) {
+        (password::Verification::Match { needs_rehash }, Some(owner)) => (owner, needs_rehash),
+        _ => return Err(fail(&state, &client, EventType::PasswordFailed, Step::SignIn).await),
+    };
+    if needs_rehash
+        && let Ok(Ok(hash)) = state
+            .identity
+            .hasher
+            .run(move || password::hash(&password::normalize(&candidate)))
+            .await
+    {
+        owner::update_hash(&state.pool, owner.id, &hash)
+            .await
+            .map_err(internal("rehash"))?;
+    }
+
+    let verified = totp::has_verified(&state.pool, owner.id)
+        .await
+        .map_err(internal("totp lookup"))?;
+    if !verified {
+        // FR-002: no authenticator yet, so the password opens a 10-minute enrollment session.
+        let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+        let issued = sessions::create(&mut *tx, owner.id, Level::Enrollment, &client.source, &client.browser)
+            .await
+            .map_err(|e| ApiError::internal("session create", e))?;
+        owner::record_success(&mut *tx).await.map_err(internal("account success"))?;
+        throttle::clear_source(&mut *tx, &extract::source_key(client.ip))
+            .await
+            .map_err(internal("source clear"))?;
+        let event = Event::new(EventType::SignInSucceeded, Outcome::Success)
+            .session(issued.id)
+            .client(&client.source, &client.browser)
+            .details(Details {
+                step: Some(Step::SignIn),
+                ..Details::default()
+            });
+        events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+        tx.commit().await.map_err(internal("commit"))?;
+        let cookie = sessions::set_cookie(CookieKind::Session, secure, issued.token.expose());
+        let body = SignInResponse {
+            next: SignInNext::Enroll,
+            csrf_token: None,
+        };
+        return Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response());
+    }
+
+    let issued = challenge::create(&state.pool, &client.source, &client.browser)
+        .await
+        .map_err(|e| ApiError::internal("challenge create", e))?;
+    let cookie = sessions::set_cookie(CookieKind::Challenge, secure, issued.token.expose());
+    let body = SignInResponse {
+        next: SignInNext::SecondFactor,
+        csrf_token: Some(sessions::csrf_token(issued.token.expose())),
+    };
+    Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
+}
+
+// --- POST /auth/second-factor ---------------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SecondFactorRequest {
+    /// Six digits from the authenticator.
+    pub code: String,
+}
+
+impl std::fmt::Debug for SecondFactorRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SecondFactorRequest(***)")
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SecondFactorNext {
+    Workspace,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SecondFactorResponse {
+    pub next: SecondFactorNext,
+}
+
+/// Step 2: a TOTP code against the challenge. Success starts a full session with a new token and
+/// consumes the challenge.
+#[utoipa::path(
+    post,
+    path = "/second-factor",
+    operation_id = "secondFactor",
+    tag = "auth",
+    request_body = SecondFactorRequest,
+    params(("x-csrf-token" = String, Header, description = "The challenge's token from the sign-in response")),
+    responses(
+        (status = 200, description = "Signed in", body = SecondFactorResponse),
+        (status = 401, description = "Authentication failed", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "Body over 4 KiB", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn second_factor(
+    State(state): State<AppState>,
+    client: Client,
+    headers: HeaderMap,
+    JsonBody(body): JsonBody<SecondFactorRequest>,
+) -> Result<Response, ApiError> {
+    let secure = state.identity.secure_cookies;
+    let raw = sessions::read_cookie(&headers, sessions::cookie_name(CookieKind::Challenge, secure))
+        .ok_or(ApiError::AuthFailed)?;
+    let hash = sessions::hash_presented(raw).ok_or(ApiError::AuthFailed)?;
+    let Some(found) = challenge::find(&state.pool, &hash)
+        .await
+        .map_err(internal("challenge lookup"))?
+    else {
+        return Err(ApiError::AuthFailed);
+    };
+    if let Err(why) = extract::check_csrf(&headers, &state.identity.site_origin, &found.csrf_hash) {
+        return Err(refuse_csrf(&state, &client, why).await);
+    }
+    if !found.usable {
+        if found.expired {
+            let event = Event::new(EventType::ChallengeExpired, Outcome::Failure)
+                .client(&client.source, &client.browser);
+            events::record_or_log(&state.pool, &event).await;
+        }
+        return Err(ApiError::AuthFailed);
+    }
+    reserve_source(&state, &client).await?;
+    let Some(attempt) = challenge::reserve(&state.pool, found.id)
+        .await
+        .map_err(internal("challenge reserve"))?
+    else {
+        return Err(ApiError::AuthFailed);
+    };
+    let Some(owner) = reserve_account(&state, &client).await? else {
+        return Err(ApiError::AuthFailed);
+    };
+
+    let accepted = match totp::stored(&state.pool, owner.id, totp::State::Verified)
+        .await
+        .map_err(internal("totp lookup"))?
+    {
+        None => None,
+        Some(stored) => {
+            let secret = match totp::open(
+                &state.identity.totp_key,
+                owner.id,
+                &stored.secret_ciphertext,
+                &stored.nonce,
+                &stored.key_id,
+            ) {
+                Ok(s) => s,
+                Err(_) => {
+                    // Fail closed (R18): a wrong key or tampered row never verifies.
+                    let event = Event::new(EventType::TotpDecryptFailed, Outcome::Failure)
+                        .client(&client.source, &client.browser);
+                    events::record_or_log(&state.pool, &event).await;
+                    return Err(ApiError::AuthFailed);
+                }
+            };
+            let now = time::OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
+            totp::check(&secret, &body.code, now)
+        }
+    };
+
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let fresh = match accepted {
+        Some(step) => totp::use_step(&mut *tx, owner.id, totp::State::Verified, step)
+            .await
+            .map_err(internal("totp step"))?,
+        None => false,
+    };
+    if !fresh || !challenge::consume(&mut *tx, found.id).await.map_err(internal("challenge consume"))? {
+        tx.rollback().await.map_err(internal("rollback"))?;
+        let err = fail(&state, &client, EventType::PasswordVerifiedCodeFailed, Step::SecondFactor).await;
+        if attempt >= throttle::CHALLENGE_ATTEMPTS {
+            let event = Event::new(EventType::ChallengeExhausted, Outcome::Failure)
+                .client(&client.source, &client.browser);
+            events::record_or_log(&state.pool, &event).await;
+        }
+        return Err(err);
+    }
+    let issued = sessions::create(&mut *tx, owner.id, Level::Full, &client.source, &client.browser)
+        .await
+        .map_err(|e| ApiError::internal("session create", e))?;
+    owner::record_success(&mut *tx).await.map_err(internal("account success"))?;
+    throttle::clear_source(&mut *tx, &extract::source_key(client.ip))
+        .await
+        .map_err(internal("source clear"))?;
+    let event = Event::new(EventType::SignInSucceeded, Outcome::Success)
+        .session(issued.id)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            step: Some(Step::SecondFactor),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+
+    let cookies = AppendHeaders([
+        set_cookie(sessions::set_cookie(CookieKind::Session, secure, issued.token.expose())),
+        set_cookie(sessions::clear_cookie(CookieKind::Challenge, secure)),
+    ]);
+    let body = SecondFactorResponse {
+        next: SecondFactorNext::Workspace,
+    };
+    Ok((cookies, Json(body)).into_response())
+}
+
+// --- POST /auth/sign-out --------------------------------------------------------------------------
+
+/// Ends the current session server-side and clears the cookie.
+#[utoipa::path(
+    post,
+    path = "/sign-out",
+    operation_id = "signOut",
+    tag = "auth",
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 204, description = "Signed out"),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn sign_out(
+    State(state): State<AppState>,
+    session: Session<level::Enrollment>,
+) -> Result<Response, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    sessions::revoke(&mut *tx, session.live.id, EndReason::SignOut)
+        .await
+        .map_err(internal("revoke"))?;
+    let event = Event::new(EventType::SignedOut, Outcome::Success)
+        .session(session.live.id)
+        .client(&session.client.source, &session.client.browser);
+    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+    let cookie = sessions::clear_cookie(CookieKind::Session, state.identity.secure_cookies);
+    Ok((StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response())
+}
+
+// --- GET /auth/session ----------------------------------------------------------------------------
+
+/// The current session, as the web app checks it before every workspace render.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionView {
+    pub level: Level,
+    pub username: String,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub signed_in_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub idle_expires_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub absolute_expires_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option", skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub reauthenticated_at: Option<time::OffsetDateTime>,
+    /// For the page's forms (R7). Secret-bearing: only in this `no-store` body.
+    pub csrf_token: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/session",
+    operation_id = "getSession",
+    tag = "auth",
+    responses(
+        (status = 200, description = "The current session", body = SessionView),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn session(
+    State(state): State<AppState>,
+    session: Session<level::Enrollment>,
+) -> Result<Json<SessionView>, ApiError> {
+    let username = owner::username(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    Ok(Json(SessionView {
+        level: session.live.level,
+        username,
+        signed_in_at: session.live.created_at,
+        idle_expires_at: session.live.idle_expires_at,
+        absolute_expires_at: session.live.absolute_expires_at,
+        reauthenticated_at: session.live.reauthenticated_at,
+        csrf_token: session.csrf_token,
+    }))
+}

@@ -61,6 +61,7 @@ pub fn build_app(state: AppState) -> Router {
         .fallback(error::not_found)
         .method_not_allowed_fallback(error::method_not_allowed)
         .with_state(state)
+        .layer(axum::middleware::from_fn(features::identity::routes::no_store))
         .layer(axum::middleware::from_fn(timeout::timeout))
         .layer(telemetry::trace_layer())
         .layer(axum::middleware::from_fn(telemetry::request_id))

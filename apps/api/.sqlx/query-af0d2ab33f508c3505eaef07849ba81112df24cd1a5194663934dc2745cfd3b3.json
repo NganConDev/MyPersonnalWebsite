@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT next_attempt_at > now() AS \"g!\" FROM owner",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "g!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "af0d2ab33f508c3505eaef07849ba81112df24cd1a5194663934dc2745cfd3b3"
+}

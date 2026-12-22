@@ -47,8 +47,16 @@ async fn status(app: &Router, r: Request<Body>) -> (StatusCode, String) {
     (s, body_text(res).await)
 }
 
+/// The owner, provisioned on first use.
+async fn owner_id(pool: &PgPool) -> uuid::Uuid {
+    match sqlx::query_scalar!("SELECT id FROM owner").fetch_optional(pool).await.unwrap() {
+        Some(id) => id,
+        None => common::identity::provision(pool, false).await,
+    }
+}
+
 async fn issue(pool: &PgPool, level: Level) -> sessions::Issued {
-    sessions::create(pool, level, "203.0.113.9", "Firefox on Windows")
+    sessions::create(pool, owner_id(pool).await, level, "203.0.113.9", "Firefox on Windows")
         .await
         .unwrap()
 }
@@ -188,4 +196,71 @@ async fn unsafe_methods_need_origin_and_the_sessions_own_csrf_token(admin: PgPoo
 
     assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), Some("same-origin"))).await.0, StatusCode::OK);
     assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), None)).await.0, StatusCode::OK);
+}
+
+// --- T042 through the routes --------------------------------------------------------------------
+
+mod flows {
+    use super::common::identity::*;
+    use super::common::runtime_pool;
+    use axum::http::StatusCode;
+    use sqlx::PgPool;
+
+    #[sqlx::test(migrations = false)]
+    async fn sign_out_ends_the_session_server_side(admin: PgPool) {
+        let pool = runtime_pool(&admin).await;
+        provision(&pool, true).await;
+        let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
+        let csrf = b.sign_in_fully().await;
+        let old = b.jar["nnk_session"].clone();
+
+        let r = b.request("POST", "/auth/sign-out", None, Some(&csrf)).await;
+        assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
+        assert!(r.set_cookies().iter().any(|c| c.starts_with("nnk_session=;") && c.contains("Max-Age=0")));
+
+        // The old cookie, replayed, is refused: the row is revoked, not just the cookie cleared.
+        b.jar.insert("nnk_session".into(), old);
+        let r = b.request("GET", "/auth/session", None, None).await;
+        assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+        let reason = sqlx::query_scalar!(r#"SELECT revoked_reason::text AS "r!" FROM sessions"#)
+            .fetch_one(&admin).await.unwrap();
+        assert_eq!(reason, "sign_out");
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn a_pre_sign_in_identifier_is_refused(admin: PgPool) {
+        let pool = runtime_pool(&admin).await;
+        provision(&pool, true).await;
+        let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
+        let pre = b.csrf().await;
+        // Fixation: a value the attacker chose (the pre-sign-in token) is never a session.
+        b.jar.insert("nnk_session".into(), pre.clone());
+        assert_eq!(b.request("GET", "/auth/session", None, None).await.status, StatusCode::UNAUTHORIZED);
+        // After signing in, the session token is new.
+        b.jar.remove("nnk_session");
+        b.sign_in_fully().await;
+        assert_ne!(b.jar["nnk_session"], pre);
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn a_request_racing_a_revocation_cannot_revive_it(admin: PgPool) {
+        let pool = runtime_pool(&admin).await;
+        provision(&pool, true).await;
+        let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
+        let csrf = b.sign_in_fully().await;
+        let mut readers = Vec::new();
+        for _ in 0..10 {
+            let mut c = b.clone();
+            readers.push(tokio::spawn(async move { c.request("GET", "/auth/session", None, None).await.status }));
+        }
+        let out = b.request("POST", "/auth/sign-out", None, Some(&csrf)).await;
+        assert_eq!(out.status, StatusCode::NO_CONTENT);
+        for r in readers {
+            let s = r.await.unwrap();
+            assert!(s == StatusCode::OK || s == StatusCode::UNAUTHORIZED, "{s}");
+        }
+        let revoked = sqlx::query_scalar!(r#"SELECT revoked_at IS NOT NULL AS "r!" FROM sessions"#)
+            .fetch_one(&admin).await.unwrap();
+        assert!(revoked, "still revoked after every racing read");
+    }
 }

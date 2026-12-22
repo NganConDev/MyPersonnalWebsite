@@ -185,6 +185,134 @@ pub fn open(
         .map_err(|_| OpenError::Decrypt)
 }
 
+/// The code an authenticator shows at `unix_time` (for tests and the e2e seed; verifying uses
+/// [`check`]).
+pub fn code_at(secret: &[u8], unix_time: u64) -> Option<String> {
+    Builder::new()
+        .with_secret(TotpSecret::from(secret.to_vec()))
+        .build()
+        .ok()
+        .map(|t| t.generate(unix_time).to_string())
+}
+
+// --- Storage (data-model.md § owner_totp) -------------------------------------------------------
+
+/// DM `owner_totp.state`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "totp_state", rename_all = "snake_case")]
+pub enum State {
+    Pending,
+    Verified,
+}
+
+/// A stored, still-encrypted secret.
+pub struct Stored {
+    pub secret_ciphertext: Vec<u8>,
+    pub nonce: Vec<u8>,
+    pub key_id: String,
+}
+
+impl std::fmt::Debug for Stored {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Stored({}, ***)", self.key_id)
+    }
+}
+
+pub async fn stored(
+    pool: &sqlx::PgPool,
+    owner_id: Uuid,
+    state: State,
+) -> Result<Option<Stored>, sqlx::Error> {
+    sqlx::query_as!(
+        Stored,
+        r#"SELECT secret_ciphertext, nonce, key_id FROM owner_totp
+           WHERE owner_id = $1 AND state = $2
+             AND (state = 'verified' OR created_at > now() - interval '10 minutes')"#,
+        owner_id,
+        state as State,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn has_verified(pool: &sqlx::PgPool, owner_id: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM owner_totp WHERE owner_id = $1 AND state = 'verified')
+           AS "e!""#,
+        owner_id
+    )
+    .fetch_one(pool)
+    .await
+}
+
+/// Accepts a code's step once (R5): a conditional update, atomic under concurrency, that refuses
+/// the same or an earlier step.
+pub async fn use_step<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: Uuid,
+    state: State,
+    step: u64,
+) -> Result<bool, sqlx::Error> {
+    let step = i64::try_from(step).unwrap_or(i64::MAX);
+    let done = sqlx::query!(
+        r#"UPDATE owner_totp SET last_used_step = $3
+           WHERE owner_id = $1 AND state = $2
+             AND (last_used_step IS NULL OR last_used_step < $3)"#,
+        owner_id,
+        state as State,
+        step,
+    )
+    .execute(executor)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// Starts or restarts enrollment: replaces any pending secret with a new one, sealed.
+pub async fn store_pending<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: Uuid,
+    sealed: &Sealed,
+) -> Result<time::OffsetDateTime, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"INSERT INTO owner_totp (owner_id, state, secret_ciphertext, nonce, key_id, created_at)
+           VALUES ($1, 'pending', $2, $3, $4, now())
+           ON CONFLICT (owner_id, state) DO UPDATE SET
+             secret_ciphertext = EXCLUDED.secret_ciphertext, nonce = EXCLUDED.nonce,
+             key_id = EXCLUDED.key_id, last_used_step = NULL, created_at = now()
+           RETURNING created_at + interval '10 minutes'"#,
+        owner_id,
+        sealed.ciphertext,
+        &sealed.nonce[..],
+        sealed.key_id,
+    )
+    .fetch_one(executor)
+    .await
+    .map(|t| t.unwrap_or_else(time::OffsetDateTime::now_utc))
+}
+
+/// Promotes the pending secret: the old verified one is deleted and the pending one verified,
+/// in the caller's transaction. False if no pending secret is left.
+pub async fn promote(
+    tx: &mut sqlx::PgConnection,
+    owner_id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM owner_totp WHERE owner_id = $1 AND state = 'verified'",
+        owner_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    let done = sqlx::query!(
+        r#"UPDATE owner_totp SET state = 'verified', verified_at = now()
+           WHERE owner_id = $1 AND state = 'pending'
+             AND created_at > now() - interval '10 minutes'"#,
+        owner_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

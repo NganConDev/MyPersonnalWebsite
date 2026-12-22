@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, csrf_hash,\n                  (consumed_at IS NULL AND expires_at > now() AND attempts < $2) AS \"usable!\",\n                  (expires_at <= now()) AS \"expired!\"\n           FROM auth_challenges WHERE token_hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "auth_challenges",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "csrf_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "auth_challenges",
+            "name": "csrf_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "usable!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "expired!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "e226ad29c0c8311e93ce683c73f782bbe376e0c8a44722da7ef493786b16535c"
+}

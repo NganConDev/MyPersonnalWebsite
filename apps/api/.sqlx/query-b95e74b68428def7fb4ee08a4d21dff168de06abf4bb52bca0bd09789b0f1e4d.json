@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO auth_challenges (id, token_hash, csrf_hash, expires_at, source, browser)\n           VALUES ($1, $2, $3, now() + make_interval(secs => $4), $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Float8",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b95e74b68428def7fb4ee08a4d21dff168de06abf4bb52bca0bd09789b0f1e4d"
+}

@@ -168,6 +168,7 @@ pub struct Issued {
 /// idle and absolute limits. `source` and `browser` are already validated and summarized.
 pub async fn create<'e>(
     executor: impl sqlx::PgExecutor<'e>,
+    owner_id: uuid::Uuid,
     level: Level,
     source: &str,
     browser: &str,
@@ -181,8 +182,8 @@ pub async fn create<'e>(
     };
     sqlx::query!(
         r#"INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,
-                                 idle_expires_at, absolute_expires_at, browser, source)
-           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8)"#,
+                                 idle_expires_at, absolute_expires_at, browser, source, owner_id)
+           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8, $9)"#,
         id,
         &token.hash[..],
         &csrf[..],
@@ -191,6 +192,7 @@ pub async fn create<'e>(
         interval(absolute),
         truncate(browser),
         truncate(source),
+        owner_id,
     )
     .execute(executor)
     .await?;

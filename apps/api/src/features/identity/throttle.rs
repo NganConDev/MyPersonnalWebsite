@@ -19,6 +19,9 @@ pub const GAP_CAP: Duration = Duration::from_secs(60);
 pub const CEILING_FAILURES: i32 = 100;
 pub const CEILING_WINDOW: Duration = Duration::from_secs(24 * 60 * 60);
 pub const CEILING_PAUSE: Duration = Duration::from_secs(15 * 60);
+/// After a ceiling pause the capped gap applies again (R6): the count restarts where the gap
+/// first reaches 60 s, so the next ceiling needs another run of failures.
+pub const AFTER_CEILING: i32 = 11;
 /// Challenge scope (R4).
 pub const CHALLENGE_ATTEMPTS: i16 = 5;
 
@@ -40,6 +43,65 @@ pub fn trips_ceiling(failures: i32) -> bool {
 /// Seconds for `Retry-After`, rounded up, at least 1.
 pub fn retry_after_secs(wait: Duration) -> u64 {
     wait.as_secs() + u64::from(wait.subsec_nanos() > 0)
+}
+
+fn micros(d: Duration) -> sqlx::postgres::types::PgInterval {
+    sqlx::postgres::types::PgInterval {
+        months: 0,
+        days: 0,
+        microseconds: i64::try_from(d.as_micros()).unwrap_or(i64::MAX),
+    }
+}
+
+/// The source reservation (R6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Allowed,
+    /// Over the limit; `first` is the first refusal in this window (one event per window).
+    Limited { retry_after: Duration, first: bool },
+}
+
+/// Reserves one attempt for `key` (`src:<address>`) in one upsert, before anything else is
+/// checked, so concurrent requests cannot slip past the limit.
+pub async fn reserve_source(pool: &sqlx::PgPool, key: &str) -> Result<Source, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"INSERT INTO auth_throttle AS t (scope_key, window_start, attempts)
+           VALUES ($1, now(), 1)
+           ON CONFLICT (scope_key) DO UPDATE SET
+             window_start = CASE WHEN t.window_start <= now() - $2::interval THEN now() ELSE t.window_start END,
+             attempts = CASE WHEN t.window_start <= now() - $2::interval THEN 1 ELSE t.attempts + 1 END
+           RETURNING attempts,
+                     EXTRACT(EPOCH FROM window_start + $2::interval - now())::float8 AS "remaining!""#,
+        key,
+        micros(SOURCE_WINDOW),
+    )
+    .fetch_one(pool)
+    .await?;
+    if row.attempts <= SOURCE_LIMIT {
+        return Ok(Source::Allowed);
+    }
+    sqlx::query!(
+        "UPDATE auth_throttle SET blocked_until = window_start + $2::interval WHERE scope_key = $1",
+        key,
+        micros(SOURCE_WINDOW),
+    )
+    .execute(pool)
+    .await?;
+    Ok(Source::Limited {
+        retry_after: Duration::from_secs_f64(row.remaining.max(1.0)),
+        first: row.attempts == SOURCE_LIMIT + 1,
+    })
+}
+
+/// A completed sign-in clears its source.
+pub async fn clear_source<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    key: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM auth_throttle WHERE scope_key = $1", key)
+        .execute(executor)
+        .await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -67,6 +129,8 @@ mod tests {
         assert!(trips_ceiling(100));
         assert_eq!(CEILING_WINDOW, Duration::from_secs(86_400));
         assert_eq!(CEILING_PAUSE, Duration::from_secs(900));
+        assert_eq!(account_gap(AFTER_CEILING), GAP_CAP);
+        assert!(account_gap(AFTER_CEILING - 1) < GAP_CAP);
     }
 
     #[test]

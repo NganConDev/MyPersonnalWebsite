@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM owner_totp WHERE owner_id = $1 AND state = 'verified'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "94cad347d7ea45bc650db83abee9f4856fa54846546ae7e35b098fcad6c51aef"
+}

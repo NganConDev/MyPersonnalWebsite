@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM auth_throttle\n         WHERE GREATEST(window_start, COALESCE(blocked_until, '-infinity'))\n               < now() - interval '24 hours'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "e3ee474a9bddcbfebb2331577d948773447eea907c59ce09f18967ea4c7b345a"
+}

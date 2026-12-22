@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_totp SET last_used_step = $3\n           WHERE owner_id = $1 AND state = $2\n             AND (last_used_step IS NULL OR last_used_step < $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "totp_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "verified"
+              ]
+            }
+          }
+        },
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5412eee883665515ae837707689ef05da9f1160b0389ce5332d9b253baa54876"
+}

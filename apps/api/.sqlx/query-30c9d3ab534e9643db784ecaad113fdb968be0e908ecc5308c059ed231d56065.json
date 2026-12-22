@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH cur AS (\n             SELECT id, (CASE WHEN next_attempt_at < now() - interval '24 hours' THEN 0\n                              ELSE failed_attempts END) + 1 AS n\n             FROM owner FOR UPDATE\n           )\n           UPDATE owner o\n           SET failed_attempts = CASE WHEN cur.n >= $1 THEN $2 ELSE cur.n END,\n               next_attempt_at = now() + make_interval(secs =>\n                 CASE WHEN cur.n <= 4 THEN 0 ELSE LEAST(60, power(2, LEAST(cur.n - 5, 6))) END),\n               ceiling_until = CASE WHEN cur.n >= $1 THEN now() + $3 ELSE o.ceiling_until END\n           FROM cur WHERE o.id = cur.id\n           RETURNING cur.n >= $1 AS \"tripped!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tripped!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Interval"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "30c9d3ab534e9643db784ecaad113fdb968be0e908ecc5308c059ed231d56065"
+}

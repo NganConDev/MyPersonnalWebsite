@@ -58,6 +58,7 @@ async fn deletes_only_sessions_dead_for_more_than_24_hours(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
     let live = api::features::identity::sessions::create(
         &pool,
+        common::identity::provision(&pool, false).await,
         api::features::identity::sessions::Level::Full,
         "203.0.113.9",
         "Firefox on Windows",

@@ -14,6 +14,317 @@
     }
   ],
   "paths": {
+    "/auth/csrf": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Issues the pre-sign-in double-submit token (R7): set as a cookie and echoed in `X-CSRF-Token`.",
+        "operationId": "getSignInCsrf",
+        "responses": {
+          "204": {
+            "description": "Token set in the cookie and echoed in the X-CSRF-Token header",
+            "headers": {
+              "x-csrf-token": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The token to send back"
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/second-factor": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Step 2: a TOTP code against the challenge. Success starts a full session with a new token and\nconsumes the challenge.",
+        "operationId": "secondFactor",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The challenge's token from the sign-in response",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 4 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "The current session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Step 1: username and password. Every failure is the same `401` (FR-005).",
+        "operationId": "signIn",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The pre-sign-in token from GET /auth/csrf",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password accepted: a challenge or an enrollment session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 4 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Ends the current session server-side and clears the cookie.",
+        "operationId": "signOut",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": ["health"],
@@ -129,6 +440,11 @@
         "type": "string",
         "enum": ["ok", "unavailable"]
       },
+      "Level": {
+        "type": "string",
+        "description": "DM `sessions.level`.",
+        "enum": ["enrollment", "full"]
+      },
       "Liveness": {
         "type": "object",
         "description": "Process liveness.",
@@ -177,7 +493,7 @@
           },
           "type": {
             "type": "string",
-            "description": "Always `about:blank` in this version."
+            "description": "`about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md)."
           }
         }
       },
@@ -212,6 +528,98 @@
       "ReadinessStatus": {
         "type": "string",
         "enum": ["ready", "not_ready"]
+      },
+      "SecondFactorNext": {
+        "type": "string",
+        "enum": ["workspace"]
+      },
+      "SecondFactorRequest": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator."
+          }
+        }
+      },
+      "SecondFactorResponse": {
+        "type": "object",
+        "required": ["next"],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/SecondFactorNext"
+          }
+        }
+      },
+      "SessionView": {
+        "type": "object",
+        "description": "The current session, as the web app checks it before every workspace render.",
+        "required": [
+          "level",
+          "username",
+          "signedInAt",
+          "idleExpiresAt",
+          "absoluteExpiresAt",
+          "csrfToken"
+        ],
+        "properties": {
+          "absoluteExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "csrfToken": {
+            "type": "string",
+            "description": "For the page's forms (R7). Secret-bearing: only in this `no-store` body."
+          },
+          "idleExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "reauthenticatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "signedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInNext": {
+        "type": "string",
+        "enum": ["second_factor", "enroll"]
+      },
+      "SignInRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInResponse": {
+        "type": "object",
+        "required": ["next"],
+        "properties": {
+          "csrfToken": {
+            "type": ["string", "null"],
+            "description": "The challenge's CSRF token for the code step (R7). Present with `second_factor`."
+          },
+          "next": {
+            "$ref": "#/components/schemas/SignInNext"
+          }
+        }
       }
     }
   }

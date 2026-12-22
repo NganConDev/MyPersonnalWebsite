@@ -160,6 +160,42 @@ pub fn browser_summary(headers: &HeaderMap) -> String {
     format!("{browser} on {os}")
 }
 
+/// The pre-sign-in double-submit check (R7): the Origin, then the CSRF cookie repeated in the
+/// header. The cookie value is a token like any other, so only its hash is compared.
+pub fn check_double_submit(
+    headers: &HeaderMap,
+    site_origin: &str,
+    cookie_name: &str,
+) -> Result<(), CsrfFailure> {
+    check_origin(headers, site_origin)?;
+    let hash = sessions::read_cookie(headers, cookie_name)
+        .and_then(sessions::hash_presented)
+        .ok_or(CsrfFailure::MissingToken)?;
+    check_token(headers, &hash)
+}
+
+/// A JSON body, at most 4 KiB on identity routes (R6). Over the limit: `413`; malformed: `400`.
+/// Rejections carry no detail that could echo input.
+pub struct JsonBody<T>(pub T);
+
+impl<T, S> axum::extract::FromRequest<S> for JsonBody<T>
+where
+    T: serde::de::DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, ApiError> {
+        match axum::Json::<T>::from_request(req, state).await {
+            Ok(axum::Json(v)) => Ok(Self(v)),
+            Err(rejection) if rejection.status() == axum::http::StatusCode::PAYLOAD_TOO_LARGE => {
+                Err(ApiError::PayloadTooLarge)
+            }
+            Err(_) => Err(ApiError::BadRequest),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Request extractors (T026). Every identity route declares what it needs in its signature, so a
 // route without an extractor is public by construction and the access matrix test (T055) can

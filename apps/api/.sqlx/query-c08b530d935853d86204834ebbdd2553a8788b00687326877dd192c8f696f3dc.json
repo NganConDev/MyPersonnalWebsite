@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_throttle SET blocked_until = window_start + $2::interval WHERE scope_key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c08b530d935853d86204834ebbdd2553a8788b00687326877dd192c8f696f3dc"
+}

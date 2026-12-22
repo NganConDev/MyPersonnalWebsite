@@ -35,6 +35,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(session))
         .routes(routes!(enrollment_view, enrollment_start))
         .routes(routes!(enrollment_verify))
+        .routes(routes!(reauthenticate))
 }
 
 /// `Cache-Control: no-store` and `Pragma: no-cache` on every `/auth` and `/owner` response,
@@ -149,6 +150,91 @@ async fn fail(state: &AppState, client: &Client, kind: EventType, step: Step) ->
         events::record_or_log(&state.pool, &event).await;
     }
     ApiError::AuthFailed
+}
+
+/// A new recovery batch (R8) and its Argon2id hashes, made off the runtime with no connection
+/// held. The plain codes are returned once, to be shown once.
+async fn new_recovery_batch(
+    state: &AppState,
+    client: &Client,
+) -> Result<(Vec<recovery::NewCode>, Vec<(String, String)>), ApiError> {
+    let codes = recovery::generate_batch().map_err(|e| ApiError::internal("recovery codes", e))?;
+    let secrets: Vec<(String, String)> = codes
+        .iter()
+        .map(|c| (c.lookup.clone(), c.secret().to_owned()))
+        .collect();
+    match state
+        .identity
+        .hasher
+        .run(move || {
+            secrets
+                .into_iter()
+                .map(|(lookup, secret)| password::hash(&secret).map(|h| (lookup, h)))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .await
+    {
+        Ok(Ok(h)) => Ok((codes, h)),
+        Ok(Err(e)) => Err(ApiError::internal("recovery hash", e)),
+        Err(password::Saturated) => Err(busy(state, client).await),
+    }
+}
+
+/// The code checked against the verified authenticator: `Some(step)` when it matches. A secret
+/// that cannot be opened fails closed with a `totp_decrypt_failed` event (R18).
+async fn verified_step(
+    state: &AppState,
+    client: &Client,
+    owner_id: uuid::Uuid,
+    code: &str,
+) -> Result<Option<u64>, ApiError> {
+    let Some(stored) = totp::stored(&state.pool, owner_id, totp::State::Verified)
+        .await
+        .map_err(internal("totp lookup"))?
+    else {
+        return Ok(None);
+    };
+    let Ok(secret) = totp::open(
+        &state.identity.totp_key,
+        owner_id,
+        &stored.secret_ciphertext,
+        &stored.nonce,
+        &stored.key_id,
+    ) else {
+        let event = Event::new(EventType::TotpDecryptFailed, Outcome::Failure)
+            .client(&client.source, &client.browser);
+        events::record_or_log(&state.pool, &event).await;
+        return Ok(None);
+    };
+    let now = time::OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
+    Ok(totp::check(&secret, code, now))
+}
+
+/// Rotates the current session in `tx` (R3), keeping its absolute expiry. A session that a
+/// concurrent request already rotated or revoked is `401`.
+async fn rotate_current(
+    tx: &mut sqlx::PgConnection,
+    session_live: &sessions::Live,
+    owner_id: uuid::Uuid,
+    client: &Client,
+) -> Result<sessions::Issued, ApiError> {
+    match sessions::rotate(
+        tx,
+        session_live,
+        owner_id,
+        Level::Full,
+        true,
+        &client.source,
+        &client.browser,
+    )
+    .await
+    {
+        Ok(i) => Ok(i),
+        Err(sessions::CreateError::Database(sqlx::Error::RowNotFound)) => {
+            Err(ApiError::Unauthenticated)
+        }
+        Err(e) => Err(ApiError::internal("session rotate", e)),
+    }
 }
 
 // --- GET /auth/csrf -------------------------------------------------------------------------------
@@ -858,26 +944,7 @@ async fn enrollment_verify(
     };
 
     // Hash the new batch before the transaction: no connection is held while Argon2 runs.
-    let codes = recovery::generate_batch().map_err(|e| ApiError::internal("recovery codes", e))?;
-    let secrets: Vec<(String, String)> = codes
-        .iter()
-        .map(|c| (c.lookup.clone(), c.secret().to_owned()))
-        .collect();
-    let hashed = match state
-        .identity
-        .hasher
-        .run(move || {
-            secrets
-                .into_iter()
-                .map(|(lookup, secret)| password::hash(&secret).map(|h| (lookup, h)))
-                .collect::<Result<Vec<_>, _>>()
-        })
-        .await
-    {
-        Ok(Ok(h)) => h,
-        Ok(Err(e)) => return Err(ApiError::internal("recovery hash", e)),
-        Err(password::Saturated) => return Err(busy(&state, &client).await),
-    };
+    let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
     let fresh = totp::use_step(&mut *tx, owner_id, totp::State::Pending, step)
@@ -954,6 +1021,10 @@ pub fn owner_router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_sessions))
         .routes(routes!(revoke_session))
         .routes(routes!(revoke_other_sessions))
+        .routes(routes!(list_security_events))
+        .routes(routes!(account))
+        .routes(routes!(change_password))
+        .routes(routes!(regenerate_recovery_codes))
 }
 
 // --- GET /owner/sessions ---------------------------------------------------------------------------
@@ -1115,4 +1186,495 @@ async fn revoke_other_sessions(
     Ok(Json(RevokedSessions {
         revoked_sessions: n,
     }))
+}
+
+// --- GET /owner/security-events ----------------------------------------------------------------
+
+/// One recorded event (contracts: `SecurityEvent`). Nothing here is secret: `details` holds only
+/// typed numbers and closed enums (data-model.md).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityEventView {
+    pub id: String,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub occurred_at: time::OffsetDateTime,
+    #[serde(rename = "type")]
+    pub kind: EventType,
+    pub outcome: Outcome,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub browser: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[schema(value_type = Object)]
+    pub details: serde_json::Value,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityEventPage {
+    pub items: Vec<SecurityEventView>,
+    /// Older events: pass as `before`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+    /// Newer events: pass as `after`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prev_cursor: Option<String>,
+}
+
+/// Page size: 25 by default, at most 50.
+const EVENTS_DEFAULT: i64 = 25;
+const EVENTS_MAX: i64 = 50;
+
+/// Reads `before`, `after` and `limit`; anything malformed or repeated is a 400.
+fn events_query(query: Option<&str>) -> Result<(events::Page, i64), ApiError> {
+    let (mut before, mut after, mut limit) = (None, None, None);
+    for pair in query.unwrap_or("").split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').ok_or(ApiError::BadRequest)?;
+        let slot = match k {
+            "before" => &mut before,
+            "after" => &mut after,
+            "limit" => &mut limit,
+            _ => return Err(ApiError::BadRequest),
+        };
+        if slot.replace(v).is_some() {
+            return Err(ApiError::BadRequest);
+        }
+    }
+    let limit = match limit {
+        None => EVENTS_DEFAULT,
+        Some(v) => match v.parse::<i64>() {
+            Ok(n) if (1..=EVENTS_MAX).contains(&n) && v.bytes().all(|b| b.is_ascii_digit()) => n,
+            _ => return Err(ApiError::BadRequest),
+        },
+    };
+    let cursor = |v: &str| events::Cursor::decode(v).ok_or(ApiError::BadRequest);
+    let page = match (before, after) {
+        (None, None) => events::Page::Newest,
+        (Some(b), None) => events::Page::Before(cursor(b)?),
+        (None, Some(a)) => events::Page::After(cursor(a)?),
+        (Some(_), Some(_)) => return Err(ApiError::BadRequest),
+    };
+    Ok((page, limit))
+}
+
+/// Security activity, newest first, with keyset paging over `(occurred_at, id)` (US7).
+#[utoipa::path(
+    get,
+    path = "/security-events",
+    operation_id = "listSecurityEvents",
+    tag = "owner",
+    params(
+        ("before" = Option<String>, Query, description = "Older than this cursor (`nextCursor`)"),
+        ("after" = Option<String>, Query, description = "Newer than this cursor (`prevCursor`)"),
+        ("limit" = Option<i64>, Query, description = "1 to 50; 25 by default"),
+    ),
+    responses(
+        (status = 200, description = "One page, newest first", body = SecurityEventPage),
+        (status = 400, description = "Malformed cursor or limit", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Enrollment required", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn list_security_events(
+    State(state): State<AppState>,
+    _session: Session<level::Full>,
+    uri: axum::http::Uri,
+) -> Result<Json<SecurityEventPage>, ApiError> {
+    let (which, limit) = events_query(uri.query())?;
+    let (rows, more) = events::page(&state.pool, which, limit)
+        .await
+        .map_err(internal("event page"))?;
+    let first = rows.first().map(events::Cursor::of);
+    let last = rows.last().map(events::Cursor::of);
+    // `more` is about the direction read; the other direction is known from the request.
+    let (older, newer) = match which {
+        events::Page::Newest => (more, false),
+        events::Page::Before(_) => (more, true),
+        events::Page::After(_) => (true, more),
+    };
+    let items = rows
+        .into_iter()
+        .map(|r| SecurityEventView {
+            id: r.id.to_string(),
+            occurred_at: r.occurred_at,
+            kind: r.event_type,
+            outcome: r.outcome,
+            browser: r.browser,
+            source: r.source,
+            details: serde_json::from_str(&r.details).unwrap_or_else(|_| serde_json::json!({})),
+        })
+        .collect();
+    Ok(Json(SecurityEventPage {
+        items,
+        next_cursor: older.then_some(last).flatten().map(|c| c.encode()),
+        prev_cursor: newer.then_some(first).flatten().map(|c| c.encode()),
+    }))
+}
+
+// --- POST /auth/reauthenticate ---------------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+pub struct ReauthRequest {
+    pub password: String,
+    pub code: String,
+}
+
+impl std::fmt::Debug for ReauthRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ReauthRequest(***)")
+    }
+}
+
+/// Confirms the owner again (password and code) for the next 5 minutes of level `recent`. The
+/// token is rotated (DM `sessions.rotated_from`) and DM `sessions.reauthenticated_at` set. A wrong
+/// answer is the generic `401` and counts toward the account throttle, like a sign-in.
+#[utoipa::path(
+    post,
+    path = "/reauthenticate",
+    operation_id = "reauthenticate",
+    tag = "auth",
+    request_body = ReauthRequest,
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 200, description = "Reauthenticated; the token is rotated", body = SessionView),
+        (status = 401, description = "Authentication failed, or no valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, or enrollment required", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn reauthenticate(
+    State(state): State<AppState>,
+    session: Session<level::Full>,
+    JsonBody(body): JsonBody<ReauthRequest>,
+) -> Result<Response, ApiError> {
+    let client = session.client.clone();
+    reserve_source(&state, &client).await?;
+    let Some(owner) = reserve_account(&state, &client).await? else {
+        return Err(ApiError::Unauthenticated);
+    };
+    // Both are always checked, so a wrong password and a wrong code cost the same.
+    let verdict = match state
+        .identity
+        .hasher
+        .verify(body.password, Some(owner.password_hash.clone()))
+        .await
+    {
+        Ok(v) => v,
+        Err(password::Saturated) => return Err(busy(&state, &client).await),
+    };
+    let step = verified_step(&state, &client, owner.id, &body.code).await?;
+    let failed = || {
+        fail(
+            &state,
+            &client,
+            EventType::ReauthFailed,
+            Step::Reauthentication,
+        )
+    };
+    let (true, Some(step)) = (
+        matches!(verdict, password::Verification::Match { .. }),
+        step,
+    ) else {
+        return Err(failed().await);
+    };
+
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    if !totp::use_step(&mut *tx, owner.id, totp::State::Verified, step)
+        .await
+        .map_err(internal("totp step"))?
+    {
+        tx.rollback().await.map_err(internal("rollback"))?;
+        return Err(failed().await);
+    }
+    owner::record_success(&mut *tx)
+        .await
+        .map_err(internal("account success"))?;
+    throttle::clear_source(&mut *tx, &extract::source_key(client.ip))
+        .await
+        .map_err(internal("source clear"))?;
+    let issued = rotate_current(&mut tx, &session.live, owner.id, &client).await?;
+    let at = sessions::mark_reauthenticated(&mut tx, issued.id)
+        .await
+        .map_err(internal("reauthenticated"))?;
+    let event = Event::new(EventType::ReauthSucceeded, Outcome::Success)
+        .session(issued.id)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            step: Some(Step::Reauthentication),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+
+    let absolute = session.live.absolute_expires_at;
+    let body = SessionView {
+        level: Level::Full,
+        username: owner.username,
+        signed_in_at: session.live.created_at,
+        idle_expires_at: (time::OffsetDateTime::now_utc() + sessions::IDLE).min(absolute),
+        absolute_expires_at: absolute,
+        reauthenticated_at: Some(at),
+        csrf_token: sessions::csrf_token(issued.token.expose()),
+    };
+    let cookie = sessions::set_cookie(
+        CookieKind::Session,
+        state.identity.secure_cookies,
+        issued.token.expose(),
+    );
+    Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
+}
+
+// --- GET /owner/account --------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TotpStatus {
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    pub verified_at: Option<time::OffsetDateTime>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryStatus {
+    pub remaining: i64,
+    pub total: i64,
+}
+
+/// The owner's account (contracts: `Account`). Nothing secret.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountView {
+    pub username: String,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub password_changed_at: time::OffsetDateTime,
+    pub totp: TotpStatus,
+    pub recovery_codes: RecoveryStatus,
+}
+
+#[utoipa::path(
+    get,
+    path = "/account",
+    operation_id = "getAccount",
+    tag = "owner",
+    responses(
+        (status = 200, description = "The account", body = AccountView),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Enrollment required", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn account(
+    State(state): State<AppState>,
+    _session: Session<level::Full>,
+) -> Result<Json<AccountView>, ApiError> {
+    let a = owner::account(&state.pool)
+        .await
+        .map_err(internal("account"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    Ok(Json(AccountView {
+        username: a.username,
+        created_at: a.created_at,
+        password_changed_at: a.password_changed_at,
+        totp: TotpStatus {
+            verified_at: a.totp_verified_at,
+        },
+        recovery_codes: RecoveryStatus {
+            remaining: a.recovery_remaining,
+            total: a.recovery_total,
+        },
+    }))
+}
+
+// --- PUT /owner/account/password -----------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordChange {
+    pub new_password: String,
+}
+
+impl std::fmt::Debug for PasswordChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PasswordChange(***)")
+    }
+}
+
+/// A refused new password (contracts: `PasswordPolicy`): Problem Details plus the violations.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordPolicy {
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+    pub title: &'static str,
+    pub status: u16,
+    pub code: &'static str,
+    pub request_id: String,
+    pub violations: Vec<password::Violation>,
+}
+
+fn policy_problem(violations: Vec<password::Violation>) -> Response {
+    let body = PasswordPolicy {
+        kind: "about:blank#password-policy",
+        title: "Password does not meet the policy",
+        status: StatusCode::UNPROCESSABLE_ENTITY.as_u16(),
+        code: "password_policy",
+        request_id: crate::core::telemetry::current_request_id(),
+        violations,
+    };
+    let mut res = (StatusCode::UNPROCESSABLE_ENTITY, Json(body)).into_response();
+    res.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(crate::core::error::PROBLEM_JSON),
+    );
+    res
+}
+
+/// Changes the password (FR-027): this session is kept with a new token, every other session
+/// ends, and the old password stops working. One transaction.
+#[utoipa::path(
+    put,
+    path = "/account/password",
+    operation_id = "changePassword",
+    tag = "owner",
+    request_body = PasswordChange,
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 200, description = "Changed; the token is rotated", body = RevokedSessions),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The new password breaks the policy", body = PasswordPolicy, content_type = "application/problem+json"),
+        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn change_password(
+    State(state): State<AppState>,
+    session: Session<level::Recent>,
+    JsonBody(body): JsonBody<PasswordChange>,
+) -> Result<Response, ApiError> {
+    let normalized = match password::check_new(&body.new_password) {
+        Ok(n) => n,
+        Err(violations) => return Ok(policy_problem(violations)),
+    };
+    let client = session.client.clone();
+    let owner_id = owner::id(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    let hash = match state
+        .identity
+        .hasher
+        .run(move || password::hash(&normalized))
+        .await
+    {
+        Ok(Ok(h)) => h,
+        Ok(Err(e)) => return Err(ApiError::internal("password hash", e)),
+        Err(password::Saturated) => return Err(busy(&state, &client).await),
+    };
+
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    owner::change_password(&mut *tx, owner_id, &hash)
+        .await
+        .map_err(internal("password change"))?;
+    let revoked = sessions::revoke_others(&mut *tx, session.live.id, EndReason::PasswordChanged)
+        .await
+        .map_err(internal("revoke others"))?;
+    let issued = rotate_current(&mut tx, &session.live, owner_id, &client).await?;
+    let event = Event::new(EventType::PasswordChanged, Outcome::Success)
+        .session(issued.id)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            count: Some(i64::try_from(revoked).unwrap_or(i64::MAX)),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+
+    let cookie = sessions::set_cookie(
+        CookieKind::Session,
+        state.identity.secure_cookies,
+        issued.token.expose(),
+    );
+    let body = RevokedSessions {
+        revoked_sessions: revoked,
+    };
+    Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
+}
+
+// --- POST /owner/account/recovery-codes ----------------------------------------------------------
+
+/// Replaces the whole recovery batch (FR-027): earlier codes stop working; this session is kept
+/// with a new token; other sessions are kept. The new codes are shown once.
+#[utoipa::path(
+    post,
+    path = "/account/recovery-codes",
+    operation_id = "regenerateRecoveryCodes",
+    tag = "owner",
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 201, description = "A new batch, shown once", body = RecoveryCodes),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn regenerate_recovery_codes(
+    State(state): State<AppState>,
+    session: Session<level::Recent>,
+) -> Result<Response, ApiError> {
+    let client = session.client.clone();
+    let owner_id = owner::id(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    let (codes, hashed) = new_recovery_batch(&state, &client).await?;
+
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    recovery::replace_batch(&mut tx, owner_id, &hashed)
+        .await
+        .map_err(internal("recovery batch"))?;
+    let issued = rotate_current(&mut tx, &session.live, owner_id, &client).await?;
+    let event = Event::new(EventType::RecoveryCodesRegenerated, Outcome::Success)
+        .session(issued.id)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            recovery_codes_remaining: Some(i64::try_from(codes.len()).unwrap_or(10)),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+
+    let cookie = sessions::set_cookie(
+        CookieKind::Session,
+        state.identity.secure_cookies,
+        issued.token.expose(),
+    );
+    let body = RecoveryCodes {
+        recovery_codes: codes.iter().map(recovery::NewCode::display).collect(),
+    };
+    Ok((
+        StatusCode::CREATED,
+        AppendHeaders([set_cookie(cookie)]),
+        Json(body),
+    )
+        .into_response())
 }

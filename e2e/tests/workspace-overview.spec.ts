@@ -128,14 +128,19 @@ test('navigation lists exactly the working modules at 320, 768 and 1,280 px', as
   for (const width of [1280, 768, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/workspace');
+    // The modules whose page and API work (nav.ts); update as each story ships.
+    const modules = ['Overview', 'Sessions', 'Security activity'];
     const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+    // Three working modules: the labelled bottom bar appears on phones only (W5).
+    const bottom = page.getByRole('navigation', { name: 'Quick navigation' });
     if (width === 320) {
       await expect(nav).toHaveCount(0);
+      await expect(bottom.getByRole('link')).toHaveText(modules);
       await page.locator('.ws-sheet > summary').click();
+    } else {
+      await expect(bottom).toHaveCount(0);
     }
-    const links = page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link');
-    // The modules whose page and API work (nav.ts); update as each story ships.
-    await expect(links).toHaveText(['Overview', 'Sessions']);
+    await expect(nav.getByRole('link')).toHaveText(modules);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );

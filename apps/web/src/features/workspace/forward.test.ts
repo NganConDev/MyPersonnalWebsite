@@ -128,7 +128,15 @@ test('only /auth/, /owner/ and the two health checks are forwarded', async () =>
       200,
     );
   }
+  const paged = '/owner/security-events?limit=25&before=1766473350000000.7';
+  assert.equal(
+    (await forward('http://api:8080', 'GET', paged, incoming(), { fetchImpl })).status,
+    200,
+  );
   for (const path of [
+    '/owner/security-events?x=%2F..',
+    '/owner/security-events?a=b#c',
+    '/health/ready?x=1',
     '/health',
     '/health/ready/x',
     '/health/../auth/x',

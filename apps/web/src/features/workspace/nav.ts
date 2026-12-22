@@ -15,7 +15,7 @@ export const MODULES: readonly Module[] = [
   { key: 'overview', href: '/workspace', icon: 'Overview', ready: true },
   { key: 'account', href: '/workspace/settings/account', icon: 'Account', ready: false },
   { key: 'sessions', href: '/workspace/settings/sessions', icon: 'Sessions', ready: true },
-  { key: 'security', href: '/workspace/settings/security', icon: 'SecurityActivity', ready: false },
+  { key: 'security', href: '/workspace/settings/security', icon: 'SecurityActivity', ready: true },
 ];
 
 export function working(modules: readonly Module[] = MODULES): Module[] {

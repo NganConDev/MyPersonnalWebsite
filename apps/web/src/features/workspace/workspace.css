@@ -893,7 +893,8 @@
   }
   .ds .ws-sheet,
   .ds .ws-phonebrand,
-  .ds .ws-bottombar {
+  .ds .ws-app nav.ws-bottombar {
+    /* Outranks the public-shell nav reset below (.ds .ws-app nav). */
     display: none;
   }
   .ds .ws-sidebar {
@@ -1149,4 +1150,36 @@
     align-items: start;
     padding: 1rem 1.25rem;
   }
+}
+
+/* Security activity (§5.5). */
+.ds .ws-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2.5rem 1.5rem;
+  color: var(--ds-muted);
+  text-align: center;
+}
+.ds .ws-empty .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.ds .ws-outcome {
+  display: flex;
+  align-items: center;
+}
+.ds .ws-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ds .ws-pager .ws-btn {
+  min-height: 2.5rem;
+}
+.ds .ws-flip {
+  transform: scaleX(-1);
+}
+.ds .ws-datameta code {
+  font-size: 0.8125rem;
 }

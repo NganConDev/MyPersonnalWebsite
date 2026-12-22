@@ -178,6 +178,50 @@ pub async fn update_hash(pool: &PgPool, id: Uuid, hash: &str) -> Result<(), sqlx
     Ok(())
 }
 
+/// A new password (FR-027), in the caller's transaction: DM `owner.password_hash` and
+/// `owner.password_changed_at`.
+pub async fn change_password<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+    hash: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE owner SET password_hash = $2, password_changed_at = now() WHERE id = $1",
+        id,
+        hash
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// What the account page shows (contracts: `Account`). Nothing secret.
+#[derive(Debug, Clone)]
+pub struct Account {
+    pub username: String,
+    pub created_at: time::OffsetDateTime,
+    pub password_changed_at: time::OffsetDateTime,
+    pub totp_verified_at: Option<time::OffsetDateTime>,
+    pub recovery_remaining: i64,
+    pub recovery_total: i64,
+}
+
+pub async fn account(pool: &PgPool) -> Result<Option<Account>, sqlx::Error> {
+    sqlx::query_as!(
+        Account,
+        r#"SELECT o.username, o.created_at, o.password_changed_at,
+                  (SELECT verified_at FROM owner_totp t
+                   WHERE t.owner_id = o.id AND t.state = 'verified') AS totp_verified_at,
+                  (SELECT count(*) FROM recovery_codes r
+                   WHERE r.owner_id = o.id AND r.used_at IS NULL) AS "recovery_remaining!",
+                  (SELECT count(*) FROM recovery_codes r WHERE r.owner_id = o.id)
+                   AS "recovery_total!"
+           FROM owner o"#
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 pub async fn id(pool: &PgPool) -> Result<Option<Uuid>, sqlx::Error> {
     sqlx::query_scalar!("SELECT id FROM owner")
         .fetch_optional(pool)

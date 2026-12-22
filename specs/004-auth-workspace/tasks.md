@@ -428,19 +428,19 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 ## Phase 8: US5 — Security-sensitive account changes (P2)
 
-- [ ] T069 [US5] Test (neg) `[V:B]`: in `apps/api/tests/identity_account.rs`:
+- [X] T069 [US5] Test (neg) `[V:B]`: in `apps/api/tests/identity_account.rs`:
   - `recent` endpoints return 403 `#reauthentication-required` without reauthentication, or after
     5 minutes (DM `sessions.reauthenticated_at`);
   - a wrong reauthentication returns the generic 401 and counts toward the throttle;
   - reauthentication rotates the token (DM `sessions.rotated_from`).
-- [ ] T070 [US5] Test (neg) `[V:B]`: in `apps/api/tests/identity_account.rs`, one test per FR-027
+- [X] T070 [US5] Test (neg) `[V:B]`: in `apps/api/tests/identity_account.rs`, one test per FR-027
   row:
   - password change, authenticator replacement and recovery-code regeneration have their session
     effects and refuse the old credentials;
   - a policy violation returns 422 and changes nothing;
   - the old authenticator works until the new one is verified;
   - DM `owner.password_changed_at` is updated.
-- [ ] T071 [US5] Impl: `POST /auth/reauthenticate`, `GET /owner/account`,
+- [X] T071 [US5] Impl: `POST /auth/reauthenticate`, `GET /owner/account`,
   `PUT /owner/account/password`, authenticator replacement at level `recent`, and
   `POST /owner/account/recovery-codes`, each with its FR-027 effects in one transaction, in
   `apps/api/src/features/identity/routes.rs`. Set DM `sessions.reauthenticated_at`,
@@ -497,17 +497,17 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 ## Phase 10: US7 — Security activity (P3)
 
-- [ ] T082 [US7] Test (neg) `[V:B,G]`: in `apps/api/tests/identity_events.rs`:
+- [X] T082 [US7] Test (neg) `[V:B,G]`: in `apps/api/tests/identity_events.rs`:
   - every FR-028 type and every extra type in data-model.md is recorded once by its trigger;
   - keyset paging over DM `security_events.occurred_at` and `security_events.id` is stable, and
     `limit` is at most 50;
   - stored events, logs and recorded URLs contain none of the suite's secrets (SC-005).
-- [ ] T083 [US7] Impl: `GET /owner/security-events` in
+- [X] T083 [US7] Impl: `GET /owner/security-events` in
   `apps/api/src/features/identity/routes.rs`, with keyset paging over DM
   `security_events.occurred_at` and `security_events.id`. Regenerate the contract.
-- [ ] T084 [US7] Impl: `apps/web/src/app/workspace/(shell)/settings/security/page.tsx`, with
+- [X] T084 [US7] Impl: `apps/web/src/app/workspace/(shell)/settings/security/page.tsx`, with
   `DataRows`, `Pager`, and empty and error states (design-proposal §5.5).
-- [ ] T085 [US7] Test `[V:H]` (C1): in `e2e/tests/workspace-security.spec.ts`:
+- [X] T085 [US7] Test `[V:H]` (C1): in `e2e/tests/workspace-security.spec.ts`:
   - on a fresh owner, after the sign-in events are filtered out, the empty state appears;
   - triggering a failed sign-in, a sign-in, a revocation and a password change lists them newest
     first, with a type and outcome text on each;

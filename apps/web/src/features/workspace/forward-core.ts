@@ -35,7 +35,8 @@ export type ForwardOptions = {
 };
 
 // The identity routes, plus the two read-only health checks the Overview shows (FR-045).
-const ALLOWED = /^(\/(auth|owner)\/[A-Za-z0-9/_-]*|\/health\/(live|ready))$/;
+// A query, where one is needed (event paging), is limited to plain names and values.
+const ALLOWED = /^(\/(auth|owner)\/[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&._-]*)?|\/health\/(live|ready))$/;
 
 export async function forward(
   internalBase: string,

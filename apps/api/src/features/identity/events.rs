@@ -279,3 +279,128 @@ mod tests {
         assert_eq!(e.browser.unwrap().chars().count(), 64);
     }
 }
+
+/// A stored event as `GET /owner/security-events` reads it.
+#[derive(Debug, Clone)]
+pub struct Row {
+    pub id: i64,
+    pub occurred_at: time::OffsetDateTime,
+    pub event_type: EventType,
+    pub outcome: Outcome,
+    pub source: Option<String>,
+    pub browser: Option<String>,
+    /// The stored `details` object as JSON text (typed numbers and closed enums only).
+    pub details: String,
+}
+
+/// A keyset position over DM `security_events.occurred_at` and `security_events.id`, written as
+/// `<unix microseconds>.<id>`. It names a row, never a secret.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cursor {
+    pub at: time::OffsetDateTime,
+    pub id: i64,
+}
+
+impl Cursor {
+    pub fn of(row: &Row) -> Self {
+        Self {
+            at: row.occurred_at,
+            id: row.id,
+        }
+    }
+
+    pub fn encode(&self) -> String {
+        format!("{}.{}", self.at.unix_timestamp_nanos() / 1_000, self.id)
+    }
+
+    /// Strict: digits only, within range; anything else is `None`.
+    pub fn decode(raw: &str) -> Option<Self> {
+        let (micros, id) = raw.split_once('.')?;
+        let digits =
+            |s: &str| !s.is_empty() && s.len() <= 19 && s.bytes().all(|b| b.is_ascii_digit());
+        if !digits(micros) || !digits(id) {
+            return None;
+        }
+        let micros: i128 = micros.parse().ok()?;
+        let at =
+            time::OffsetDateTime::from_unix_timestamp_nanos(micros.checked_mul(1_000)?).ok()?;
+        Some(Self {
+            at,
+            id: id.parse().ok()?,
+        })
+    }
+}
+
+/// Which page: the newest, older than a cursor, or newer than one.
+#[derive(Debug, Clone, Copy)]
+pub enum Page {
+    Newest,
+    Before(Cursor),
+    After(Cursor),
+}
+
+/// One page of events, newest first, and whether more exist beyond each end it was read toward.
+/// Reads `limit + 1` rows to learn whether there is a further page.
+pub async fn page(
+    pool: &sqlx::PgPool,
+    which: Page,
+    limit: i64,
+) -> Result<(Vec<Row>, bool), sqlx::Error> {
+    let take = limit + 1;
+    let mut rows = match which {
+        Page::Newest => {
+            sqlx::query_as!(
+                Row,
+                r#"SELECT id, occurred_at, event_type AS "event_type: EventType",
+                          outcome AS "outcome: Outcome", source, browser,
+                          details::text AS "details!"
+                   FROM security_events
+                   ORDER BY occurred_at DESC, id DESC
+                   LIMIT $1"#,
+                take,
+            )
+            .fetch_all(pool)
+            .await?
+        }
+        Page::Before(c) => {
+            sqlx::query_as!(
+                Row,
+                r#"SELECT id, occurred_at, event_type AS "event_type: EventType",
+                          outcome AS "outcome: Outcome", source, browser,
+                          details::text AS "details!"
+                   FROM security_events
+                   WHERE (occurred_at, id) < ($1, $2)
+                   ORDER BY occurred_at DESC, id DESC
+                   LIMIT $3"#,
+                c.at,
+                c.id,
+                take,
+            )
+            .fetch_all(pool)
+            .await?
+        }
+        Page::After(c) => {
+            sqlx::query_as!(
+                Row,
+                r#"SELECT id, occurred_at, event_type AS "event_type: EventType",
+                          outcome AS "outcome: Outcome", source, browser,
+                          details::text AS "details!"
+                   FROM security_events
+                   WHERE (occurred_at, id) > ($1, $2)
+                   ORDER BY occurred_at ASC, id ASC
+                   LIMIT $3"#,
+                c.at,
+                c.id,
+                take,
+            )
+            .fetch_all(pool)
+            .await?
+        }
+    };
+    let more = rows.len() as i64 > limit;
+    rows.truncate(usize::try_from(limit).unwrap_or(0));
+    if matches!(which, Page::After(_)) {
+        rows.reverse();
+    }
+    Ok((rows, more))
+}

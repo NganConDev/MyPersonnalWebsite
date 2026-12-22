@@ -185,7 +185,7 @@ export async function WorkspaceShell({
         </header>
         {children}
         {hasBottomBar() && (
-          <nav className="ws-bottombar" aria-label={t.nav}>
+          <nav className="ws-bottombar" aria-label={t.bottomNav}>
             <NavList t={t} path={path} />
           </nav>
         )}

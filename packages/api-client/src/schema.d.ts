@@ -38,6 +38,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/reauthenticate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirms the owner again (password and code) for the next 5 minutes of level `recent`. The
+     *     token is rotated (DM `sessions.rotated_from`) and DM `sessions.reauthenticated_at` set. A wrong
+     *     answer is the generic `401` and counts toward the account throttle, like a sign-in.
+     */
+    post: operations['reauthenticate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/second-factor': {
     parameters: {
       query?: never;
@@ -184,6 +205,79 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/account': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getAccount'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/account/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Changes the password (FR-027): this session is kept with a new token, every other session
+     *     ends, and the old password stops working. One transaction.
+     */
+    put: operations['changePassword'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/account/recovery-codes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Replaces the whole recovery batch (FR-027): earlier codes stop working; this session is kept
+     *     with a new token; other sessions are kept. The new codes are shown once.
+     */
+    post: operations['regenerateRecoveryCodes'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/security-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Security activity, newest first, with keyset paging over `(occurred_at, id)` (US7). */
+    get: operations['listSecurityEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/owner/sessions': {
     parameters: {
       query?: never;
@@ -242,6 +336,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description The owner's account (contracts: `Account`). Nothing secret. */
+    AccountView: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      passwordChangedAt: string;
+      recoveryCodes: components['schemas']['RecoveryStatus'];
+      totp: components['schemas']['TotpStatus'];
+      username: string;
+    };
     /** @description The pending code step, so the sign-in page can render its form after a redirect. */
     ChallengeView: {
       /** @description The challenge's CSRF token for the code form (R7). Secret-bearing: `no-store` body only. */
@@ -249,6 +353,38 @@ export interface components {
     };
     /** @enum {string} */
     DatabaseCheck: 'ok' | 'unavailable';
+    /**
+     * @description data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
+     * @enum {string}
+     */
+    EventType:
+      | 'sign_in_succeeded'
+      | 'password_failed'
+      | 'code_failed'
+      | 'password_verified_code_failed'
+      | 'challenge_expired'
+      | 'challenge_exhausted'
+      | 'rate_limited'
+      | 'signed_out'
+      | 'session_revoked'
+      | 'other_sessions_revoked'
+      | 'session_expired'
+      | 'enrollment_started'
+      | 'enrollment_completed'
+      | 'authenticator_replaced'
+      | 'recovery_codes_regenerated'
+      | 'recovery_code_used'
+      | 'reauth_succeeded'
+      | 'reauth_failed'
+      | 'password_changed'
+      | 'csrf_rejected'
+      | 'owner_provisioned'
+      | 'operator_password_reset'
+      | 'operator_second_factor_reset'
+      | 'totp_decrypt_failed'
+      | 'hash_capacity_exceeded'
+      | 'throttle_cleared'
+      | 'retention_purge';
     /**
      * @description DM `sessions.level`.
      * @enum {string}
@@ -266,6 +402,24 @@ export interface components {
      * @enum {string}
      */
     MigrationState: 'pending' | 'ok' | 'failed' | 'incompatible';
+    /**
+     * @description data-model.md `security_events.outcome`.
+     * @enum {string}
+     */
+    Outcome: 'success' | 'failure' | 'info';
+    PasswordChange: {
+      newPassword: string;
+    };
+    /** @description A refused new password (contracts: `PasswordPolicy`): Problem Details plus the violations. */
+    PasswordPolicy: {
+      code: string;
+      requestId: string;
+      /** Format: int32 */
+      status: number;
+      title: string;
+      type: string;
+      violations: components['schemas']['Violation'][];
+    };
     /** @description RFC 9457 Problem Details, returned as `application/problem+json` for every error. */
     Problem: {
       /** @description Stable machine-readable snake_case code. */
@@ -300,9 +454,19 @@ export interface components {
     };
     /** @enum {string} */
     ReadinessStatus: 'ready' | 'not_ready';
+    ReauthRequest: {
+      code: string;
+      password: string;
+    };
     /** @description Ten single-use codes, shown once (R8). Secret-bearing: `no-store` body only. */
     RecoveryCodes: {
       recoveryCodes: string[];
+    };
+    RecoveryStatus: {
+      /** Format: int64 */
+      remaining: number;
+      /** Format: int64 */
+      total: number;
     };
     RevokedSessions: {
       /** Format: int64 */
@@ -316,6 +480,27 @@ export interface components {
     };
     SecondFactorResponse: {
       next: components['schemas']['SecondFactorNext'];
+    };
+    SecurityEventPage: {
+      items: components['schemas']['SecurityEventView'][];
+      /** @description Older events: pass as `before`. */
+      nextCursor?: string | null;
+      /** @description Newer events: pass as `after`. */
+      prevCursor?: string | null;
+    };
+    /**
+     * @description One recorded event (contracts: `SecurityEvent`). Nothing here is secret: `details` holds only
+     *     typed numbers and closed enums (data-model.md).
+     */
+    SecurityEventView: {
+      browser?: string | null;
+      details: Record<string, never>;
+      id: string;
+      /** Format: date-time */
+      occurredAt: string;
+      outcome: components['schemas']['Outcome'];
+      source?: string | null;
+      type: components['schemas']['EventType'];
     };
     /** @description A live session of the owner (contracts: `SessionSummary`). */
     SessionSummary: {
@@ -367,9 +552,18 @@ export interface components {
       /** @description Base32, grouped in fours, for manual entry. */
       setupKey: string;
     };
+    TotpStatus: {
+      /** Format: date-time */
+      verifiedAt?: string | null;
+    };
     VerifyRequest: {
       code: string;
     };
+    /**
+     * @description Why a new password is refused (contracts/auth-api.md `PasswordPolicy`).
+     * @enum {string}
+     */
+    Violation: 'too_short' | 'too_long' | 'common';
   };
   responses: never;
   parameters: never;
@@ -434,6 +628,78 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  reauthenticate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReauthRequest'];
+      };
+    };
+    responses: {
+      /** @description Reauthenticated; the token is rotated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionView'];
+        };
+      };
+      /** @description Authentication failed, or no valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, or enrollment required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Rate limited; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Hashing capacity saturated; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
       };
       /** @description Error */
       default: {
@@ -932,6 +1198,247 @@ export interface operations {
         headers: {
           /** @description Correlation ID, also present in server logs */
           'x-request-id'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The account */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountView'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Enrollment required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  changePassword: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PasswordChange'];
+      };
+    };
+    responses: {
+      /** @description Changed; the token is rotated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RevokedSessions'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, or reauthentication required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The new password breaks the policy */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['PasswordPolicy'];
+        };
+      };
+      /** @description Hashing capacity saturated; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  regenerateRecoveryCodes: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A new batch, shown once */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveryCodes'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, or reauthentication required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Hashing capacity saturated; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listSecurityEvents: {
+    parameters: {
+      query?: {
+        /** @description Older than this cursor (`nextCursor`) */
+        before?: string;
+        /** @description Newer than this cursor (`prevCursor`) */
+        after?: string;
+        /** @description 1 to 50; 25 by default */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SecurityEventPage'];
+        };
+      };
+      /** @description Malformed cursor or limit */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Enrollment required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
           [name: string]: unknown;
         };
         content: {

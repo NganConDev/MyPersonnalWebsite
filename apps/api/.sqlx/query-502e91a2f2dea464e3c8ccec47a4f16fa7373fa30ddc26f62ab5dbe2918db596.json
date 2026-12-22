@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET reauthenticated_at = now() - interval '5 minutes 1 second'\n         WHERE revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "502e91a2f2dea464e3c8ccec47a4f16fa7373fa30ddc26f62ab5dbe2918db596"
+}

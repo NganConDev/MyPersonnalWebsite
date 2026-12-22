@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT o.username, o.created_at, o.password_changed_at,\n                  (SELECT verified_at FROM owner_totp t\n                   WHERE t.owner_id = o.id AND t.state = 'verified') AS totp_verified_at,\n                  (SELECT count(*) FROM recovery_codes r\n                   WHERE r.owner_id = o.id AND r.used_at IS NULL) AS \"recovery_remaining!\",\n                  (SELECT count(*) FROM recovery_codes r WHERE r.owner_id = o.id)\n                   AS \"recovery_total!\"\n           FROM owner o",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "username",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "password_changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "password_changed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "totp_verified_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "recovery_remaining!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "recovery_total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a46d834317c7db00423b3668185d6872a3f503b5c4974b6b341ef073530fc11d"
+}

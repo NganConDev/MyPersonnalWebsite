@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_totp SET last_used_step = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "7562f5fb766ce5a3327ae5cce48b6da0dd61537ff06a32235205683c0dd3dc61"
+}

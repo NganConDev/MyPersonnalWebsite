@@ -116,3 +116,16 @@ export async function signOut(page: Page) {
   await page.locator('.ws-account > summary').click();
   await page.getByRole('button', { name: 'Sign out' }).click();
 }
+
+/** Test-only, isolated stack: removes every security event (the runtime role never can). */
+export function clearEvents(): void {
+  sql('DELETE FROM security_events;');
+}
+
+/** Test-only: inserts `n` informational events, for paging. */
+export function addEvents(n: number): void {
+  sql(
+    `INSERT INTO security_events (event_type, outcome)
+     SELECT 'throttle_cleared', 'info' FROM generate_series(1, ${Math.trunc(n)});`,
+  );
+}

@@ -81,3 +81,6 @@ export function field(form: FormData, name: string, max = 512): string {
   const v = form.get(name);
   return typeof v === 'string' ? v.slice(0, max) : '';
 }
+
+/** One clock reading per request, so every relative time on a page agrees. */
+export const requestNow = cache((): number => Date.now());

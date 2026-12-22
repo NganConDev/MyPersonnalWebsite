@@ -3,6 +3,7 @@ export const en = {
   workspace: 'Workspace',
   skip: 'Skip to content',
   nav: 'Workspace navigation',
+  bottomNav: 'Quick navigation',
   menu: 'Menu',
   closeMenu: 'Close menu',
   overview: 'Overview',
@@ -123,5 +124,20 @@ export const en = {
   actionFailed: 'That didn’t work. Reload the page and try again.',
   noOthers: 'No other sessions are signed in.',
   unknownBrowser: 'Unknown browser',
+  // Security activity (US7).
+  securityIntro: 'Sign-ins, password changes and session changes, newest first.',
+  noEvents:
+    'No security events yet. Sign-ins, password changes and session changes will appear here.',
+  event: 'Event',
+  outcome: 'Outcome',
+  when: 'When',
+  source: 'Source',
+  success: 'Success',
+  refused: 'Refused',
+  info: 'Info',
+  newer: 'Newer',
+  older: 'Older',
+  retry: 'Retry',
+  eventsPager: 'Security activity pages',
   notFound: 'This page doesn’t exist.',
 } as const;

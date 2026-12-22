@@ -36,7 +36,7 @@ export function Pill({
   children,
 }: {
   kind: 'ok' | 'bad' | 'warn' | 'unknown';
-  icon: 'Healthy' | 'Failed' | 'Warning' | 'Unknown';
+  icon: 'Healthy' | 'Failed' | 'Warning' | 'Unknown' | 'Info';
   children: ReactNode;
 }) {
   return (

@@ -55,6 +55,11 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         // Allowed means "not refused": an unknown id answers 404, never a denial.
         (("delete", "/owner/sessions/{id}"), full),
         (("post", "/owner/sessions/revoke-others"), full),
+        (("get", "/owner/security-events"), full),
+        (("post", "/auth/reauthenticate"), full),
+        (("get", "/owner/account"), full),
+        (("put", "/owner/account/password"), &[Recent][..]),
+        (("post", "/owner/account/recovery-codes"), &[Recent][..]),
     ])
 }
 

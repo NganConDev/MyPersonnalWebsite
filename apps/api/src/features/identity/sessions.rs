@@ -245,6 +245,21 @@ pub async fn rotate(
     Ok(Issued { id, token })
 }
 
+/// Marks a session as just reauthenticated (DM `sessions.reauthenticated_at`): level `recent`
+/// for the next 5 minutes.
+pub async fn mark_reauthenticated(
+    tx: &mut sqlx::PgConnection,
+    id: uuid::Uuid,
+) -> Result<time::OffsetDateTime, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"UPDATE sessions SET reauthenticated_at = now() WHERE id = $1
+           RETURNING reauthenticated_at AS "at!""#,
+        id,
+    )
+    .fetch_one(&mut *tx)
+    .await
+}
+
 /// Ends every other live session of the owner (FR-027). Returns how many.
 pub async fn revoke_others<'e>(
     executor: impl sqlx::PgExecutor<'e>,

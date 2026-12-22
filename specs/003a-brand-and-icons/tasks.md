@@ -129,11 +129,30 @@ Commit `feat(web): add icons to public navigation, actions and facts`.
 - [X] T021 Write `acceptance.md`, mapping each scenario and SC-001 to SC-007 to evidence. Commit
   `docs(spec): record 003a-brand-and-icons acceptance`.
 
+## Phase 8: User Story 4 — Compact header controls (P2, owner decision 2026-12-22)
+
+- [ ] T022 [US4] Update e2e tests first: language and appearance are dropdowns (open, choose,
+  Escape returns focus, outside click and focus-out close, one open at a time, no-JS language
+  links) in `e2e/tests/portfolio-icons.spec.ts`, and adapt `design-system*.spec.ts`,
+  `portfolio-shell.spec.ts`, `portfolio-a11y.spec.ts` and the performance harness to open the
+  dropdowns.
+- [ ] T023 [US4] Add the `Expand` concept (chevron-down) to the inventory, `paths.json` and the
+  DESIGN.md table.
+- [ ] T024 [US4] Build one `Dropdown` primitive on `<details>`/`<summary>` (works without
+  JavaScript, no CSP change) with Escape, outside-click and focus-out handling in
+  `features/design-system/shell/Dropdown.tsx`.
+- [ ] T025 [US4] Rebuild `LanguageSwitch.tsx` and `Appearance.tsx` on it (FR-016, FR-017), keeping
+  their persistence and routing; remove the wide-only tooltip options and the 1,200–1,439 px
+  exception from `tokens.css`.
+- [ ] T026 [US4] Update DESIGN.md (Masthead, Icons, Text reductions) and record the change.
+- [ ] T027 Regenerate both visual suites, review every diff, run the performance harness, one full
+  `make check`, and update `acceptance.md`.
+
 ## Phase 7: Owner-gated (not blocking)
 
 - [ ] TC01 The owner reviews `generated/sheet.png` for legibility at 16, 32 and 48 px (FR-005).
 - [ ] TC02 Moderated SC-001 check with five participants on real content.
-- [ ] TC03 Manual screen-reader pass for SC-007.
+- [ ] TC03 Manual screen-reader pass for SC-007, including both dropdowns (US4-4).
 
 ## Dependencies
 

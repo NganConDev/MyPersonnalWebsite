@@ -108,6 +108,34 @@ FR-012.
 2. **Given** the design-system preview page, **When** it is opened, **Then** it shows the logo
    variants, or a labelled "awaiting owner asset" state, and the icon set in both themes.
 
+### User Story 4 - Compact language and appearance controls (Priority: P2)
+
+A visitor changes language or appearance from two compact dropdowns instead of inline link and
+radio rows. The masthead is calmer, and the same two controls work from 320 px to desktop.
+
+**Why this priority**: The inline rows took about 360 px of the desktop masthead and pushed it onto
+two rows with the owner's full name. Two dropdowns take a fraction of that and need no width-specific
+exceptions.
+
+**Independent Test**: At 320, 390, 768, 1,200 and 1,440 px, in both languages and themes, open each
+dropdown with the pointer and with the keyboard, choose an option, and dismiss it with Escape and by
+clicking outside.
+
+**Acceptance Scenarios**:
+
+1. **Given** any public page, **When** the visitor opens the language dropdown, **Then** it lists
+   English and Tiếng Việt, marks the current one, and choosing the other goes to the equivalent
+   page and remembers the choice exactly as before.
+2. **Given** the appearance dropdown, **When** the visitor chooses Light, Dark or System, **Then**
+   the page switches at once and the choice is remembered as before. The closed control shows the
+   current choice.
+3. **Given** an open dropdown, **When** the visitor presses Escape, **Then** it closes and focus
+   returns to its button. Clicking outside or moving focus out also closes it.
+4. **Given** a screen reader, **When** it reaches either button, **Then** it announces the
+   control's purpose, the current value and whether it is expanded.
+5. **Given** JavaScript has not loaded, **When** the visitor opens the language dropdown, **Then**
+   the language links still work.
+
 ### Edge Cases
 
 - **The monogram is unreadable at 16 px**: the fine interlocked strokes may merge at small sizes.
@@ -121,6 +149,10 @@ FR-012.
 - **Reduced motion**: icons and the mark never animate.
 - **Long Vietnamese labels** next to icons wrap cleanly at 320 px.
 - **Printing**: the mark prints in black, and icons do not hide label text.
+- **Both dropdowns open**: opening one closes the other.
+- **Dropdowns inside the compact menu**: below the wide breakpoint the options open in place inside
+  the menu panel, so nothing is clipped at 320 px.
+- **Long Vietnamese labels** ("Hệ thống") fit the closed appearance control without wrapping.
 
 ## Requirements _(mandatory)_
 
@@ -185,6 +217,21 @@ FR-012.
   - never hold the only copy of information;
   - be localized.
 
+- **FR-016**: The language control MUST be one dropdown. Closed, it shows the current language as
+  "EN" or "VI". Open, it lists both languages by their full names as links to the equivalent
+  pages. Routing, the remembered preference and the links' `lang` and `hreflang` MUST stay as in
+  Feature 003, and the links MUST work without JavaScript.
+- **FR-017**: The appearance control MUST be one dropdown with Light, Dark and System. Closed, it
+  shows the current mode's icon and name. Persistence, the System hint and back-forward behaviour
+  MUST stay as in Feature 002.
+- **FR-018**: Both dropdowns MUST:
+  - be buttons that announce their purpose, current value and expanded state;
+  - open with Enter or Space and close with Escape, returning focus to the button;
+  - close when the visitor clicks outside or moves focus out, and when the other opens;
+  - keep every option keyboard-reachable, with the current option marked;
+  - fit from 320 px to desktop, and open in place inside the compact menu;
+  - use existing design tokens and inventory icons only, and need no CSP change.
+
 **Documentation and quality**
 
 - **FR-012**: DESIGN.md MUST document:
@@ -221,6 +268,12 @@ FR-012.
   DESIGN.md first.
 - **Dependency**: Lucide React is approved as the only new application dependency. Only the icons
   that are actually used may reach the site.
+
+### Owner decisions (2026-12-22)
+
+- **Header refinement**: the inline language links and the three inline appearance radios are
+  replaced with two compact dropdowns (US4, FR-016 to FR-018). This supersedes the wide-only icon
+  options with tooltips and the 1,200–1,439 px spacing exception.
 
 ### Key Entities
 

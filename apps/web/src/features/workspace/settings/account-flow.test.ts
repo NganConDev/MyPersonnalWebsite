@@ -17,7 +17,10 @@ test('sections and messages are closed lists', () => {
 
 test('URLs name the section and its anchor', () => {
   assert.equal(accountUrl({}), '/workspace/settings/account');
-  assert.equal(accountUrl({ action: 'codes' }), '/workspace/settings/account?action=codes#account-codes');
+  assert.equal(
+    accountUrl({ action: 'codes' }),
+    '/workspace/settings/account?action=codes#account-codes',
+  );
   assert.equal(
     accountUrl({ m: 'passwordChanged', n: 2 }),
     '/workspace/settings/account?m=passwordChanged&n=2',

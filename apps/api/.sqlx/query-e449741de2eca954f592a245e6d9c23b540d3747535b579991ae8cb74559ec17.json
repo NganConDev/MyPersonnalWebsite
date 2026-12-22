@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM security_events WHERE event_type = 'recovery_code_used'\n             AND (details->>'recoveryCodesRemaining')::int = 9",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e449741de2eca954f592a245e6d9c23b540d3747535b579991ae8cb74559ec17"
+}

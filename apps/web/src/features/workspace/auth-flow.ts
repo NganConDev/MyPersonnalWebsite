@@ -29,8 +29,10 @@ export function waitMinutes(retryAfter: string | null): number {
   return Number.isFinite(secs) && secs > 0 ? Math.max(1, Math.ceil(secs / 60)) : 1;
 }
 
+export type Step = 'code' | 'recovery';
+
 export function signInUrl(opts: {
-  step?: 'code';
+  step?: Step;
   m?: Message;
   wait?: number;
   next?: string | null;
@@ -45,7 +47,7 @@ export function signInUrl(opts: {
   return s ? `${SIGN_IN}?${s}` : SIGN_IN;
 }
 
-function problem(r: Forwarded, step: 'code' | undefined, next: string | null): string {
+function problem(r: Forwarded, step: Step | undefined, next: string | null): string {
   if (r.unavailable || r.status >= 500) {
     return signInUrl({
       step,
@@ -71,10 +73,11 @@ export function afterPassword(r: Forwarded, next: string | null): string {
   return problem(r, undefined, next);
 }
 
-/** After `POST /auth/second-factor`. */
-export function afterCode(r: Forwarded, next: string | null): string {
+/** After `POST /auth/second-factor`. A recovery code leads to enrollment (FR-021). */
+export function afterCode(r: Forwarded, next: string | null, step: Step = 'code'): string {
   if (r.status === 200 && nextField(r.body) === 'workspace') return safeReturnPath(next);
-  return problem(r, 'code', next);
+  if (r.status === 200 && nextField(r.body) === 'enroll') return ENROLL;
+  return problem(r, step, next);
 }
 
 /** After `POST /auth/sign-out`: signed out, or the session was already gone. */

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET revoked_at = now(), revoked_reason = 'operator_reset'\n         WHERE revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4f3997c0bbfddbf5d40d1ca4f7ba528b7262a9b7dfde6b8f0186ee8120b48a1a"
+}

@@ -38,6 +38,7 @@ export const vi: Record<keyof typeof en, string> = {
   useRecovery: 'Dùng mã khôi phục',
   recoveryCode: 'Mã khôi phục',
   useCode: 'Dùng mã từ ứng dụng xác thực',
+  recoveryHint: 'Nhập một mã khôi phục đã lưu. Sau đó bạn sẽ thiết lập ứng dụng xác thực mới.',
   startOver: 'Làm lại từ đầu',
   failed: 'Thông tin không đúng. Hãy thử lại.',
   rateLimited: 'Quá nhiều lần thử. Hãy thử lại sau {minutes} phút.',

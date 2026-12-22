@@ -130,6 +130,63 @@ pub async fn replace_batch(
     Ok(())
 }
 
+/// An unused code found by its public lookup: the row and its Argon2id hash.
+pub struct Candidate {
+    pub id: uuid::Uuid,
+    pub secret_hash: String,
+}
+
+impl fmt::Debug for Candidate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Candidate({})", self.id)
+    }
+}
+
+/// The owner's unused code with this lookup (DM `recovery_codes.lookup`), if any.
+pub async fn find_unused(
+    pool: &sqlx::PgPool,
+    owner_id: uuid::Uuid,
+    lookup: &str,
+) -> Result<Option<Candidate>, sqlx::Error> {
+    sqlx::query_as!(
+        Candidate,
+        r#"SELECT id, secret_hash FROM recovery_codes
+           WHERE owner_id = $1 AND lookup = $2 AND used_at IS NULL"#,
+        owner_id,
+        lookup,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+/// Redeems a code once (DM `recovery_codes.used_at`): a conditional update, so of two
+/// concurrent redemptions exactly one changes the row.
+pub async fn mark_used<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: uuid::Uuid,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
+        "UPDATE recovery_codes SET used_at = now() WHERE id = $1 AND used_at IS NULL",
+        id
+    )
+    .execute(executor)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+/// How many of the owner's codes are still unused.
+pub async fn remaining<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: uuid::Uuid,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM recovery_codes WHERE owner_id = $1 AND used_at IS NULL"#,
+        owner_id
+    )
+    .fetch_one(executor)
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,6 +206,23 @@ mod tests {
             assert!(shown.bytes().all(|b| b == b'-' || ALPHABET.contains(&b)));
             assert_eq!(code.secret().len(), 16);
             assert!(!format!("{code:?}").contains(code.secret()));
+        }
+    }
+
+    #[test]
+    fn codes_are_20_characters_with_an_80_bit_secret() {
+        // log2(32) = 5 bits a character; the 4-character lookup is public and not counted.
+        assert_eq!(ALPHABET.len(), 32);
+        assert_eq!(LOOKUP_CHARS + SECRET_CHARS, 20);
+        assert_eq!(SECRET_CHARS * 5, 80);
+        let distinct: std::collections::HashSet<u8> = ALPHABET.iter().copied().collect();
+        assert_eq!(distinct.len(), 32, "no repeated symbol");
+        for &forbidden in b"ILOU" {
+            assert!(
+                !ALPHABET.contains(&forbidden),
+                "Crockford excludes {}",
+                forbidden as char
+            );
         }
     }
 

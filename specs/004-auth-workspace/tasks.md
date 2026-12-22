@@ -454,16 +454,16 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 ## Phase 9: US6 — Provisioning, recovery codes and operator reset (P2)
 
-- [ ] T074 [P] [US6] Test (neg) `[V:A]`: in `apps/api/src/features/identity/recovery.rs`, the codes
+- [X] T074 [P] [US6] Test (neg) `[V:A]`: in `apps/api/src/features/identity/recovery.rs`, the codes
   are 20 Crockford base32 characters, the secret part has 80 bits of entropy (the lookup is not
   counted), lookups do not collide among unused codes, and only hashes are stored.
-- [ ] T075 [US6] Test (neg) `[V:B]`: in `apps/api/tests/identity_recovery.rs`:
+- [X] T075 [US6] Test (neg) `[V:B]`: in `apps/api/tests/identity_recovery.rs`:
   - a recovery code is accepted only after the password step (FR-021);
   - it gives an enrollment-level session and revokes the others;
   - reuse is refused;
   - 100 runs of concurrent redemption give at most one success each (SC-004);
   - regeneration replaces the whole batch atomically.
-- [ ] T076 [US6] Test (neg) `[V:B]`: in `apps/api/tests/cli_owner.rs`:
+- [X] T076 [US6] Test (neg) `[V:B]`: in `apps/api/tests/cli_owner.rs`:
   - `owner create` makes one owner with no TOTP;
   - a second run exits 3;
   - two concurrent runs create one owner (DM `owner.owner_singleton`);
@@ -474,23 +474,23 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   - output and logs hold no secret;
   - each reset mode has its exact effects;
   - `--throttle` clears only the counters.
-- [ ] T077 [US6] Impl: migration `apps/api/migrations/<v>_identity_recovery_codes.sql`, with DM
+- [X] T077 [US6] Impl: migration `apps/api/migrations/<v>_identity_recovery_codes.sql`, with DM
   `recovery_codes.id`, `recovery_codes.owner_id`, `recovery_codes.lookup`,
   `recovery_codes.secret_hash`, `recovery_codes.batch_id`, `recovery_codes.created_at` and
   `recovery_codes.used_at`, plus the runtime grants.
-- [ ] T078 [US6] Impl: in `apps/api/src/features/identity/recovery.rs`:
+- [X] T078 [US6] Impl: in `apps/api/src/features/identity/recovery.rs`:
   - generate codes over DM `recovery_codes.lookup`;
   - hash the secret into DM `recovery_codes.secret_hash`;
   - redeem atomically through DM `recovery_codes.used_at`;
   - replace batches by DM `recovery_codes.batch_id`;
   - add the recovery path in `POST /auth/second-factor`.
-- [ ] T079 [US6] Impl: `owner create` (enforcing DM `owner.owner_singleton` and `owner.username`)
+- [X] T079 [US6] Impl: `owner create` (enforcing DM `owner.owner_singleton` and `owner.username`)
   and `owner reset` in `apps/api/src/features/identity/cli.rs`,
   wired into `apps/api/src/main.rs`, with a `make owner-create` target in `Makefile`
   (contracts/cli.md).
-- [ ] T080 [US6] Impl: the "Use a recovery code" path in
+- [X] T080 [US6] Impl: the "Use a recovery code" path in
   `apps/web/src/app/workspace/sign-in/page.tsx`, followed by enrollment.
-- [ ] T081 [US6] Test `[V:H]`: in `e2e/tests/workspace-recovery.spec.ts`, a recovery-code sign-in
+- [X] T081 [US6] Test `[V:H]`: in `e2e/tests/workspace-recovery.spec.ts`, a recovery-code sign-in
   forces enrollment, and the code then fails. Sign-up, provisioning and reset routes all return 404.
 
 ---

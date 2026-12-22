@@ -473,10 +473,12 @@ export interface components {
       revokedSessions: number;
     };
     /** @enum {string} */
-    SecondFactorNext: 'workspace';
+    SecondFactorNext: 'workspace' | 'enroll';
     SecondFactorRequest: {
       /** @description Six digits from the authenticator. */
-      code: string;
+      code?: string | null;
+      /** @description Or one recovery code (FR-021), which gives an enrollment session. */
+      recoveryCode?: string | null;
     };
     SecondFactorResponse: {
       next: components['schemas']['SecondFactorNext'];

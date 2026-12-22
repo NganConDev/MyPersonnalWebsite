@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner SET failed_attempts = 7, next_attempt_at = now() + interval '30 seconds'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1ed2e15419cf31abc562372795ce3137c8d0919083eed7f5369d7769ad878bd4"
+}

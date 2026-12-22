@@ -2,7 +2,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 
 import { Icon } from '@/features/design-system/icons';
-import { message, type Message } from '@/features/workspace/auth-flow';
+import { message, signInUrl, type Message } from '@/features/workspace/auth-flow';
 import { Alert, AlertSlot } from '@/features/workspace/components/Alert';
 import { AuthLayout } from '@/features/workspace/components/AuthLayout';
 import { OtpField, PasswordField, TextField } from '@/features/workspace/components/fields';
@@ -42,10 +42,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   const next = safeReturnPath(typeof sp.next === 'string' ? sp.next : null);
   const wait = Number(typeof sp.wait === 'string' ? sp.wait : 1) || 1;
   let m = message(sp.m);
-  let step: 'password' | 'code' = sp.step === 'code' ? 'code' : 'password';
+  let step: 'password' | 'code' | 'recovery' =
+    sp.step === 'code' ? 'code' : sp.step === 'recovery' ? 'recovery' : 'password';
   let csrf = '';
 
-  if (step === 'code') {
+  if (step !== 'password') {
     const r = await forward(apiBase(), 'GET', '/auth/challenge', incomingFrom(h));
     const token = (r.body as { csrfToken?: unknown } | null)?.csrfToken;
     if (r.status === 200 && typeof token === 'string') {
@@ -65,8 +66,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
   return (
     <AuthLayout lang={lang} t={t} zone={zone}>
       <div className="ws-authhead">
-        <h1>{step === 'code' ? t.codeTitle : t.signInTitle}</h1>
-        <p className="ws-sub">{step === 'code' ? t.codeIntro : t.signInIntro}</p>
+        <h1>{step === 'password' ? t.signInTitle : t.codeTitle}</h1>
+        <p className="ws-sub">
+          {step === 'password' ? t.signInIntro : step === 'code' ? t.codeIntro : t.recoveryHint}
+        </p>
       </div>
       <Notice m={m} wait={wait} t={t} />
       {step === 'password' ? (
@@ -99,9 +102,31 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
         <form className="ws-form" method="post" action="/workspace/sign-in/code">
           <input type="hidden" name="csrf" value={csrf} />
           <input type="hidden" name="next" value={next} />
-          <OtpField id="code" label={t.code} required autoFocus invalid={m === 'failed'} />
+          {step === 'code' ? (
+            <OtpField id="code" label={t.code} required autoFocus invalid={m === 'failed'} />
+          ) : (
+            <TextField
+              id="recoveryCode"
+              label={t.recoveryCode}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              required
+              maxLength={29}
+              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+              autoFocus
+              invalid={m === 'failed'}
+            />
+          )}
           <SubmitButton label={t.verify} pending={t.verifying} loader={loader} />
           <p className="ws-links">
+            <Link
+              className="ws-link"
+              href={signInUrl({ step: step === 'code' ? 'recovery' : 'code', next })}
+              prefetch={false}
+            >
+              {step === 'code' ? t.useRecovery : t.useCode}
+            </Link>
             <Link className="ws-link" href="/workspace/sign-in" prefetch={false}>
               {t.startOver}
             </Link>

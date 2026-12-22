@@ -459,7 +459,11 @@ async fn challenge_view(
 #[serde(rename_all = "camelCase")]
 pub struct SecondFactorRequest {
     /// Six digits from the authenticator.
-    pub code: String,
+    #[serde(default)]
+    pub code: Option<String>,
+    /// Or one recovery code (FR-021), which gives an enrollment session.
+    #[serde(default, rename = "recoveryCode")]
+    pub recovery_code: Option<String>,
 }
 
 impl std::fmt::Debug for SecondFactorRequest {
@@ -472,6 +476,8 @@ impl std::fmt::Debug for SecondFactorRequest {
 #[serde(rename_all = "snake_case")]
 pub enum SecondFactorNext {
     Workspace,
+    /// Signed in with a recovery code: set up a new authenticator first.
+    Enroll,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -519,6 +525,9 @@ async fn second_factor(
     if let Err(why) = extract::check_csrf(&headers, &state.identity.site_origin, &found.csrf_hash) {
         return Err(refuse_csrf(&state, &client, why).await);
     }
+    if body.code.is_some() == body.recovery_code.is_some() {
+        return Err(ApiError::BadRequest);
+    }
     if !found.usable {
         if found.expired {
             let event = Event::new(EventType::ChallengeExpired, Outcome::Failure)
@@ -538,39 +547,76 @@ async fn second_factor(
         return Err(ApiError::AuthFailed);
     };
 
-    let accepted = match totp::stored(&state.pool, owner.id, totp::State::Verified)
-        .await
-        .map_err(internal("totp lookup"))?
-    {
-        None => None,
-        Some(stored) => {
-            let secret = match totp::open(
-                &state.identity.totp_key,
-                owner.id,
-                &stored.secret_ciphertext,
-                &stored.nonce,
-                &stored.key_id,
-            ) {
-                Ok(s) => s,
-                Err(_) => {
-                    // Fail closed (R18): a wrong key or tampered row never verifies.
-                    let event = Event::new(EventType::TotpDecryptFailed, Outcome::Failure)
-                        .client(&client.source, &client.browser);
-                    events::record_or_log(&state.pool, &event).await;
-                    return Err(ApiError::AuthFailed);
+    // A six-digit code, or a recovery code (FR-021): proof of the second factor.
+    let proof = match &body.recovery_code {
+        None => {
+            let code = body.code.as_deref().unwrap_or("");
+            let accepted = match totp::stored(&state.pool, owner.id, totp::State::Verified)
+                .await
+                .map_err(internal("totp lookup"))?
+            {
+                None => None,
+                Some(stored) => {
+                    let secret = match totp::open(
+                        &state.identity.totp_key,
+                        owner.id,
+                        &stored.secret_ciphertext,
+                        &stored.nonce,
+                        &stored.key_id,
+                    ) {
+                        Ok(s) => s,
+                        Err(_) => {
+                            // Fail closed (R18): a wrong key or tampered row never verifies.
+                            let event = Event::new(EventType::TotpDecryptFailed, Outcome::Failure)
+                                .client(&client.source, &client.browser);
+                            events::record_or_log(&state.pool, &event).await;
+                            return Err(ApiError::AuthFailed);
+                        }
+                    };
+                    let now = time::OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
+                    totp::check(&secret, code, now)
                 }
             };
-            let now = time::OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
-            totp::check(&secret, &body.code, now)
+
+            Proof::Code(accepted)
         }
+        Some(raw) => {
+            // The same Argon2 work whether or not the lookup exists (FR-004).
+            let presented = recovery::parse(raw);
+            let candidate = match &presented {
+                Some(p) => recovery::find_unused(&state.pool, owner.id, &p.lookup)
+                    .await
+                    .map_err(internal("recovery lookup"))?,
+                None => None,
+            };
+            let secret = presented.map(|p| p.secret).unwrap_or_default();
+            let stored = candidate.as_ref().map(|c| c.secret_hash.clone());
+            let verdict = match state.identity.hasher.verify(secret, stored).await {
+                Ok(v) => v,
+                Err(password::Saturated) => return Err(busy(&state, &client).await),
+            };
+            Proof::Recovery(match (verdict, candidate) {
+                (password::Verification::Match { .. }, Some(c)) => Some(c.id),
+                _ => None,
+            })
+        }
+    };
+    let by_recovery = matches!(proof, Proof::Recovery(_));
+    let step = if by_recovery {
+        Step::RecoveryCode
+    } else {
+        Step::SecondFactor
     };
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    let fresh = match accepted {
-        Some(step) => totp::use_step(&mut *tx, owner.id, totp::State::Verified, step)
+    let fresh = match proof {
+        Proof::Code(Some(at)) => totp::use_step(&mut *tx, owner.id, totp::State::Verified, at)
             .await
             .map_err(internal("totp step"))?,
-        None => false,
+        Proof::Recovery(Some(id)) => recovery::mark_used(&mut *tx, id)
+            .await
+            .map_err(internal("recovery redeem"))?,
+        _ => false,
     };
     if !fresh
         || !challenge::consume(&mut *tx, found.id)
@@ -578,13 +624,7 @@ async fn second_factor(
             .map_err(internal("challenge consume"))?
     {
         tx.rollback().await.map_err(internal("rollback"))?;
-        let err = fail(
-            &state,
-            &client,
-            EventType::PasswordVerifiedCodeFailed,
-            Step::SecondFactor,
-        )
-        .await;
+        let err = fail(&state, &client, EventType::PasswordVerifiedCodeFailed, step).await;
         if attempt >= throttle::CHALLENGE_ATTEMPTS {
             let event = Event::new(EventType::ChallengeExhausted, Outcome::Failure)
                 .client(&client.source, &client.browser);
@@ -592,15 +632,20 @@ async fn second_factor(
         }
         return Err(err);
     }
-    let issued = sessions::create(
-        &mut *tx,
-        owner.id,
-        Level::Full,
-        &client.source,
-        &client.browser,
-    )
-    .await
-    .map_err(|e| ApiError::internal("session create", e))?;
+    // FR-027: a recovery code gives an enrollment session only, and every other session ends.
+    let level = if by_recovery {
+        Level::Enrollment
+    } else {
+        Level::Full
+    };
+    let issued = sessions::create(&mut *tx, owner.id, level, &client.source, &client.browser)
+        .await
+        .map_err(|e| ApiError::internal("session create", e))?;
+    if by_recovery {
+        sessions::revoke_others(&mut *tx, issued.id, EndReason::RecoveryUsed)
+            .await
+            .map_err(internal("revoke others"))?;
+    }
     owner::record_success(&mut *tx)
         .await
         .map_err(internal("account success"))?;
@@ -611,12 +656,27 @@ async fn second_factor(
         .session(issued.id)
         .client(&client.source, &client.browser)
         .details(Details {
-            step: Some(Step::SecondFactor),
+            step: Some(step),
             ..Details::default()
         });
     events::record(&mut *tx, &event)
         .await
         .map_err(internal("event"))?;
+    if by_recovery {
+        let left = recovery::remaining(&mut *tx, owner.id)
+            .await
+            .map_err(internal("recovery remaining"))?;
+        let event = Event::new(EventType::RecoveryCodeUsed, Outcome::Success)
+            .session(issued.id)
+            .client(&client.source, &client.browser)
+            .details(Details {
+                recovery_codes_remaining: Some(left),
+                ..Details::default()
+            });
+        events::record(&mut *tx, &event)
+            .await
+            .map_err(internal("event"))?;
+    }
     tx.commit().await.map_err(internal("commit"))?;
 
     let cookies = AppendHeaders([
@@ -628,9 +688,19 @@ async fn second_factor(
         set_cookie(sessions::clear_cookie(CookieKind::Challenge, secure)),
     ]);
     let body = SecondFactorResponse {
-        next: SecondFactorNext::Workspace,
+        next: if by_recovery {
+            SecondFactorNext::Enroll
+        } else {
+            SecondFactorNext::Workspace
+        },
     };
     Ok((cookies, Json(body)).into_response())
+}
+
+/// The second factor presented: a TOTP step that matched, or the recovery code row that did.
+enum Proof {
+    Code(Option<u64>),
+    Recovery(Option<uuid::Uuid>),
 }
 
 // --- POST /auth/sign-out --------------------------------------------------------------------------

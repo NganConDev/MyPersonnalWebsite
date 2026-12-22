@@ -1525,15 +1525,18 @@
       },
       "SecondFactorNext": {
         "type": "string",
-        "enum": ["workspace"]
+        "enum": ["workspace", "enroll"]
       },
       "SecondFactorRequest": {
         "type": "object",
-        "required": ["code"],
         "properties": {
           "code": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "Six digits from the authenticator."
+          },
+          "recoveryCode": {
+            "type": ["string", "null"],
+            "description": "Or one recovery code (FR-021), which gives an enrollment session."
           }
         }
       },

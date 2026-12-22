@@ -80,3 +80,20 @@ test('sign-out always ends on the sign-in page unless the API refused the reques
   assert.equal(afterSignOut(r(401)), '/workspace/sign-in?m=signedOut');
   assert.equal(afterSignOut(r(403)), '/workspace');
 });
+
+test('a recovery-code sign-in goes to enrollment; its failures stay on the recovery step', () => {
+  const ok = {
+    status: 200,
+    body: { next: 'enroll' },
+    setCookies: [],
+    retryAfter: null,
+    unavailable: false,
+  };
+  assert.equal(afterCode(ok as never, null, 'recovery'), '/workspace/enroll');
+  const bad = { status: 401, body: null, setCookies: [], retryAfter: null, unavailable: false };
+  assert.equal(
+    afterCode(bad as never, null, 'recovery'),
+    '/workspace/sign-in?step=recovery&m=failed',
+  );
+  assert.equal(afterCode(bad as never, null), '/workspace/sign-in?step=code&m=failed');
+});

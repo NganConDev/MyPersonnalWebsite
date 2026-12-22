@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO recovery_codes (id, owner_id, lookup, secret_hash, batch_id, created_at)\n         VALUES ($1, $2, 'ABCD', '$argon2id$v=19$m=8,t=1,p=1$c2FsdHNhbHQ$aGFzaA', $3, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "267575997f17e2fb85d542c82de4943bbd7bc2d0daaaabde1408e2912075b0cb"
+}

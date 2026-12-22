@@ -37,6 +37,7 @@ export const en = {
   useRecovery: 'Use a recovery code',
   recoveryCode: 'Recovery code',
   useCode: 'Use an authenticator code',
+  recoveryHint: 'Enter one of your saved recovery codes. You’ll set up a new authenticator next.',
   startOver: 'Start over',
   failed: 'Those details didn’t work. Try again.',
   rateLimited: 'Too many attempts. Try again in {minutes} minutes.',

@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help release-check env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
+.PHONY: help release-check env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check branch
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -134,6 +134,9 @@ perf: ## p95 latency of status endpoints (quickstart workload); needs make prod-
 	    node scripts/perf-summary.mjs "$$out" $(PERF_P95_MS); \
 	  done; \
 	done
+
+branch: ## New branch from origin/main: make branch TYPE=feat ID=004 NAME=auth-workspace (docs/git-workflow.md)
+	@node scripts/branch-name-cli.mjs $(TYPE) $(ID) $(NAME) --create
 
 ACTIONLINT_IMAGE := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 ci-lint: ## Lint GitHub Actions workflows (actionlint + shellcheck, in a container)

@@ -52,4 +52,7 @@ export const vi: Record<keyof typeof en, string> = {
   continue: 'Tiếp tục',
   mvpIntro:
     'Đăng nhập, phiên và ứng dụng xác thực đã hoạt động. Phần còn lại của không gian làm việc sẽ có trong các bước tiếp theo của Feature 004.',
+  signedOut: 'Bạn đã đăng xuất.',
+  signedInSince: 'Đăng nhập từ',
+  sessionEnds: 'Phiên kết thúc lúc',
 };

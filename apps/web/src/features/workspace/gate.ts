@@ -8,6 +8,10 @@ export const WORKSPACE = '/workspace';
 export const SIGN_IN = '/workspace/sign-in';
 export const ENROLL = '/workspace/enroll';
 
+/** Request header carrying the pre-sign-in token from `proxy.ts` to the sign-in page. The proxy
+ * always removes a client-sent value first. */
+export const SIGN_IN_CSRF_HEADER = 'x-nnk-sign-in-csrf';
+
 /** Session cookie name (contracts/auth-api.md § Cookies). */
 export function sessionCookieName(production: boolean): string {
   return production ? '__Host-nnk_session' : 'nnk_session';

@@ -22,6 +22,8 @@ export type Forwarded = {
   /** Raw `Set-Cookie` values, unchanged. */
   setCookies: string[];
   retryAfter: string | null;
+  /** The `X-CSRF-Token` response header (only `GET /auth/csrf` sends one). */
+  csrfToken: string | null;
   body: unknown;
 };
 
@@ -64,7 +66,14 @@ export async function forward(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    return { status: 0, unavailable: true, setCookies: [], retryAfter: null, body: null };
+    return {
+      status: 0,
+      unavailable: true,
+      setCookies: [],
+      retryAfter: null,
+      csrfToken: null,
+      body: null,
+    };
   }
   const type = response.headers.get('content-type') ?? '';
   let parsed: unknown = null;
@@ -80,6 +89,7 @@ export async function forward(
     unavailable: false,
     setCookies: response.headers.getSetCookie(),
     retryAfter: response.headers.get('retry-after'),
+    csrfToken: response.headers.get('x-csrf-token'),
     body: parsed,
   };
 }

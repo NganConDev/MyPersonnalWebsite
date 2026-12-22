@@ -50,4 +50,7 @@ export const en = {
   continue: 'Continue',
   mvpIntro:
     'Sign-in, sessions and the authenticator work. The rest of the workspace arrives in the next steps of Feature 004.',
+  signedOut: 'You signed out.',
+  signedInSince: 'Signed in since',
+  sessionEnds: 'Session ends',
 } as const;

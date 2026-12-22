@@ -199,6 +199,12 @@ with its own pool.
 
 ## Phase 4: US1 — Owner signs in and out (P1) 🎯 MVP, with US2
 
+> **Implementation note (2026-12-22)**: the MVP needs two pieces scheduled in US6. Enrollment
+> verify issues recovery codes, so the `recovery_codes` table (T077) and code generation and
+> hashing (from T078) land with T057. Local testing needs provisioning, so `owner create` (from
+> T079, with its T076 cases) lands before the MVP checkpoint. `owner reset` and the recovery
+> sign-in path stay in US6.
+
 **Independent test**: sign in with password and code, reach the Overview, sign out, and find the
 old cookie refused.
 

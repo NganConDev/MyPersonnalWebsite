@@ -145,7 +145,7 @@ Commit `feat(web): add icons to public navigation, actions and facts`.
   their persistence and routing; remove the wide-only tooltip options and the 1,200–1,439 px
   exception from `tokens.css`.
 - [X] T026 [US4] Update DESIGN.md (Masthead, Icons, Text reductions) and record the change.
-- [ ] T027 Regenerate both visual suites, review every diff, run the performance harness, one full
+- [X] T027 Regenerate both visual suites, review every diff, run the performance harness, one full
   `make check`, and update `acceptance.md`.
 
 ## Phase 7: Owner-gated (not blocking)

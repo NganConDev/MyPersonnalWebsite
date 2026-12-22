@@ -13,13 +13,17 @@ Host: macOS 13.7.5, Intel Core i5-1038NG7. Chrome 159.0.8154.112, Node 24.24.0, 
 | US1-2 Phone masthead shows the compact form without scrolling | Pass | `brand.spec.ts` at 390 px: mark only, name visually hidden but still in the accessible name. Visual references at 390 px. No horizontal overflow at 320 px (`design-system.spec.ts`, enlarged text) |
 | US1-3 Dark theme mark | Pass, with a note | The mark is the approved gradient in both themes; geometry is identical because there is one file. Median contrast is 5.04:1 on the light canvas and 3.38:1 on the dark canvas. The darkest stops reach 2.21:1 on dark; logos are exempt from WCAG contrast, and the name beside the mark carries the identity |
 | US1-4 Tab, bookmark, home screen and link preview icons | Pass for tab, bookmark and home screen | `icon.png` (32), `apple-icon.png` (180), manifest icons 192, 512 and maskable 512, all from the monogram (`brand.spec.ts`). The share image for link previews waits for `SITE_URL` (Feature 003, D-items) |
-| US2-1 Each FR-006 action has its icon and a visible label | Pass | `portfolio-icons.spec.ts` (8 tests). Icon-only controls are the copy button and the wide theme options only, as `inventory.ts` `iconOnly` lists |
-| US2-2 Icon-only controls show a tooltip on hover and focus | Pass | `portfolio-icons.spec.ts`: tooltip on hover and on keyboard focus, hidden by Escape, same text as the accessible name |
+| US2-1 Each FR-006 action has its icon and a visible label | Pass | `portfolio-icons.spec.ts` (8 tests). Since US4 the only icon-only control is the copy button (`inventory.ts` `iconOnly`); theme options show their names |
+| US2-2 Icon-only controls show a tooltip on hover and focus | Pass | The copy button's tooltip on hover and focus, hidden by Escape, same text as its accessible name (`portfolio-contact`, `portfolio-icons`) |
 | US2-3 Decorative icons are not read | Pass | Every icon is `aria-hidden="true"` and `focusable="false"` (`Icon`); axe reports no violations |
 | US2-4 External links are marked | Pass | Profile links and footer profiles carry the External icon and hidden text "(external site)" / "(trang bên ngoài)" |
 | US2-5 One icon per concept across pages | Pass | `icons.test.ts`: one Lucide name per concept, and `paths.json` holds exactly the inventory |
 | US3-1 DESIGN.md tells a developer which icon and rule to use | Pass | DESIGN.md "Brand", "Icons", "Icon inventory" and "Text reductions"; `icons.test.ts` fails if the table and the inventory disagree |
-| US3-2 Preview shows the logo variants and the icon set in both themes | Pass | `/en/dev/design-system`: full logo on the light and dark canvases and all 25 icons. Screenshots in the Feature 002 visual references |
+| US3-2 Preview shows the logo variants and the icon set in both themes | Pass | `/en/dev/design-system`: full logo on the light and dark canvases and all 26 icons. Screenshots in the Feature 002 visual references |
+| US4-1 Language is a compact EN/VI dropdown that keeps route, query and fragment | Pass | `portfolio-icons.spec.ts` dropdown tests at 390 and 1,440 px, en and vi; `portfolio-shell` and `design-system` language tests keep the location and the saved choice |
+| US4-2 Appearance is one dropdown with Light, Dark and System | Pass | Same tests: choosing Dark applies it and the button shows it; persistence, first paint and the System hint are unchanged (`design-system`, `design-system-gate`) |
+| US4-3 Keyboard, focus restoration, Escape and screen-reader labels | Pass (automated); screen reader pending (TC03) | Enter opens; Tab reaches options; Escape closes and returns focus without closing the compact menu; a press outside or focus moving out closes; one open at a time; names "Language: English, EN" and "Appearance: Light"; axe clean |
+| US4-4 320 px to desktop | Pass | No horizontal scroll at 320, 390, 768, 1,024 and 1,440 px (`portfolio-a11y`, `design-system`); without JavaScript the language links show inline and work |
 
 ## Success criteria
 
@@ -86,6 +90,9 @@ This is lab interaction latency: the slowest event while opening the compact men
 and closing it, at 4× CPU. It stands in for INP and is not real-user INP. INP needs field data,
 which arrives with Insights (009).
 
+- After the dropdowns (`ed77ff8`), the measured interaction opens the menu, opens the appearance
+  dropdown and chooses Dark: pass, no violations. Input 128–184 ms on every route; LCP 476–836 ms;
+  CLS 0. The host load rose to 18 during the run.
 - Harness run on the build before `1b296df`, host load average 10 falling to 8: pass. Medians
   136–184 ms on every route; LCP medians 636–724 ms; CLS 0.
 - Harness runs on `1b296df`, host load average 8–19: over 200 ms on most routes, including the
@@ -139,24 +146,29 @@ a heavily loaded run: its logo mark differed from every later render by resampli
 pixels, all inside the mark). It was recaptured and matches on repeated runs (`eeb93e9`).
 
 After the masthead fit change (`0d2fc8a`), the 32 references at 1,440 px were rechecked without
-updating and match; the rule applies only between 1,200 and 1,439 px, which no reference covers.
+updating and match.
+
+After the dropdowns, both suites were regenerated again (`6fd0c8e`): 64 of 64 and 25 of 25. Every
+diff was reviewed. Portfolio pages change only in the masthead band (y 17–61 at 1,440 px); the
+compact menu reference shows the two dropdowns on one row; the preview adds the Expand icon to the
+inventory. Review found that the palette specimen's options had lost their 16 px top margin; fixed
+in `ed77ff8` and the references recaptured.
 
 ## Masthead fit with the owner's name
 
-With "Nguyễn Nam Khánh", the desktop masthead fits on one row from 1,200 px (`0d2fc8a`). Between
-1,200 and 1,439 px its gaps tighten from 24 to 16 px and the language group hides its decorative
-icon; the language names stay visible. Phone layouts and 1,440 px and wider are unchanged. The
-narrowest case, English at 1,200 px, has about 11 px to spare. `portfolio-icons.spec.ts` injects
-the full name and checks one row and no horizontal scroll at 1,200, 1,280 and 1,439 px in both
-languages.
+With "Nguyễn Nam Khánh", the desktop masthead fits on one row from 1,200 px with standard gaps.
+The dropdowns replaced the 1,200–1,439 px spacing exception from `0d2fc8a`: at 1,200 px the
+items take 946 px (en) and 947 px (vi) of the 1,104 px row before gaps, and the two dropdowns
+take 231–237 px. `portfolio-icons.spec.ts` injects the full name and checks one row and no
+horizontal scroll at 1,200, 1,280 and 1,439 px in both languages.
 
 ## Gates
 
 | Gate | Result |
 | --- | --- |
-| Unit tests (`pnpm --filter web test`) | 55 of 55 pass at `1528f0a` |
-| `make check` | Full run passes at `1528f0a` (exit 0), including `format:check`. The AI tooling files that failed Prettier earlier are now formatted and committed (`baed167`) |
-| Dev e2e | Full suite: 121 passed, 99 skipped (production-only and opt-in suites) at `1b296df`. After the later changes: `portfolio-icons`, `brand`, `portfolio-shell` and `design-system` specs, 38 + 28 tests, all pass |
+| Unit tests (`pnpm --filter web test`) | 55 of 55 pass at `6fd0c8e` |
+| `make check` | Full run passes at `6fd0c8e` (exit 0), including `format:check`, `icons:check`, lint, types, unit and Rust tests |
+| Dev e2e | Full suite: 121 passed, 99 skipped (production-only and opt-in suites) at `1b296df`. After the dropdowns: `portfolio-icons`, `portfolio-shell`, `portfolio-a11y`, `brand`, `design-system` and `design-system-gate`, 79 tests, all pass |
 | Production e2e (`make prod-up`, `make trust`, `make e2e-prod`) | 19 passed, 201 skipped (dev-only suites), over verified TLS at `https://localhost:8443`, at `1b296df` |
 
 ## Safeguards
@@ -173,4 +185,5 @@ languages.
 - TC01: review `apps/web/src/brand/generated/sheet.png` at 16, 32 and 48 px. At 16 px the
   monogram's diagonals merge; FR-005 allows an alternate mark only after this review.
 - TC02: SC-001 moderated check.
-- TC03: screen-reader pass for SC-007.
+- TC03: screen-reader pass for SC-007, including the language and appearance dropdowns
+  (VoiceOver and TalkBack: name, value, expanded state, option list).

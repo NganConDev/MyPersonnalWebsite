@@ -11,13 +11,20 @@
 		X-Frame-Options "DENY"
 	}
 
+	# Client address (Feature 004 R6): Caddy is the only ingress. X-Forwarded-For is replaced with
+	# the TCP peer, never appended, and no trusted_proxies are configured, so a client cannot
+	# extend the chain. The API trusts the header only from the edge network.
 	handle /api/* {
 		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
-		reverse_proxy api:8080
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 
 	# HTML responses carry a per-request nonce CSP set by the web app.
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 }

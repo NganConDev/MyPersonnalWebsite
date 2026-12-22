@@ -1,6 +1,12 @@
 import { previewEnabled, previewOrigin } from './features/design-system/access';
 import { localized } from './features/design-system/locales/location';
 import { cookieName, readPreference } from './features/design-system/preferences';
+import {
+  WORKSPACE_HEADERS,
+  isWorkspacePath,
+  missingCookieRedirect,
+  sessionCookieName,
+} from './features/workspace/gate';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -34,10 +40,20 @@ export function proxy(request: NextRequest) {
   requestHeaders.set('Content-Security-Policy', csp);
 
   const path = request.nextUrl.pathname;
+  const workspace = isWorkspacePath(path);
+  // Feature 004: a fast redirect when the session cookie is missing. Not a security check: the
+  // workspace layout asks Rust (`GET /auth/session`) on every render.
+  const toSignIn = missingCookieRedirect(
+    path,
+    request.nextUrl.search,
+    request.cookies.has(sessionCookieName(isProd)),
+  );
   const entry = path === '/dev/design-system';
   const preview = entry || /^\/(en|vi)\/dev\/design-system$/.test(path);
   let response: NextResponse;
-  if (path === '/') {
+  if (toSignIn) {
+    response = NextResponse.redirect(new URL(toSignIn, request.url), 303);
+  } else if (path === '/') {
     // Feature 003 R1: the saved language picks the home page. Personalized by cookie, so it is
     // private, never stored, and varies by cookie for any cache in between.
     const lang = readPreference(
@@ -66,6 +82,10 @@ export function proxy(request: NextRequest) {
     response = NextResponse.next({ request: { headers: requestHeaders } });
   }
   if (preview) response.headers.set('Cache-Control', 'private, no-store');
+  // Feature 004 R19: private, never cached, never indexed, including redirects.
+  if (workspace) {
+    for (const [k, v] of Object.entries(WORKSPACE_HEADERS)) response.headers.set(k, v);
+  }
   response.headers.set('Content-Security-Policy', csp);
   return response;
 }
@@ -77,6 +97,9 @@ export const config = {
     '/dev/design-system',
     '/en/dev/design-system',
     '/vi/dev/design-system',
+    // Always, including prefetches: workspace responses must never be cacheable.
+    '/workspace',
+    '/workspace/:path*',
     {
       source: '/((?!api|media/|_next/static|_next/image|favicon.ico).*)',
       missing: [

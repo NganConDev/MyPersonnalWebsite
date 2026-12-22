@@ -164,10 +164,10 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
 - [ ] T029 In `infra/caddy/common.caddy`, set `header_up X-Forwarded-For {remote_host}` on both
   proxies, with no `trusted_proxies`. Keep the `api` and `web` ports unpublished in
   `infra/compose.prod.yaml`.
-- [ ] T030 [P] Test (neg) `[V:F]`: in `apps/web/src/features/workspace/forward.test.ts`, the
+- [X] T030 [P] Test (neg) `[V:F]`: in `apps/web/src/features/workspace/forward.test.ts`, the
   forwarder relays `Set-Cookie` byte for byte, drops a missing `Origin` (never fills one in), strips
   client `X-Forwarded-*`, uses `cache: 'no-store'`, and never reads cookie values.
-- [ ] T031 Impl: `apps/web/src/features/workspace/forward.ts`, server-only, on
+- [X] T031 Impl: `apps/web/src/features/workspace/forward.ts`, server-only, on
   `@platform/api-client`.
 - [ ] T032 [P] Test (neg) `[V:C]`: in `e2e/tests/workspace-headers.spec.ts`, every `/workspace/*`
   response has `Cache-Control: private, no-store`, `Vary: Cookie` and

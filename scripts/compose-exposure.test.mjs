@@ -23,6 +23,10 @@ const good = () => ({
       networks: { data: null, edge: null },
       environment: { DATABASE_URL: 'postgres://platform_app:y@db:5432/platform' },
     },
+    migrate: {
+      networks: { data: null },
+      environment: { MIGRATION_DATABASE_URL: 'postgres://platform_migrator:z@db:5432/platform' },
+    },
     web: { networks: { edge: null }, environment: { APP_ENV: 'production' } },
     caddy: { networks: { edge: null }, ports: [port(8080), port(8443)] },
   },
@@ -108,4 +112,26 @@ test('production mode rejects an HTTP site address and a non-production APP_ENV 
   const env = structuredClone(prod);
   env.services.web.environment.APP_ENV = 'development';
   assert.match(check(env, { production: true }).join(), /web APP_ENV/);
+});
+test('Feature 004: the api never connects as, or holds the secrets of, the migrator', () => {
+  const same = good();
+  same.services.migrate.environment.MIGRATION_DATABASE_URL =
+    'postgres://platform_app:y@db:5432/platform';
+  assert.match(check(same).join(), /api connects as the migrator/);
+  const leak = good();
+  leak.services.api.environment.MIGRATION_DATABASE_URL = 'postgres://platform_migrator:z@db/p';
+  assert.match(check(leak).join(), /api receives migrator variable/);
+  const boot = good();
+  boot.services.migrate.environment.MIGRATION_DATABASE_URL = 'postgres://platform:x@db/p';
+  const problems = check(boot).join();
+  assert.match(problems, /migrate connects as the bootstrap/);
+  assert.doesNotMatch(problems, /:x@/, 'never echo credentials');
+});
+test('Feature 004: migrate stays on the data network and web gets no TOTP key', () => {
+  const c = good();
+  c.services.migrate.networks.edge = null;
+  assert.match(check(c).join(), /migrate networks/);
+  const w = good();
+  w.services.web.environment.TOTP_ENCRYPTION_KEY = 'k';
+  assert.match(check(w).join(), /web receives database variable TOTP_ENCRYPTION_KEY/);
 });

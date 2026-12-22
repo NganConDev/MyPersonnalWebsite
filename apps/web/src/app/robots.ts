@@ -6,7 +6,7 @@ import { isIndexable, origin } from '@/features/portfolio/seo/server';
 export default async function robots(): Promise<MetadataRoute.Robots> {
   if (!isIndexable()) return { rules: { userAgent: '*', disallow: '/' } };
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/dev/', '/status', '/api/'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/dev/', '/status', '/api/', '/workspace'] },
     sitemap: `${await origin()}/sitemap.xml`,
   };
 }

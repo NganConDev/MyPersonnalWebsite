@@ -1,0 +1,56 @@
+/**
+ * Workspace routing facts shared by `proxy.ts`, the layout and the sign-in page (research R14,
+ * R19). The proxy redirect is only a fast path; the authoritative check is `GET /auth/session`
+ * in the workspace layout, and Rust decides every request.
+ */
+
+export const WORKSPACE = '/workspace';
+export const SIGN_IN = '/workspace/sign-in';
+export const ENROLL = '/workspace/enroll';
+
+/** Session cookie name (contracts/auth-api.md § Cookies). */
+export function sessionCookieName(production: boolean): string {
+  return production ? '__Host-nnk_session' : 'nnk_session';
+}
+
+export function isWorkspacePath(path: string): boolean {
+  return path === WORKSPACE || path.startsWith(`${WORKSPACE}/`);
+}
+
+/** Pages that work without a session. */
+export function isPublicWorkspacePath(path: string): boolean {
+  return path === SIGN_IN;
+}
+
+/** Headers on every workspace response (R19). */
+export const WORKSPACE_HEADERS: Record<string, string> = {
+  'Cache-Control': 'private, no-store',
+  Vary: 'Cookie',
+  'X-Robots-Tag': 'noindex, nofollow',
+};
+
+/**
+ * A safe return path: same-origin, under /workspace, no scheme, host, backslash or control
+ * character. Anything else becomes the Overview.
+ */
+export function safeReturnPath(candidate: string | null | undefined): string {
+  if (!candidate) return WORKSPACE;
+  if (!candidate.startsWith('/') || candidate.startsWith('//')) return WORKSPACE;
+  if (/[\\\u0000-\u001f\u007f]/.test(candidate)) return WORKSPACE;
+  let url: URL;
+  try {
+    url = new URL(candidate, 'http://workspace.invalid');
+  } catch {
+    return WORKSPACE;
+  }
+  if (url.origin !== 'http://workspace.invalid') return WORKSPACE;
+  if (!isWorkspacePath(url.pathname) || url.pathname === SIGN_IN) return WORKSPACE;
+  return url.pathname + url.search;
+}
+
+/** The fast-path redirect for a request without a session cookie, or null to continue. */
+export function missingCookieRedirect(path: string, search: string, hasCookie: boolean) {
+  if (!isWorkspacePath(path) || isPublicWorkspacePath(path) || hasCookie) return null;
+  const next = safeReturnPath(path + search);
+  return next === WORKSPACE ? SIGN_IN : `${SIGN_IN}?next=${encodeURIComponent(next)}`;
+}

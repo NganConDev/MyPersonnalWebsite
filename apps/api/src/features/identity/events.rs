@@ -1,1 +1,251 @@
-//! See specs/004-auth-workspace/plan.md § Architecture.
+//! Security events (FR-028–FR-032, research R13): append-only for the runtime role. Details are
+//! typed with closed value sets, so no field can carry a password, code, token, key or user input.
+
+use serde::Serialize;
+use uuid::Uuid;
+
+use super::extract::CsrfFailure;
+
+/// data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, utoipa::ToSchema)]
+#[sqlx(type_name = "security_event_type", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum EventType {
+    SignInSucceeded,
+    PasswordFailed,
+    CodeFailed,
+    PasswordVerifiedCodeFailed,
+    ChallengeExpired,
+    ChallengeExhausted,
+    RateLimited,
+    SignedOut,
+    SessionRevoked,
+    OtherSessionsRevoked,
+    SessionExpired,
+    EnrollmentStarted,
+    EnrollmentCompleted,
+    AuthenticatorReplaced,
+    RecoveryCodesRegenerated,
+    RecoveryCodeUsed,
+    ReauthSucceeded,
+    ReauthFailed,
+    PasswordChanged,
+    CsrfRejected,
+    OwnerProvisioned,
+    OperatorPasswordReset,
+    OperatorSecondFactorReset,
+    TotpDecryptFailed,
+    HashCapacityExceeded,
+    ThrottleCleared,
+    RetentionPurge,
+}
+
+impl EventType {
+    pub const ALL: [Self; 27] = [
+        Self::SignInSucceeded,
+        Self::PasswordFailed,
+        Self::CodeFailed,
+        Self::PasswordVerifiedCodeFailed,
+        Self::ChallengeExpired,
+        Self::ChallengeExhausted,
+        Self::RateLimited,
+        Self::SignedOut,
+        Self::SessionRevoked,
+        Self::OtherSessionsRevoked,
+        Self::SessionExpired,
+        Self::EnrollmentStarted,
+        Self::EnrollmentCompleted,
+        Self::AuthenticatorReplaced,
+        Self::RecoveryCodesRegenerated,
+        Self::RecoveryCodeUsed,
+        Self::ReauthSucceeded,
+        Self::ReauthFailed,
+        Self::PasswordChanged,
+        Self::CsrfRejected,
+        Self::OwnerProvisioned,
+        Self::OperatorPasswordReset,
+        Self::OperatorSecondFactorReset,
+        Self::TotpDecryptFailed,
+        Self::HashCapacityExceeded,
+        Self::ThrottleCleared,
+        Self::RetentionPurge,
+    ];
+}
+
+/// data-model.md `security_events.outcome`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, utoipa::ToSchema)]
+#[sqlx(type_name = "security_event_outcome", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Success,
+    Failure,
+    Info,
+}
+
+/// Which throttle stopped an attempt (R6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ThrottleScope {
+    Source,
+    Account,
+    Ceiling,
+}
+
+/// Which step an event refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Step {
+    SignIn,
+    SecondFactor,
+    RecoveryCode,
+    Enrollment,
+    Reauthentication,
+}
+
+/// data-model.md `security_events.details`: every field is a number or a closed enum.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Details {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_secs: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<ThrottleScope>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<Step>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub csrf: Option<CsrfFailure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recovery_codes_remaining: Option<i64>,
+}
+
+/// One event to record. `source` is the validated client address and `browser` the summary.
+#[derive(Debug, Clone)]
+pub struct Event {
+    pub kind: EventType,
+    pub outcome: Outcome,
+    pub session_id: Option<Uuid>,
+    pub source: Option<String>,
+    pub browser: Option<String>,
+    pub details: Details,
+}
+
+impl Event {
+    pub fn new(kind: EventType, outcome: Outcome) -> Self {
+        Self {
+            kind,
+            outcome,
+            session_id: None,
+            source: None,
+            browser: None,
+            details: Details::default(),
+        }
+    }
+
+    pub fn session(mut self, id: Uuid) -> Self {
+        self.session_id = Some(id);
+        self
+    }
+
+    pub fn client(mut self, source: &str, browser: &str) -> Self {
+        self.source = Some(truncate(source));
+        self.browser = Some(truncate(browser));
+        self
+    }
+
+    pub fn details(mut self, details: Details) -> Self {
+        self.details = details;
+        self
+    }
+}
+
+/// The data-model limit for `source` and `browser`.
+fn truncate(s: &str) -> String {
+    s.chars().take(64).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Values that must never appear in a serialized event (US7 scenario 2).
+    const SECRETS: [&str; 6] = [
+        "correct horse battery staple",            // a password
+        "492039",                                  // a TOTP code
+        "JBSWY3DPEHPK3PXP",                        // a setup key
+        "ABCD-EFGH-JKMN-PQRS-TVWX",                // a recovery code
+        "q1w2e3r4t5y6u7i8o9p0a1s2d3f4g5h6j7k8l9z", // a token
+        "postgres://",                             // a connection string
+    ];
+
+    fn every_detail() -> Details {
+        Details {
+            count: Some(42),
+            retry_after_secs: Some(60),
+            scope: Some(ThrottleScope::Ceiling),
+            step: Some(Step::RecoveryCode),
+            csrf: Some(CsrfFailure::ForeignOrigin),
+            recovery_codes_remaining: Some(9),
+        }
+    }
+
+    // T025 [V:A]
+    #[test]
+    fn every_event_serializes_without_secrets() {
+        for kind in EventType::ALL {
+            for outcome in [Outcome::Success, Outcome::Failure, Outcome::Info] {
+                let event = Event::new(kind, outcome)
+                    .client("203.0.113.9", "Firefox on Windows")
+                    .details(every_detail());
+                let json = serde_json::json!({
+                    "type": event.kind,
+                    "outcome": event.outcome,
+                    "source": event.source,
+                    "browser": event.browser,
+                    "details": event.details,
+                })
+                .to_string();
+                for secret in SECRETS {
+                    assert!(!json.contains(secret), "{kind:?}: {json}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn details_hold_only_numbers_and_closed_values() {
+        let value = serde_json::to_value(every_detail()).unwrap();
+        let obj = value.as_object().unwrap();
+        let mut keys: Vec<_> = obj.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "count",
+                "csrf",
+                "recoveryCodesRemaining",
+                "retryAfterSecs",
+                "scope",
+                "step"
+            ]
+        );
+        for (k, v) in obj {
+            let closed = v.is_number()
+                || v.as_str().is_some_and(|s| {
+                    s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') && s.len() <= 32
+                });
+            assert!(closed, "{k}: {v}");
+        }
+        assert_eq!(serde_json::to_string(&Details::default()).unwrap(), "{}");
+    }
+
+    #[test]
+    fn client_fields_are_truncated_to_the_column_limit() {
+        let e = Event::new(EventType::SignedOut, Outcome::Success)
+            .client(&"9".repeat(100), &"b".repeat(100));
+        assert_eq!(e.source.unwrap().chars().count(), 64);
+        assert_eq!(e.browser.unwrap().chars().count(), 64);
+    }
+}

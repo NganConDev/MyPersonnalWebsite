@@ -128,15 +128,15 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
 
 ### 2d. Shared security primitives (after 2c)
 
-- [ ] T022 [P] Test (neg) `[V:A]`: tokens in `apps/api/src/features/identity/sessions.rs` are 32
+- [X] T022 [P] Test (neg) `[V:A]`: tokens in `apps/api/src/features/identity/sessions.rs` are 32
   bytes from the OS random source; only the SHA-256 hash is stored (DM `sessions.token_hash`,
   `sessions.csrf_hash`); comparison is constant-time.
-- [ ] T023 [P] Test (neg) `[V:A,C]`: client address in `apps/api/src/features/identity/extract.rs`:
+- [X] T023 [P] Test (neg) `[V:A,C]`: client address in `apps/api/src/features/identity/extract.rs`:
   - one `X-Forwarded-For` from a trusted peer is used;
   - from an untrusted peer the header is ignored;
   - several or malformed values from a trusted peer are refused;
   - IPv6 is reduced to its /64.
-- [ ] T024 [P] Test (neg) `[V:C]`: the CSRF and Origin guard in
+- [X] T024 [P] Test (neg) `[V:C]`: the CSRF and Origin guard in
   `apps/api/src/features/identity/extract.rs` refuses each of these:
   - a missing or wrong token;
   - another session's token;
@@ -144,7 +144,7 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
   - `Sec-Fetch-Site` other than `same-origin`.
 
   It returns `403 #csrf` and a `csrf_rejected` event.
-- [ ] T025 [P] Test `[V:A]`: in `apps/api/src/features/identity/events.rs`, every event variant
+- [X] T025 [P] Test `[V:A]`: in `apps/api/src/features/identity/events.rs`, every event variant
   serializes without a secret, and the scanner finds none of the known secret values.
 - [ ] T026 Impl: the token helpers, client-address resolver, CSRF and Origin guard, and the
   `Session<Level>` extractor (`challenge`, `enrollment`, `full`, `recent`) in
@@ -204,17 +204,17 @@ old cookie refused.
 
 Tests first:
 
-- [ ] T036 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/password.rs`:
+- [X] T036 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/password.rs`:
   - 11 characters is refused, 12 and 128 accepted, and 129 refused without hashing;
   - common passwords are refused case-insensitively;
   - input is NFC-normalized;
   - Argon2id runs with m = 19 MiB, t = 2, p = 1, and a hash is upgraded when the parameters change.
-- [ ] T037 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/totp.rs`:
+- [X] T037 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/totp.rs`:
   - steps −1, 0 and +1 are accepted and ±2 refused;
   - the AEAD round-trips;
   - a tampered ciphertext, wrong key, unknown key id or wrong owner in the associated data each
     fail closed.
-- [ ] T038 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/throttle.rs`, the gap
+- [X] T038 [P] [US1] Test (neg) `[V:A]`: in `apps/api/src/features/identity/throttle.rs`, the gap
   sequence, the 60-second cap, the 100-failure ceiling within 24 hours, and the source window.
 - [ ] T039 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_signin.rs`:
   - an unknown user, wrong password, wrong code, reused code, earlier step or expired challenge each

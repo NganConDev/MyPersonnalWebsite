@@ -38,6 +38,8 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/auth/session"), enrollment),
         // The owner here has a verified authenticator, so a full session must be recent.
         (("post", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
+        // Allowed means "not refused": with no pending secret it answers 404, never a denial.
+        (("get", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
         (("post", "/auth/totp/enrollment/verify"), &[Enrollment, Recent][..]),
     ])
 }

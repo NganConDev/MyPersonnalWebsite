@@ -49,6 +49,10 @@ async fn enrollment_issues_a_key_verifies_it_rotates_to_full_and_gives_ten_codes
     assert_eq!(r.headers["cache-control"], "no-store");
     let e = r.json();
     let key = e["setupKey"].as_str().unwrap().to_owned();
+    let view = b.request("GET", "/auth/totp/enrollment", None, None).await;
+    assert_eq!(view.status, StatusCode::OK);
+    assert_eq!(view.json()["setupKey"], e["setupKey"], "the page can show it again after a redirect");
+    assert_eq!(view.headers["cache-control"], "no-store");
     assert!(e["otpauthUri"].as_str().unwrap().starts_with("otpauth://totp/"));
     let size = e["qr"]["size"].as_u64().unwrap();
     assert_eq!(e["qr"]["modules"].as_str().unwrap().len() as u64, size * size);
@@ -99,6 +103,7 @@ async fn a_pending_secret_expires_after_10_minutes(admin: PgPool) {
     let r = b.request("POST", "/auth/totp/enrollment", None, Some(&csrf)).await;
     let secret = decode_key(r.json()["setupKey"].as_str().unwrap());
     sqlx::query!("UPDATE owner_totp SET created_at = now() - interval '11 minutes'").execute(&admin).await.unwrap();
+    assert_eq!(b.request("GET", "/auth/totp/enrollment", None, None).await.status, StatusCode::NOT_FOUND);
     let code = totp::code_at(&secret, now()).unwrap();
     let r = b.request("POST", "/auth/totp/enrollment/verify", Some(json!({ "code": code })), Some(&csrf)).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);

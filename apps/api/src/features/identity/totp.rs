@@ -235,6 +235,31 @@ pub async fn stored(
     .await
 }
 
+/// The pending secret and when it expires (10 minutes after it was created).
+pub async fn pending(
+    pool: &sqlx::PgPool,
+    owner_id: Uuid,
+) -> Result<Option<(Stored, time::OffsetDateTime)>, sqlx::Error> {
+    let row = sqlx::query!(
+        r#"SELECT secret_ciphertext, nonce, key_id, created_at + interval '10 minutes' AS "expires!"
+           FROM owner_totp
+           WHERE owner_id = $1 AND state = 'pending' AND created_at > now() - interval '10 minutes'"#,
+        owner_id,
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.map(|r| {
+        (
+            Stored {
+                secret_ciphertext: r.secret_ciphertext,
+                nonce: r.nonce,
+                key_id: r.key_id,
+            },
+            r.expires,
+        )
+    }))
+}
+
 pub async fn has_verified(pool: &sqlx::PgPool, owner_id: Uuid) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM owner_totp WHERE owner_id = $1 AND state = 'verified')

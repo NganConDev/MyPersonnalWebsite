@@ -33,7 +33,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(second_factor))
         .routes(routes!(sign_out))
         .routes(routes!(session))
-        .routes(routes!(enrollment_start))
+        .routes(routes!(enrollment_view, enrollment_start))
         .routes(routes!(enrollment_verify))
 }
 
@@ -618,6 +618,53 @@ async fn enrollment_owner(
         <level::Recent as extract::Requirement>::check(&session.live, time::OffsetDateTime::now_utc())?;
     }
     Ok((owner_id, verified))
+}
+
+/// The pending authenticator, so the enrollment page can show it after a redirect.
+#[utoipa::path(
+    get,
+    path = "/totp/enrollment",
+    operation_id = "getTotpEnrollment",
+    tag = "auth",
+    responses(
+        (status = 200, description = "The pending authenticator", body = TotpEnrollment),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Reauthentication required", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No pending authenticator (none started, or it expired)", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn enrollment_view(
+    State(state): State<AppState>,
+    session: Session<level::Enrollment>,
+) -> Result<Json<TotpEnrollment>, ApiError> {
+    let (owner_id, _) = enrollment_owner(&state, &session).await?;
+    let Some((stored, expires_at)) = totp::pending(&state.pool, owner_id)
+        .await
+        .map_err(internal("totp lookup"))?
+    else {
+        return Err(ApiError::NotFound);
+    };
+    let secret = totp::open(
+        &state.identity.totp_key,
+        owner_id,
+        &stored.secret_ciphertext,
+        &stored.nonce,
+        &stored.key_id,
+    )
+    .map_err(|_| ApiError::NotFound)?;
+    let username = owner::username(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    let uri = totp::otpauth_uri(&secret, &username);
+    let qr = totp::qr(&uri).ok_or_else(|| ApiError::internal("totp qr", NoQr))?;
+    Ok(Json(TotpEnrollment {
+        setup_key: totp::setup_key(&secret),
+        otpauth_uri: uri,
+        qr,
+        expires_at,
+    }))
 }
 
 /// Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes.

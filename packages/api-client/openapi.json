@@ -365,6 +365,63 @@
       }
     },
     "/auth/totp/enrollment": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "The pending authenticator, so the enrollment page can show it after a redirect.",
+        "operationId": "getTotpEnrollment",
+        "responses": {
+          "200": {
+            "description": "The pending authenticator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnrollment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending authenticator (none started, or it expired)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": ["auth"],
         "summary": "Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes.",

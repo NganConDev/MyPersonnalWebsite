@@ -1,21 +1,24 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 const subscribe = () => () => {};
 
-/** Shows or hides the password in the field `target`. Rendered only once hydrated, so a page
- * without JavaScript never shows a control that does nothing. */
+/** Icon-only show/hide for the password field `target` (W7). Rendered only once hydrated, so a
+ * page without JavaScript never shows a control that does nothing. */
 export function PasswordToggle({
   target,
   show,
   hide,
+  showIcon,
+  hideIcon,
 }: {
   target: string;
   show: string;
   hide: string;
+  showIcon: ReactNode;
+  hideIcon: ReactNode;
 }) {
-  // False during server rendering and before hydration, true afterwards.
   const ready = useSyncExternalStore(
     subscribe,
     () => true,
@@ -26,9 +29,11 @@ export function PasswordToggle({
   return (
     <button
       type="button"
-      className="ws-toggle text-link"
+      className="ws-eye"
       aria-controls={target}
       aria-pressed={visible}
+      aria-label={visible ? hide : show}
+      title={visible ? hide : show}
       onClick={() => {
         const input = document.getElementById(target);
         if (input instanceof HTMLInputElement) {
@@ -38,7 +43,7 @@ export function PasswordToggle({
         }
       }}
     >
-      {visible ? hide : show}
+      {visible ? hideIcon : showIcon}
     </button>
   );
 }

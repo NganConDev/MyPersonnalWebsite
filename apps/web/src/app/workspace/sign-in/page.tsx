@@ -3,6 +3,8 @@ import Link from 'next/link';
 
 import { Icon } from '@/features/design-system/icons';
 import { message, type Message } from '@/features/workspace/auth-flow';
+import { Alert, AlertSlot } from '@/features/workspace/components/Alert';
+import { AuthLayout } from '@/features/workspace/components/AuthLayout';
 import { OtpField, PasswordField, TextField } from '@/features/workspace/components/fields';
 import { SubmitButton } from '@/features/workspace/components/SubmitButton';
 import { forward } from '@/features/workspace/forward';
@@ -14,7 +16,7 @@ export const metadata = { title: 'Sign in' };
 type Search = Promise<Record<string, string | string[] | undefined>>;
 
 function Notice({ m, wait, t }: { m: Message | null; wait: number; t: Copy }) {
-  if (!m) return <p className="ws-message" role="status" aria-live="polite" />;
+  if (!m) return <AlertSlot />;
   const text: Record<Message, string> = {
     failed: t.failed,
     rate: fill(t.rateLimited, { minutes: wait }),
@@ -24,15 +26,9 @@ function Notice({ m, wait, t }: { m: Message | null; wait: number; t: Copy }) {
     challenge: t.challengeExpired,
     signedOut: t.signedOut,
   };
-  const problem = m === 'failed' || m === 'rate' || m === 'busy' || m === 'unavailable';
-  return (
-    <p className="ws-message feedback" role={problem ? 'alert' : 'status'}>
-      <strong className={problem ? 'error with-icon' : 'info with-icon'}>
-        <Icon name={problem ? 'Failed' : 'Private'} />
-        {text[m]}
-      </strong>
-    </p>
-  );
+  const kind =
+    m === 'failed' || m === 'unavailable' ? 'error' : m === 'signedOut' ? 'info' : 'warning';
+  return <Alert kind={kind}>{text[m]}</Alert>;
 }
 
 /**
@@ -41,7 +37,7 @@ function Notice({ m, wait, t }: { m: Message | null; wait: number; t: Copy }) {
  */
 export default async function SignInPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
-  const { lang, t } = await workspaceCopy();
+  const { lang, t, zone } = await workspaceCopy();
   const h = await headers();
   const next = safeReturnPath(typeof sp.next === 'string' ? sp.next : null);
   const wait = Number(typeof sp.wait === 'string' ? sp.wait : 1) || 1;
@@ -65,54 +61,57 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
     if (!csrf) m = 'unavailable';
   }
 
+  const loader = <Icon name="Loading" />;
   return (
-    <div className="ws-auth" lang={lang}>
-      <div className="ws-auth-bar" />
-      <main className="ws-auth-main" id="main">
-        <span className="ws-mark" aria-hidden="true">
-          NNK
-        </span>
+    <AuthLayout lang={lang} t={t} zone={zone}>
+      <div className="ws-authhead">
         <h1>{step === 'code' ? t.codeTitle : t.signInTitle}</h1>
-        {step === 'password' && <p className="ws-intro">{t.signInIntro}</p>}
-        <Notice m={m} wait={wait} t={t} />
-        {step === 'password' ? (
-          <form className="ws-form" method="post" action="/workspace/sign-in/password">
-            <input type="hidden" name="csrf" value={csrf} />
-            <input type="hidden" name="next" value={next} />
-            <TextField
-              id="username"
-              label={t.username}
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              maxLength={32}
-            />
-            <PasswordField
-              id="password"
-              label={t.password}
-              show={t.showPassword}
-              hide={t.hidePassword}
-              autoComplete="current-password"
-              required
-              maxLength={128}
-            />
-            <SubmitButton label={t.signIn} pending={t.signingIn} />
-          </form>
-        ) : (
-          <form className="ws-form" method="post" action="/workspace/sign-in/code">
-            <input type="hidden" name="csrf" value={csrf} />
-            <input type="hidden" name="next" value={next} />
-            <OtpField id="code" label={t.code} required autoFocus />
-            <SubmitButton label={t.verify} pending={t.signingIn} />
-            <p className="ws-links">
-              <Link className="text-link" href="/workspace/sign-in" prefetch={false}>
-                {t.startOver}
-              </Link>
-            </p>
-          </form>
-        )}
-      </main>
-    </div>
+        <p className="ws-sub">{step === 'code' ? t.codeIntro : t.signInIntro}</p>
+      </div>
+      <Notice m={m} wait={wait} t={t} />
+      {step === 'password' ? (
+        <form className="ws-form" method="post" action="/workspace/sign-in/password">
+          <input type="hidden" name="csrf" value={csrf} />
+          <input type="hidden" name="next" value={next} />
+          <TextField
+            id="username"
+            label={t.username}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            maxLength={32}
+            invalid={m === 'failed'}
+          />
+          <PasswordField
+            id="password"
+            label={t.password}
+            show={t.showPassword}
+            hide={t.hidePassword}
+            autoComplete="current-password"
+            required
+            maxLength={128}
+            invalid={m === 'failed'}
+          />
+          <SubmitButton label={t.signIn} pending={t.signingIn} loader={loader} />
+        </form>
+      ) : (
+        <form className="ws-form" method="post" action="/workspace/sign-in/code">
+          <input type="hidden" name="csrf" value={csrf} />
+          <input type="hidden" name="next" value={next} />
+          <OtpField id="code" label={t.code} required autoFocus invalid={m === 'failed'} />
+          <SubmitButton label={t.verify} pending={t.verifying} loader={loader} />
+          <p className="ws-links">
+            <Link className="ws-link" href="/workspace/sign-in" prefetch={false}>
+              {t.startOver}
+            </Link>
+          </p>
+        </form>
+      )}
+      <p className="ws-foot">
+        <Icon name="Private" />
+        {t.privateArea}
+      </p>
+    </AuthLayout>
   );
 }

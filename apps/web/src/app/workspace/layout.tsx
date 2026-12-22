@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { initialAppearance } from '@/features/design-system/access';
+import { workspaceCopy } from '@/features/workspace/server';
 import '@/app/globals.css';
 import '@/features/design-system/tokens.css';
 import '@/features/workspace/workspace.css';
@@ -19,9 +21,11 @@ export const metadata: Metadata = {
  * check (`GET /auth/session`) runs in `(shell)/layout.tsx`; `proxy.ts` only redirects a missing
  * cookie.
  */
-export default function WorkspaceRootLayout({ children }: { children: ReactNode }) {
+export default async function WorkspaceRootLayout({ children }: { children: ReactNode }) {
+  const mode = await initialAppearance();
+  const { lang } = await workspaceCopy();
   return (
-    <html lang="en" className="ds">
+    <html lang={lang} data-mode={mode} className="ds">
       <body>{children}</body>
     </html>
   );

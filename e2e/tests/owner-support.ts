@@ -110,3 +110,9 @@ export async function enroll(page: Page): Promise<string> {
   await expect(page.getByRole('heading', { name: 'Save your recovery codes' })).toBeVisible();
   return key;
 }
+
+/** Sign out from the workspace through the account menu (a native disclosure). */
+export async function signOut(page: Page) {
+  await page.locator('.ws-account > summary').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+}

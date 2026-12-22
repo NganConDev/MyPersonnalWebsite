@@ -293,7 +293,7 @@ with Newer and Older links. No filters in 004.
 | **Alert / StatusPill** | New | Tinted feedback with icon and text |
 | **Stepper** | New | Two enrollment steps |
 | **ZonedTime** | New | `<time>` with the zone label (W5) |
-| **AccountMenu** | New, built on the dropdown | Username, session start, Account, Sign out |
+| **AccountMenu** | New, a native disclosure | Username, session start, Account (once it works), Back to website, Sign out; shows the name and works without JavaScript |
 | **TextField / PasswordField** | New | Label, hint, inline error, show/hide toggle |
 | **OtpField** | New | Six-digit code input, recovery-code variant |
 | **Enrollment** | New | QR, grouped setup key, verify, recovery-code sheet |

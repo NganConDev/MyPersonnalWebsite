@@ -348,41 +348,42 @@ Then implementation:
 Presentation only: authentication, CSRF, session, MFA and no-JavaScript behaviour stay as built and
 tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal §3–§8.
 
-- [ ] T093 [P] Test (neg): in `apps/web/src/features/workspace/time.test.ts`, `ZonedTime`
+- [X] T093 [P] Test (neg): in `apps/web/src/features/workspace/time.test.ts`, `ZonedTime`
   formatting: a valid IANA zone gives its short label ("GMT+7"); an invalid, empty or oversized
   `ws_tz` value falls back to UTC labelled "UTC"; the `<time datetime>` value is ISO UTC (FR-052).
   In `nav.test.ts`: only working modules are listed, the bottom bar appears only with three or more
   primary modules, and `ws_sidebar` accepts only `expanded`/`collapsed` (W3, W4).
-- [ ] T094 Impl: the workspace layer in `apps/web/src/features/workspace/workspace.css` (Chrome,
+- [X] T094 Impl: the workspace layer in `apps/web/src/features/workspace/workspace.css` (Chrome,
   Sunken, card and control shapes, alerts, pills, fields, stepper) on the shared tokens; the new
   icons in the inventory (`pnpm --filter web icons`, DESIGN.md table) (W1, W2, W7).
-- [ ] T095 Impl: `AuthLayout` (back link, compact dropdowns, centred card) and the refined sign-in,
+- [X] T095 Impl: `AuthLayout` (back link, compact dropdowns, centred card) and the refined sign-in,
   code, enrollment (two steps) and recovery-code screens; the password show/hide icon button;
   pending, error and info states; W8 copy in en and vi. No-JavaScript journeys unchanged (W6, W8).
-- [ ] T096 Impl: `ZonedTime` and `features/workspace/time.ts`; a small client script that stores
+- [X] T096 Impl: `ZonedTime` and `features/workspace/time.ts`; a small client script that stores
   the browser's zone in `ws_tz`, validated again on the server; the preference route
   `app/workspace/preferences/{sidebar,timezone}/route.ts` (same-origin POST, 303 back, safe return
   path) (W4, W5).
-- [ ] T097 Run the workspace e2e (T046, T059) and the headers spec against an isolated compose
+- [X] T097 Run the workspace e2e (T046, T059) and the headers spec against an isolated compose
   project with its own database volume; the owner's account is never reset.
 
 ## Phase 6: US3 — Workspace shell and real Overview (P1)
 
-- [ ] T060 [P] [US3] Test (neg): in `apps/web/src/features/workspace/overview-state.test.ts`, the
+- [X] T060 [P] [US3] Test (neg): in `apps/web/src/features/workspace/overview-state.test.ts`, the
   mapping to the states loading, healthy, degraded, unavailable and unknown:
   - degraded is tested for each reported reason: database unavailable, migrations pending, failed
     and incompatible;
   - an absent API is never a database outage;
   - an unparseable body is unknown;
   - earlier values are never current.
-- [ ] T061 [US3] Impl: `apps/web/src/features/workspace/overview-state.ts`, and the Overview page
+- [X] T061 [US3] Impl: `apps/web/src/features/workspace/overview-state.ts`, and the Overview page
   `apps/web/src/app/workspace/(shell)/page.tsx` with `HealthCard`s, the `SecurityPanel` (session
   data only), skeletons and refresh (UX1, FR-053).
-- [ ] T062 [US3] Impl: `WorkspaceShell` (collapsible `Sidebar`, `NavSheet`, `BottomBar` shown
+- [X] T062 [US3] Impl: `WorkspaceShell` (collapsible `Sidebar`, `NavSheet`, `BottomBar` shown
   with three or more working primary modules) and `AccountMenu` in
-  `apps/web/src/features/workspace/shell/`, reusing the 003A `Dropdown`, `Appearance` and
-  `LanguageSwitch` unchanged; collapsed items keep accessible names and tooltips (FR-042, FR-044,
-  W3, W4).
+  `apps/web/src/features/workspace/shell/`, reusing the 003A `Appearance` and `LanguageSwitch`
+  (which gains a `workspace` scope for `ws_language`); `AccountMenu` is a native disclosure, so
+  the signed-in name and Sign out work without JavaScript; collapsed items keep accessible names
+  and tooltips (FR-042, FR-044, W3, W4).
 - [ ] T063 [US3] Test infrastructure (test-only, isolated): `e2e/support/health-proxy.ts` forwards
   every request to the real API except `GET /health/*`, which it answers with the scripted state:
   - live and ready (healthy);

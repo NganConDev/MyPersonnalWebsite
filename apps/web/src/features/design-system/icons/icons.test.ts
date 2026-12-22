@@ -13,9 +13,16 @@ import { inventory, iconOnly } from './inventory.ts';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const entries = Object.entries(inventory);
 
+// The one documented exception (DESIGN.md: Icons, W7): `eye` means "reveal" for both the résumé's
+// View action and the password field's show control.
+const shared: Record<string, string[]> = { eye: ['ResumeView', 'ShowPassword'] };
+
 test('each concept has exactly one Lucide icon, and no icon stands for two concepts', () => {
-  const icons = entries.map(([, c]) => c.lucide);
-  assert.equal(new Set(icons).size, icons.length, icons.join(', '));
+  const owners = new Map<string, string[]>();
+  for (const [name, c] of entries) owners.set(c.lucide, [...(owners.get(c.lucide) ?? []), name]);
+  for (const [icon, names] of owners) {
+    if (names.length > 1) assert.deepEqual(names, shared[icon], `${icon}: ${names.join(', ')}`);
+  }
 });
 
 test('every label key exists in English and Vietnamese', () => {

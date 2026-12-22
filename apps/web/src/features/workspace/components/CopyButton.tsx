@@ -1,20 +1,27 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 
 const subscribe = () => () => {};
 
-/** Copies `text`. Shown only once hydrated and only where the clipboard is available. */
+/**
+ * Copies `text`. Shown only once hydrated and only where the clipboard is available. Icon-only
+ * (FR-008: Copy) keeps its name in `aria-label` and a tooltip; "Copied" is announced politely.
+ */
 export function CopyButton({
   text,
   label,
   copied,
-  className = 'action secondary',
+  icon,
+  done: doneIcon,
+  iconOnly = false,
 }: {
   text: string;
   label: string;
   copied: string;
-  className?: string;
+  icon?: ReactNode;
+  done?: ReactNode;
+  iconOnly?: boolean;
 }) {
   const ready = useSyncExternalStore(
     subscribe,
@@ -23,15 +30,25 @@ export function CopyButton({
   );
   const [done, setDone] = useState(false);
   if (!ready) return null;
+  const name = done ? copied : label;
   return (
     <button
       type="button"
-      className={className}
+      className={iconOnly ? 'ws-btn icon' : 'ws-btn secondary'}
+      aria-label={iconOnly ? name : undefined}
+      title={iconOnly ? name : undefined}
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => setDone(true));
       }}
     >
-      <span aria-live="polite">{done ? copied : label}</span>
+      {done ? doneIcon : icon}
+      {iconOnly ? (
+        <span className="sr-only" aria-live="polite">
+          {done ? copied : ''}
+        </span>
+      ) : (
+        <span aria-live="polite">{name}</span>
+      )}
     </button>
   );
 }

@@ -1,52 +1,72 @@
-import { currentSession, workspaceCopy } from '@/features/workspace/server';
+import { Suspense } from 'react';
+
+import { Icon } from '@/features/design-system/icons';
+import { Pill } from '@/features/workspace/components/Alert';
+import { ZonedTime } from '@/features/workspace/components/ZonedTime';
+import { HealthCards, HealthSkeleton } from '@/features/workspace/overview/Health';
+import { currentSession, fill, workspaceCopy } from '@/features/workspace/server';
 
 export const metadata = { title: 'Overview' };
 
-function when(iso: string, lang: 'en' | 'vi'): string {
-  return new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(iso));
-}
-
 /**
- * MVP Overview: who is signed in and how to sign out. The shell, health states and settings
- * pages arrive with US3–US7.
+ * Overview (design-proposal §5.2, FR-045, FR-053): live health from the API and this session's
+ * security facts. Nothing here is sample data; a module without an API is not shown.
  */
 export default async function OverviewPage() {
   const { session } = await currentSession();
-  const { lang, t } = await workspaceCopy();
+  const { lang, t, zone } = await workspaceCopy();
   if (!session) return null;
+  // The idle window as the API reports it: this request has just renewed the session.
+  const idle = Math.max(1, Math.round((Date.parse(session.idleExpiresAt) - Date.now()) / 60000));
   return (
-    <main className="ws-page" id="main" lang={lang}>
-      <h1>{t.overview}</h1>
-      <p className="ws-intro">{t.mvpIntro}</p>
-      <dl className="ws-rows">
-        <div>
-          <dt>{t.username}</dt>
-          <dd>{session.username}</dd>
+    <main className="ws-main" id="main">
+      <h1 className="ws-title">{t.overview}</h1>
+      <section className="ws-section" aria-labelledby="health-h">
+        <div className="ws-sectionhead">
+          <h2 id="health-h">{t.systemHealth}</h2>
+          <form method="get" action="/workspace">
+            <button type="submit" className="ws-btn ghost">
+              <Icon name="Refresh" />
+              {t.refresh}
+            </button>
+          </form>
         </div>
-        <div>
-          <dt>{t.signedInSince}</dt>
-          <dd>
-            <time dateTime={session.signedInAt}>{when(session.signedInAt, lang)}</time>
-          </dd>
+        <Suspense fallback={<HealthSkeleton t={t} />}>
+          <HealthCards t={t} lang={lang} zone={zone} />
+        </Suspense>
+      </section>
+      <section className="ws-section" aria-labelledby="security-h">
+        <div className="ws-sectionhead">
+          <h2 id="security-h">{t.accountSecurity}</h2>
         </div>
-        <div>
-          <dt>{t.sessionEnds}</dt>
-          <dd>
-            <time dateTime={session.absoluteExpiresAt}>
-              {when(session.absoluteExpiresAt, lang)}
-            </time>
-          </dd>
+        <div className="ws-card ws-panel">
+          <dl className="ws-rows">
+            <div>
+              <dt>{t.twoStep}</dt>
+              <dd>
+                <Pill kind="ok" icon="Healthy">
+                  {t.on}
+                </Pill>
+                <span className="ws-sub">{t.authenticatorApp}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{t.thisSession}</dt>
+              <dd>
+                {fill(t.signedInAt, { time: '' }).trim()}{' '}
+                <ZonedTime value={session.signedInAt} zone={zone} lang={lang} />
+              </dd>
+            </div>
+            <div>
+              <dt>{t.sessionEnds}</dt>
+              <dd>
+                <ZonedTime value={session.absoluteExpiresAt} zone={zone} lang={lang} />{' '}
+                <span className="ws-sub">{fill(t.orIdle, { minutes: idle })}</span>
+              </dd>
+            </div>
+          </dl>
         </div>
-      </dl>
-      <form method="post" action="/workspace/sign-out">
-        <input type="hidden" name="csrf" value={session.csrfToken} />
-        <button type="submit" className="action secondary">
-          {t.signOut}
-        </button>
-      </form>
+      </section>
     </main>
   );
 }

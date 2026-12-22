@@ -22,9 +22,17 @@ export function isWorkspacePath(path: string): boolean {
 }
 
 /** Pages that work without a session. */
+export const PREFERENCES = '/workspace/preferences';
+
 export function isPublicWorkspacePath(path: string): boolean {
-  // The sign-in page and its form relays (password, code) run before any session exists.
-  return path === SIGN_IN || path.startsWith(`${SIGN_IN}/`);
+  // The sign-in page and its form relays (password, code) run before any session exists, and so
+  // do the preference routes, which only set a UI cookie (ws_language, ws_sidebar).
+  return (
+    path === SIGN_IN ||
+    path.startsWith(`${SIGN_IN}/`) ||
+    path === PREFERENCES ||
+    path.startsWith(`${PREFERENCES}/`)
+  );
 }
 
 /** Headers on every workspace response (R19). */
@@ -50,6 +58,22 @@ export function safeReturnPath(candidate: string | null | undefined): string {
   }
   if (url.origin !== 'http://workspace.invalid') return WORKSPACE;
   if (!isWorkspacePath(url.pathname) || isPublicWorkspacePath(url.pathname)) return WORKSPACE;
+  return url.pathname + url.search;
+}
+
+/** Where a preference route returns: the same-origin workspace page it came from, sign-in
+ * included, never another preference route. */
+export function preferenceReturn(candidate: string | null | undefined): string {
+  if (!candidate || !candidate.startsWith('/') || candidate.startsWith('//')) return WORKSPACE;
+  if (/[\\\u0000-\u001f\u007f]/.test(candidate)) return WORKSPACE;
+  let url: URL;
+  try {
+    url = new URL(candidate, 'http://workspace.invalid');
+  } catch {
+    return WORKSPACE;
+  }
+  if (url.origin !== 'http://workspace.invalid' || !isWorkspacePath(url.pathname)) return WORKSPACE;
+  if (url.pathname === PREFERENCES || url.pathname.startsWith(`${PREFERENCES}/`)) return WORKSPACE;
   return url.pathname + url.search;
 }
 

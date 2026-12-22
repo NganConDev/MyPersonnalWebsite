@@ -6,6 +6,8 @@ const preferences = {
   appearance: { choices: modes, path: '/', cookie: 'ds_appearance' },
   // Feature 003 R4: the public site's language, separate from the preview's.
   site: { choices: languages, path: '/', cookie: 'site_language' },
+  // Feature 004 R14: the owner workspace's language, independent of the site's.
+  workspace: { choices: languages, path: '/workspace', cookie: 'ws_language' },
 };
 type Key = keyof typeof preferences;
 

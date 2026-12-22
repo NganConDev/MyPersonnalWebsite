@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { missingCookieRedirect, safeReturnPath, sessionCookieName } from './gate.ts';
+import {
+  missingCookieRedirect,
+  preferenceReturn,
+  safeReturnPath,
+  sessionCookieName,
+} from './gate.ts';
 
 test('only same-origin /workspace return paths are honoured', () => {
   assert.equal(safeReturnPath('/workspace/settings/sessions'), '/workspace/settings/sessions');
@@ -45,4 +50,26 @@ test('missing cookie redirects workspace pages to sign-in, keeping a safe next',
 test('cookie names follow the contract', () => {
   assert.equal(sessionCookieName(true), '__Host-nnk_session');
   assert.equal(sessionCookieName(false), 'nnk_session');
+});
+
+test('preference routes run without a session and return only to workspace pages', () => {
+  assert.equal(missingCookieRedirect('/workspace/preferences/language', '?lang=vi', false), null);
+  assert.equal(missingCookieRedirect('/workspace/preferences/sidebar', '', false), null);
+  assert.equal(
+    missingCookieRedirect('/workspace/preferencesx', '', false),
+    '/workspace/sign-in?next=%2Fworkspace%2Fpreferencesx',
+  );
+  assert.equal(preferenceReturn('/workspace/sign-in?step=code'), '/workspace/sign-in?step=code');
+  assert.equal(preferenceReturn('/workspace/settings/sessions'), '/workspace/settings/sessions');
+  for (const bad of [
+    null,
+    '',
+    'https://evil.test/workspace',
+    '//evil.test',
+    '/en',
+    '/workspace/preferences/language?lang=vi',
+    '/\\evil',
+  ]) {
+    assert.equal(preferenceReturn(bad), '/workspace', String(bad));
+  }
 });

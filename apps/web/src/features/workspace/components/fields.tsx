@@ -1,48 +1,92 @@
 import type { ComponentPropsWithoutRef } from 'react';
 
+import { Icon } from '@/features/design-system/icons';
+
 import { PasswordToggle } from './PasswordToggle';
 
-type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'name' | 'className'>;
+type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'name' | 'className'> & {
+  invalid?: boolean;
+  hint?: string;
+};
 
-/** A labelled text input (design-proposal §6). */
-export function TextField({ id, label, ...input }: { id: string; label: string } & InputProps) {
-  return (
-    <div className="ws-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} name={id} className="ws-input" {...input} />
-    </div>
-  );
+function cls(extra: string, invalid?: boolean) {
+  return `ws-input${extra}${invalid ? ' invalid' : ''}`;
 }
 
-/** A password input. The show/hide control appears only with JavaScript; without it the field
- * still works as a plain password field. */
-export function PasswordField({
+/** A labelled text input (DESIGN.md: Owner workspace, Controls). */
+export function TextField({
   id,
   label,
-  show,
-  hide,
+  invalid,
+  hint,
   ...input
-}: { id: string; label: string; show: string; hide: string } & InputProps) {
-  return (
-    <div className="ws-field">
-      <div className="ws-field-head">
-        <label htmlFor={id}>{label}</label>
-        <PasswordToggle target={id} show={show} hide={hide} />
-      </div>
-      <input id={id} name={id} type="password" className="ws-input" {...input} />
-    </div>
-  );
-}
-
-/** A 6-digit one-time code: numeric keyboard, one-time-code autofill. */
-export function OtpField({ id, label, ...input }: { id: string; label: string } & InputProps) {
+}: { id: string; label: string } & InputProps) {
   return (
     <div className="ws-field">
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
         name={id}
-        className="ws-input ws-otp"
+        className={cls('', invalid)}
+        aria-invalid={invalid || undefined}
+        {...input}
+      />
+      {hint && <p className="ws-hint">{hint}</p>}
+    </div>
+  );
+}
+
+/** A password input with an icon-only show/hide control (JavaScript only). */
+export function PasswordField({
+  id,
+  label,
+  show,
+  hide,
+  invalid,
+  hint,
+  ...input
+}: { id: string; label: string; show: string; hide: string } & InputProps) {
+  return (
+    <div className="ws-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="ws-control">
+        <input
+          id={id}
+          name={id}
+          type="password"
+          className={cls(' with-eye', invalid)}
+          aria-invalid={invalid || undefined}
+          {...input}
+        />
+        <PasswordToggle
+          target={id}
+          show={show}
+          hide={hide}
+          showIcon={<Icon name="ShowPassword" />}
+          hideIcon={<Icon name="HidePassword" />}
+        />
+      </div>
+      {hint && <p className="ws-hint">{hint}</p>}
+    </div>
+  );
+}
+
+/** A 6-digit one-time code: numeric keyboard, one-time-code autofill. */
+export function OtpField({
+  id,
+  label,
+  invalid,
+  hint,
+  ...input
+}: { id: string; label: string } & InputProps) {
+  return (
+    <div className="ws-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        name={id}
+        className={cls(' ws-otp', invalid)}
+        aria-invalid={invalid || undefined}
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="[0-9 ]{6,7}"
@@ -50,6 +94,7 @@ export function OtpField({ id, label, ...input }: { id: string; label: string } 
         spellCheck={false}
         {...input}
       />
+      {hint && <p className="ws-hint">{hint}</p>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   freshOwner,
   resetThrottles,
   signInPassword,
+  signOut,
 } from './owner-support.ts';
 
 test.skip(!enabled, 'needs E2E_OWNER_RESET=1 (resets the e2e owner of the running stack)');
@@ -20,6 +21,8 @@ let key = '';
 const GENERIC = 'Those details didn’t work. Try again.';
 
 test.beforeAll(async ({ browser }) => {
+  // Enrolling waits for an unused TOTP step, like every sign-in.
+  test.setTimeout(120_000);
   freshOwner();
   resetThrottles();
   const page = await browser.newPage();
@@ -44,6 +47,9 @@ test('only same-origin workspace return paths are honoured', async ({ page }) =>
   await expect(page.locator('input[name="next"]')).toHaveValue('/workspace');
   await signIn(page);
   await expect(page).toHaveURL(/\/workspace$/);
+  // Let any background refresh finish first: one still in flight after the cookies are cleared
+  // would load the sign-in page again and replace its pre-sign-in token.
+  await page.waitForLoadState('networkidle');
   await page.context().clearCookies();
   await page.goto('/workspace/settings');
   await expect(page).toHaveURL(/next=%2Fworkspace%2Fsettings/);
@@ -54,15 +60,15 @@ test('only same-origin workspace return paths are honoured', async ({ page }) =>
 test('every failure shows the same generic message', async ({ page }) => {
   await page.goto('/workspace/sign-in');
   await signInPassword(page, 'not-the-password-123');
-  await expect(page.getByRole('alert')).toHaveText(GENERIC);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(GENERIC);
   resetThrottles();
   await signInPassword(page, 'whatever-password-123', 'nobody.here');
-  await expect(page.getByRole('alert')).toHaveText(GENERIC);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(GENERIC);
   resetThrottles();
   await signInPassword(page);
   await page.getByLabel('Code').fill('000000');
   await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('alert')).toHaveText(GENERIC);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(GENERIC);
 });
 
 test.describe('without JavaScript', () => {
@@ -71,7 +77,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/workspace/sign-in');
     await signIn(page);
     await expect(page.getByText(USERNAME)).toBeVisible();
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signOut(page);
     await expect(page.getByText('You signed out.')).toBeVisible();
   });
 });
@@ -80,7 +86,7 @@ test('the back button after sign-out shows no workspace content', async ({ page 
   await page.goto('/workspace/sign-in');
   await signIn(page);
   await expect(page.getByText(USERNAME)).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signOut(page);
   await expect(page.getByText('You signed out.')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/workspace\/sign-in/);

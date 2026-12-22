@@ -211,6 +211,8 @@ check the wide layout for heading wrap and line length.
   never animated.
   - Size: 1.125 em beside body text and 1.25 em in the masthead.
   - Spacing: an 8 px gap to its label.
+- **One glyph, one meaning** — Each Lucide icon stands for one concept. The single exception is
+  `eye`, which means "reveal" for both the résumé's View action and the password show control.
 - **Labels** — Icons support text; they do not replace it.
   - Decorative icons are `aria-hidden`.
   - Primary navigation, Contact and Résumé always keep their text.

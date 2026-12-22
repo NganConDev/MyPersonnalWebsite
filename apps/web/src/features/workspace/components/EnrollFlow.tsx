@@ -1,30 +1,39 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState } from 'react';
-
-import { Icon } from '@/features/design-system/icons';
+import { useActionState, type ReactNode } from 'react';
 
 import { startEnrollment, verifyEnrollment, type VerifyState } from '../enroll-actions';
+import type { Copy as All } from '../server';
+import { Alert, AlertSlot } from './Alert';
 import { CopyButton } from './CopyButton';
 import { OtpField } from './fields';
 import { Qr } from './Qr';
 import { SubmitButton } from './SubmitButton';
 
-export type Pending = { setupKey: string; qr: { size: number; modules: string } };
+export type Pending = {
+  setupKey: string;
+  qr: { size: number; modules: string };
+  expiresAt?: string;
+};
 
-type Copy = Record<
+type Copy = Pick<
+  All,
   | 'enrollTitle'
   | 'enrollIntro'
-  | 'enrollStep'
+  | 'stepConnect'
+  | 'stepCodes'
+  | 'stepOf'
   | 'scanQr'
+  | 'appExamples'
   | 'cantScan'
   | 'setupKey'
+  | 'copy'
   | 'copied'
   | 'copyKey'
   | 'codeFromApp'
   | 'verify'
-  | 'signingIn'
+  | 'verifying'
   | 'failed'
   | 'rateLimited'
   | 'busy'
@@ -37,12 +46,31 @@ type Copy = Record<
   | 'savedCodes'
   | 'continue'
   | 'authenticatorReady'
-  | 'showKey',
-  string
+  | 'showKey'
 >;
 
-function step(t: Copy, n: number) {
-  return <p className="ws-step">{t.enrollStep.replace('{step}', String(n))}</p>;
+/** Two labelled steps (W6): the current one is named for assistive technology. */
+function Stepper({ t, at }: { t: Copy; at: 1 | 2 }) {
+  const steps = [t.stepConnect, t.stepCodes];
+  return (
+    <ol
+      className="ws-stepper"
+      aria-label={t.stepOf.replace('{step}', String(at)).replace('{total}', '2')}
+    >
+      {steps.map((label, i) => (
+        <li
+          key={label}
+          className={i + 1 < at ? 'done' : i + 1 === at ? 'current' : undefined}
+          aria-current={i + 1 === at ? 'step' : undefined}
+        >
+          <span className="ws-stepnum" aria-hidden="true">
+            {i + 1}
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function Problem({ state, t }: { state: VerifyState; t: Copy }) {
@@ -58,31 +86,43 @@ function Problem({ state, t }: { state: VerifyState; t: Copy }) {
             : state.status === 'expired'
               ? t.keyExpired
               : null;
-  if (!text) return <p className="ws-message" role="status" aria-live="polite" />;
+  if (!text) return <AlertSlot />;
   return (
-    <p className="ws-message feedback" role="alert">
-      <strong className="error with-icon">
-        <Icon name="Failed" />
-        {text}
-      </strong>
-    </p>
+    <Alert kind={state.status === 'expired' || state.status === 'rate' ? 'warning' : 'error'}>
+      {text}
+    </Alert>
+  );
+}
+
+function Head({ title, intro }: { title: string; intro?: string }) {
+  return (
+    <div className="ws-authhead">
+      <h1>{title}</h1>
+      {intro && <p className="ws-sub">{intro}</p>}
+    </div>
   );
 }
 
 /**
- * Enrollment steps (design-proposal §5.1a). Step 3, the recovery codes, exists only in the
- * verify action's response: reloading the page never shows them again.
+ * Enrollment (design-proposal §5.1a, W6): Connect app, then Save recovery codes. The codes exist
+ * only in the verify action's response: reloading the page never shows them again.
  */
 export function EnrollFlow({
   pending,
+  expires,
   finished,
   unavailable,
   t,
+  icons,
 }: {
   pending: Pending | null;
+  /** "Key expires at 14:12 GMT+7", zoned on the server. */
+  expires: string | null;
   finished: boolean;
   unavailable: boolean;
   t: Copy;
+  /** Server-rendered icons: loader, info, copy, check, download. */
+  icons: Record<'loader' | 'info' | 'copy' | 'check' | 'download', ReactNode>;
 }) {
   const [state, action] = useActionState(verifyEnrollment, { status: 'idle' });
 
@@ -90,9 +130,11 @@ export function EnrollFlow({
     const text = state.codes.join('\n') + '\n';
     return (
       <>
-        <h1>{t.recoveryTitle}</h1>
-        {step(t, 3)}
-        <p className="ws-intro">{t.recoveryIntro}</p>
+        <Stepper t={t} at={2} />
+        <Head title={t.recoveryTitle} />
+        <Alert kind="info" live={false}>
+          {t.recoveryIntro}
+        </Alert>
         <ol className="ws-codes">
           {state.codes.map((c) => (
             <li key={c}>
@@ -100,22 +142,29 @@ export function EnrollFlow({
             </li>
           ))}
         </ol>
-        <p className="ws-links">
-          <CopyButton text={text} label={t.copyCodes} copied={t.copied} />
+        <div className="ws-row">
+          <CopyButton
+            text={text}
+            label={t.copyCodes}
+            copied={t.copied}
+            icon={icons.copy}
+            done={icons.check}
+          />
           <a
-            className="action secondary"
+            className="ws-btn secondary"
             href={`data:text/plain;charset=utf-8,${encodeURIComponent(text)}`}
             download="nnk-recovery-codes.txt"
           >
+            {icons.download}
             {t.download}
           </a>
-        </p>
+        </div>
         <form className="ws-form" method="get" action="/workspace">
           <label className="ws-check">
             <input type="checkbox" required />
             <span>{t.savedCodes}</span>
           </label>
-          <button type="submit" className="action primary ws-submit">
+          <button type="submit" className="ws-btn primary full">
             {t.continue}
           </button>
         </form>
@@ -126,13 +175,11 @@ export function EnrollFlow({
   if (finished) {
     return (
       <>
-        <h1>{t.enrollTitle}</h1>
-        <p className="ws-intro">{t.authenticatorReady}</p>
-        <p>
-          <Link className="action primary" href="/workspace" prefetch={false}>
-            {t.continue}
-          </Link>
-        </p>
+        <Head title={t.enrollTitle} />
+        <Alert kind="info">{t.authenticatorReady}</Alert>
+        <Link className="ws-btn primary full" href="/workspace" prefetch={false}>
+          {t.continue}
+        </Link>
       </>
     );
   }
@@ -140,12 +187,11 @@ export function EnrollFlow({
   if (!pending) {
     return (
       <>
-        <h1>{t.enrollTitle}</h1>
-        {step(t, 1)}
-        <p className="ws-intro">{t.enrollIntro}</p>
+        <Stepper t={t} at={1} />
+        <Head title={t.enrollTitle} intro={t.enrollIntro} />
         <Problem state={unavailable ? { status: 'unavailable' } : state} t={t} />
         <form className="ws-form" action={startEnrollment}>
-          <SubmitButton label={t.showKey} pending={t.signingIn} />
+          <SubmitButton label={t.showKey} pending={t.verifying} loader={icons.loader} />
         </form>
       </>
     );
@@ -153,30 +199,40 @@ export function EnrollFlow({
 
   return (
     <>
-      <h1>{t.enrollTitle}</h1>
-      {step(t, 1)}
-      <p className="ws-intro">{t.enrollIntro}</p>
+      <Stepper t={t} at={1} />
+      <Head title={t.enrollTitle} intro={t.enrollIntro} />
       <div className="ws-scan">
-        <Qr size={pending.qr.size} modules={pending.qr.modules} />
-        <div className="ws-key">
-          <p>{t.scanQr}</p>
-          <p id="setup-key-label">{t.cantScan}</p>
-          <p>
-            <code className="ws-key-value" aria-labelledby="setup-key-label">
-              {pending.setupKey}
-            </code>
-          </p>
+        <div className="ws-qrframe">
+          <Qr size={pending.qr.size} modules={pending.qr.modules} />
+        </div>
+        <div className="ws-scantext">
+          <p className="ws-strong">{t.scanQr}</p>
+          <p className="ws-sub">{t.appExamples}</p>
+        </div>
+      </div>
+      <div className="ws-keybox">
+        <p className="ws-label" id="setup-key-label">
+          {t.cantScan}
+        </p>
+        <div className="ws-keyrow">
+          <code className="ws-key-value" aria-labelledby="setup-key-label">
+            {pending.setupKey}
+          </code>
           <CopyButton
             text={pending.setupKey.replace(/\s+/g, '')}
             label={t.copyKey}
             copied={t.copied}
+            icon={icons.copy}
+            done={icons.check}
+            iconOnly
           />
         </div>
+        {expires && <p className="ws-hint">{expires}</p>}
       </div>
       <Problem state={state} t={t} />
       <form className="ws-form" action={action}>
-        <OtpField id="code" label={t.codeFromApp} required />
-        <SubmitButton label={t.verify} pending={t.signingIn} />
+        <OtpField id="code" label={t.codeFromApp} required invalid={state.status === 'failed'} />
+        <SubmitButton label={t.verify} pending={t.verifying} loader={icons.loader} />
       </form>
     </>
   );

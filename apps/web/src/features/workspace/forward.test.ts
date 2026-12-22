@@ -120,9 +120,22 @@ test('an unreachable API is "unavailable", never a guess', async () => {
   assert.deepEqual(res.setCookies, []);
 });
 
-test('only API paths under /auth/ and /owner/ are forwarded', async () => {
+test('only /auth/, /owner/ and the two health checks are forwarded', async () => {
   const { fetchImpl } = stub(ok());
-  for (const path of ['/health/ready', '//evil.test/x', '/auth/../health/ready', 'http://x']) {
+  for (const path of ['/health/live', '/health/ready']) {
+    assert.equal(
+      (await forward('http://api:8080', 'GET', path, incoming(), { fetchImpl })).status,
+      200,
+    );
+  }
+  for (const path of [
+    '/health',
+    '/health/ready/x',
+    '/health/../auth/x',
+    '//evil.test/x',
+    '/auth/../health/ready',
+    'http://x',
+  ]) {
     await assert.rejects(
       forward('http://api:8080', 'GET', path, incoming(), { fetchImpl }),
       /forward path/,

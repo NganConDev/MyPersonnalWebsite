@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { forward, type Forwarded, type Incoming } from './forward.ts';
 import { en } from './locales/en.ts';
 import { vi } from './locales/vi.ts';
+import { TZ_COOKIE, UTC, validZone } from './time.ts';
 
 /** The API's internal origin (compose: http://api:8080). */
 export function apiBase(): string {
@@ -55,10 +56,13 @@ export const currentSession = cache(
 
 export type Copy = Record<keyof typeof en, string>;
 
-/** Workspace language from its own preference cookie (R14); English by default. */
-export async function workspaceCopy(): Promise<{ lang: 'en' | 'vi'; t: Copy }> {
-  const lang = (await cookies()).get('ws_language')?.value === 'vi' ? 'vi' : 'en';
-  return { lang, t: lang === 'vi' ? vi : en };
+/** Workspace language from its own preference cookie (R14); English by default. The zone is
+ * the validated `ws_tz` value, or UTC (FR-052). */
+export async function workspaceCopy(): Promise<{ lang: 'en' | 'vi'; t: Copy; zone: string }> {
+  const jar = await cookies();
+  const lang = jar.get('ws_language')?.value === 'vi' ? 'vi' : 'en';
+  const zone = validZone(decodeURIComponent(jar.get(TZ_COOKIE)?.value ?? '')) ?? UTC;
+  return { lang, t: lang === 'vi' ? vi : en, zone };
 }
 
 export function fill(template: string, values: Record<string, string | number>): string {

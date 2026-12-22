@@ -4,7 +4,10 @@ import type { ReactNode } from 'react';
 
 import { signInUrl } from '@/features/workspace/auth-flow';
 import { ENROLL } from '@/features/workspace/gate';
+import { Alert } from '@/features/workspace/components/Alert';
+import { AuthLayout } from '@/features/workspace/components/AuthLayout';
 import { currentSession, workspaceCopy } from '@/features/workspace/server';
+import { WorkspaceShell } from '@/features/workspace/shell/WorkspaceShell';
 
 /**
  * The authoritative check for every workspace page (T054, FR-017, FR-002, FR-009): Rust answers
@@ -16,11 +19,9 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   if (r.unavailable || r.status >= 500) {
     const { lang, t } = await workspaceCopy();
     return (
-      <main className="ws-page" id="main" lang={lang}>
-        <p className="feedback" role="alert">
-          <strong className="error">{t.unavailable}</strong>
-        </p>
-      </main>
+      <AuthLayout lang={lang} t={t}>
+        <Alert kind="error">{t.unavailable}</Alert>
+      </AuthLayout>
     );
   }
   if (!r.session) {
@@ -28,5 +29,10 @@ export default async function ShellLayout({ children }: { children: ReactNode })
     redirect(signInUrl({ m: 'expired', next: path }));
   }
   if (r.session.level !== 'full') redirect(ENROLL);
-  return children;
+  const { lang, t, zone } = await workspaceCopy();
+  return (
+    <WorkspaceShell session={r.session} lang={lang} t={t} zone={zone}>
+      {children}
+    </WorkspaceShell>
+  );
 }

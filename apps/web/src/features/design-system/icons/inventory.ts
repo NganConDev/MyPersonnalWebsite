@@ -12,7 +12,13 @@ export type Concept = {
 /**
  * FR-008: the only concepts that may appear without visible text.
  */
-export const iconOnly: string[] = ['Copy'];
+export const iconOnly: string[] = [
+  'Copy',
+  'ShowPassword',
+  'HidePassword',
+  'SidebarCollapse',
+  'SidebarExpand',
+];
 
 export const inventory = {
   Home: { lucide: 'house', label: 'visible', labelKey: 'portfolio.homeTitle' },
@@ -58,6 +64,20 @@ export const inventory = {
   Warning: { lucide: 'triangle-exclamation-point', label: 'visible', labelKey: 'ws.overview' },
   Private: { lucide: 'lock-keyhole', label: 'visible', labelKey: 'ws.privateArea' },
   RecoveryCodes: { lucide: 'life-buoy', label: 'visible', labelKey: 'ws.recoveryCode' },
+  ShowPassword: { lucide: 'eye', label: 'icon-only', labelKey: 'ws.showPassword' },
+  HidePassword: { lucide: 'eye-off', label: 'icon-only', labelKey: 'ws.hidePassword' },
+  SidebarCollapse: {
+    lucide: 'panel-left-close',
+    label: 'icon-only',
+    labelKey: 'ws.collapseSidebar',
+  },
+  SidebarExpand: { lucide: 'panel-left-open', label: 'icon-only', labelKey: 'ws.expandSidebar' },
+  Server: { lucide: 'server', label: 'visible', labelKey: 'ws.api' },
+  Database: { lucide: 'database', label: 'visible', labelKey: 'ws.database' },
+  Loading: { lucide: 'loader-circle', label: 'visible', labelKey: 'ws.signingIn' },
+  Time: { lucide: 'clock', label: 'visible', labelKey: 'ws.checkedAt' },
+  Info: { lucide: 'info', label: 'visible', labelKey: 'ws.recoveryIntro' },
+  Back: { lucide: 'arrow-left', label: 'visible', labelKey: 'ws.backToWebsite' },
 } as const satisfies Record<string, Concept>;
 
 export type IconName = keyof typeof inventory;

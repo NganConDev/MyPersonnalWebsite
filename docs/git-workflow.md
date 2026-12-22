@@ -46,8 +46,13 @@ Rules:
 Examples: `feat/004-auth-workspace`, `feat/006a-notification-center`, `fix/003a-masthead-fit`,
 `docs/git-workflow`, `ci/branch-protection`.
 
-Historical branches (`001-platform-foundation` to `003a-brand-and-icons`, `feat/DesignUI_UX`)
-keep their names. They are not renamed and their history is not rewritten.
+The merged historical feature branches take the convention's names without changing a commit:
+`feat/001-platform-foundation`, `feat/002-design-system`, `feat/003-public-portfolio` and
+`feat/003a-brand-and-icons`. On GitHub they are renamed with the native branch rename, which keeps
+their pull requests and redirects the old names; until then a local branch tracks its old remote
+name. A branch with an open pull request is not renamed. `feat/DesignUI_UX` carries no feature ID
+and no commits of its own (it points at the merge of pull request #3), so it is left for the owner
+to rename or delete. The `Branch` lines in older specs and plans record the name at the time.
 
 ## Starting work
 

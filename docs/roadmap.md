@@ -6,21 +6,34 @@ product context. This file holds sequence, structure and boundaries.
 
 ## 1. Roadmap
 
-| #        | Feature                                          | Depends on           | Delivers                                                                                                                                                               |
-| -------- | ------------------------------------------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 003      | Public Portfolio (built, awaiting owner content) | 002                  | Public pages, content checks, SEO                                                                                                                                      |
-| **003A** | **Brand and icons**                              | 003                  | NNK logo variants, favicon and app icons, Lucide icons on public pages                                                                                                 |
-| 004      | Owner authentication and workspace shell         | 003A, security gates | Sign-in, sessions, `/workspace` layout and navigation, audit log                                                                                                       |
-| 005      | Personal CMS and media                           | 004                  | Management of profile, experience, education, skills, projects, résumé and media; publishing states; publication safety. Portfolio content moves from files to the CMS |
-| 006      | Blog                                             | 005                  | Posts, rich content, images and video, categories, tags, publishing, its own view counting                                                                             |
-| 007      | Knowledge Library                                | 005                  | Documents, categories, viewer, downloads, its own view and download counting                                                                                           |
-| 008      | Activity Tracker                                 | 004                  | Daily logs, categories, heatmap, statistics, optional public aggregate heatmap, optional coding data from GitHub                                                       |
-| 009      | Insights                                         | 004, 006, 007        | One consolidated view of site analytics, content counts, API and database health, infrastructure figures and security events                                           |
-| 010      | Production deployment                            | 004, 009             | Domain, HTTPS, backups and verified restores, observability, the deployment procedure, production security review                                                      |
-| 011      | Monetization                                     | 006, 009, 010        | Configurable ad placements, off by default                                                                                                                             |
-| 012      | AI Prompt Library                                | 004, 009             | Prompts, versions, runs, models, tokens, cost, evaluations, comparisons                                                                                                |
+| #        | Feature                                          | Depends on           | Delivers                                                                                                                                                                                                     |
+| -------- | ------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 003      | Public Portfolio (built, awaiting owner content) | 002                  | Public pages, content checks, SEO                                                                                                                                                                            |
+| **003A** | **Brand and icons**                              | 003                  | NNK logo variants, favicon and app icons, Lucide icons on public pages                                                                                                                                       |
+| 004      | Owner authentication and workspace shell         | 003A, security gates | Sign-in, sessions, the owner workspace shell and navigation, audit log, and a basic Overview built on the existing health endpoints (live, ready)                                                            |
+| 005      | Personal CMS and media                           | 004                  | Management of profile, experience, education, skills, projects, résumé and media; publishing states; publication safety. Portfolio content moves from files to the CMS                                       |
+| 006      | Blog                                             | 005                  | Posts, rich content, images and video, categories, tags, publishing, its own view counting                                                                                                                   |
+| **006A** | **Notification Center**                          | 004, 006             | Public announcements of newly published content, a notification bell, unread state and history. Anonymous visitors keep read state in their own browser; owner notifications stay private and server-managed |
+| 007      | Knowledge Library                                | 005                  | Documents, categories, viewer, downloads, its own view and download counting                                                                                                                                 |
+| 008      | Activity Tracker                                 | 004                  | Daily logs, categories, heatmap, statistics, optional public aggregate heatmap, optional coding data from GitHub                                                                                             |
+| 009      | Insights                                         | 004, 006A, 007       | Analytics, API metrics, database monitoring, infrastructure monitoring and system alerts, integrated into the workspace and delivered through the Notification Center                                        |
+| 010      | Production deployment                            | 004, 009             | Domain, HTTPS, backups and verified restores, observability, the deployment procedure, production security review                                                                                            |
+| 011      | Monetization                                     | 006, 009, 010        | Configurable ad placements, off by default                                                                                                                                                                   |
+| 012      | AI Prompt Library                                | 004, 009             | Prompts, versions, runs, models, tokens, cost, evaluations, comparisons                                                                                                                                      |
 
-**Recommended order:** 003A → 004 → 005 → 006 → 007 → 008 → 009 → 010 → 011 → 012.
+**Recommended order:** 003A → 004 → 005 → 006 → 006A → 007 → 008 → 009 → 010 → 011 → 012.
+
+**Delivery model: vertical slices.** Each feature ships whole before the next starts, in this order:
+UI/UX design approval, database, Rust API, Next.js frontend, then end-to-end acceptance. A feature
+is not "done" with a screen and no data, or with an API nobody can reach.
+
+**Real or absent.** Navigation hides any feature that is not available yet. No screen ships
+placeholder or sample metrics, and no control ships without working behaviour. The Overview in 004
+shows only what the existing health endpoints report; later features add their own panels when
+they ship.
+
+- 006A follows 006 because the first public announcements are new posts. Owner notifications use
+  the same center from the start; 009 adds system alerts to it.
 
 - 008 can run in parallel after 004, because it needs no media.
 - 006 and 007 each count their own views and downloads. 009 reads those counts and adds site-wide analytics and monitoring, so counting is not built twice.
@@ -64,6 +77,7 @@ Public pages (in both `/en` and `/vi`):
 /{locale}/blog/{slug}        Post                  (006)
 /{locale}/blog/category/{c}  Category              (006)
 /{locale}/blog/tag/{t}       Tag                   (006)
+/{locale}/notifications      Announcement history  (006A; the bell opens the latest)
 /{locale}/library[/slug]     Public documents      (007)
 /{locale}/resume             Résumé
 /{locale}/contact            Contact
@@ -79,7 +93,8 @@ The workspace is English-first. Whether it is also translated is a decision for 
 
 ```
 /workspace/sign-in
-/workspace                   Overview: today, drafts, health, recent activity
+/workspace                   Overview: health (004); drafts, activity and insights as their features ship
+  /workspace/notifications   Owner notifications and history (006A)
   Content
     /workspace/posts         Posts, drafts, schedule
     /workspace/library       Documents
@@ -95,7 +110,8 @@ The workspace is English-first. Whether it is also translated is a decision for 
     /workspace/settings      Profile, sessions, ad placements (011), integrations
 ```
 
-The workspace navigation is a side rail with a Lucide icon and a text label for each item.
+The workspace navigation is a side rail with a Lucide icon and a text label for each item. A
+section appears in the navigation only once its feature ships.
 
 On phones, a bottom bar holds at most four primary items: Overview, Log activity, New post and
 Insights. A fifth item, **More**, opens a menu with the remaining sections and Settings. Every item
@@ -139,6 +155,7 @@ insights   ── traffic, request metrics, DB health, security events; reads bl
                                                        → identity (reads others only through their interfaces)
 monetization ── placements, campaigns, impressions    → publishing, insights
 prompts    ── prompts, versions, runs, evals           → identity, insights
+notifications ── announcements, owner notifications, delivery → publishing, identity; insights sends alerts
 ```
 
 Conceptual data relationships (no migrations until each spec is approved):
@@ -150,6 +167,7 @@ Conceptual data relationships (no migrations until each spec is approved):
 - An **ActivityEntry** has a date, a duration or quantity, a note, and one **ActivityCategory**. The built-in categories are learning, reading and coding; the owner can add more. A **DailyActivity** rollup per day feeds the heatmap.
 - A **PageView** is a raw record that expires and rolls up into **DailyTraffic** per path. A **RequestMetric** rolls up per route and status. A **SecurityEvent** records sign-in failures, rate-limit hits and rejected uploads.
 - A **Placement** (page type and slot) has many **Campaigns** (creative, link, dates) and daily **Impressions**.
+- An **Announcement** is created when public content is published, with localized text and a link. Visitors' read state is kept in their own browser, never on the server. An **OwnerNotification** (kind, severity, text, read time) belongs to the Owner and is never public.
 - A **Prompt** has many **PromptVersions**. A version has many **Runs** (model, tokens in and out, cost, latency, result), and an **Evaluation** compares runs across versions or models.
 
 Extension points are named only where a second implementation is foreseen. Examples are the `MediaStore` interface (disk now, object storage later) and the AI provider adapter in 012. Nothing else is abstracted ahead of need.

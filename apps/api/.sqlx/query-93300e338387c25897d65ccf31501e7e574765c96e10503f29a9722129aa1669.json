@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "GRANT INSERT ON security_events TO app_runtime",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "93300e338387c25897d65ccf31501e7e574765c96e10503f29a9722129aa1669"
+}

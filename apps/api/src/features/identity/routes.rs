@@ -29,6 +29,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(csrf))
         .routes(routes!(sign_in))
+        .routes(routes!(challenge_view))
         .routes(routes!(second_factor))
         .routes(routes!(sign_out))
         .routes(routes!(session))
@@ -298,6 +299,43 @@ async fn sign_in(
         csrf_token: Some(sessions::csrf_token(issued.token.expose())),
     };
     Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
+}
+
+// --- GET /auth/challenge ---------------------------------------------------------------------------
+
+/// The pending code step, so the sign-in page can render its form after a redirect.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ChallengeView {
+    /// The challenge's CSRF token for the code form (R7). Secret-bearing: `no-store` body only.
+    pub csrf_token: String,
+}
+
+/// Level `challenge`: a usable challenge cookie. Grants nothing but this view and the code step.
+#[utoipa::path(
+    get,
+    path = "/challenge",
+    operation_id = "getChallenge",
+    tag = "auth",
+    responses(
+        (status = 200, description = "A usable challenge", body = ChallengeView),
+        (status = 401, description = "No usable challenge", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn challenge_view(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<ChallengeView>, ApiError> {
+    let name = sessions::cookie_name(CookieKind::Challenge, state.identity.secure_cookies);
+    let raw = sessions::read_cookie(&headers, name).ok_or(ApiError::Unauthenticated)?;
+    let hash = sessions::hash_presented(raw).ok_or(ApiError::Unauthenticated)?;
+    match challenge::find(&state.pool, &hash).await.map_err(internal("challenge lookup"))? {
+        Some(found) if found.usable => Ok(Json(ChallengeView {
+            csrf_token: sessions::csrf_token(raw),
+        })),
+        _ => Err(ApiError::Unauthenticated),
+    }
 }
 
 // --- POST /auth/second-factor ---------------------------------------------------------------------

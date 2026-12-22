@@ -38,6 +38,16 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
   - The browser posting forms directly to the API would put redirects and HTML flow into the API.
   - Checking the session in Next.js middleware alone duplicates authorization outside the backend.
 
+- **Implementation note (2026-12-22, T053)**: the workspace forms post to Next.js route handlers
+  (`app/workspace/sign-in/password`, `…/code`, `app/workspace/sign-out`) instead of Server
+  Actions. Server Actions can only set cookies through Next's cookie API, which would re-mint the
+  API's cookies; a route handler appends the API's `Set-Cookie` values byte for byte and answers
+  `303`, so the forms still work without JavaScript. Every forwarding guarantee above is
+  unchanged. The pre-sign-in token comes from `proxy.ts`, which calls `GET /auth/csrf` on each
+  sign-in page load and relays its cookie. After the redirect to the code step, the page reads the
+  challenge's token from `GET /auth/challenge`, the challenge-level counterpart of
+  `GET /auth/session`.
+
 ## R2 Password hashing (FR-005)
 
 - **Decision**: Argon2id from RustCrypto's `argon2` crate, using the PHC string format. Parameters

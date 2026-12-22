@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help release-check env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
+.PHONY: help release-check env db-roles owner-create up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -25,6 +25,10 @@ help: ## List targets
 
 env: ## Create .env, or add any missing generated value (never changes existing values)
 	@scripts/env.sh
+
+owner-create: .env ## Create the workspace owner: make owner-create USERNAME=<name> (hidden password prompt; needs make up)
+	@test -n "$(USERNAME)" || { echo "usage: make owner-create USERNAME=<name>"; exit 2; }
+	$(COMPOSE) run --rm --no-deps api owner create --username "$(USERNAME)"
 
 db-roles: .env ## Create or upgrade the database roles on an existing volume (idempotent; fresh volumes do it at init)
 	set -a && . ./.env && set +a && $(COMPOSE) exec -T \

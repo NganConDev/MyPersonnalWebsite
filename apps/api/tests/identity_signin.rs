@@ -170,3 +170,16 @@ async fn concurrent_submissions_of_one_code_succeed_at_most_once(admin: PgPool) 
         .fetch_one(&admin).await.unwrap();
     assert!(step.is_some());
 }
+
+#[sqlx::test(migrations = false)]
+async fn the_challenge_view_gives_its_token_only_while_usable(admin: PgPool) {
+    let (_pool, mut b) = browser(&admin, true).await;
+    assert_eq!(b.request("GET", "/auth/challenge", None, None).await.status, StatusCode::UNAUTHORIZED);
+    let csrf = challenge(&mut b).await;
+    let r = b.request("GET", "/auth/challenge", None, None).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json(), json!({ "csrfToken": csrf }));
+    assert_eq!(r.headers["cache-control"], "no-store");
+    sqlx::query!("UPDATE auth_challenges SET attempts = 5").execute(&admin).await.unwrap();
+    assert_eq!(b.request("GET", "/auth/challenge", None, None).await.status, StatusCode::UNAUTHORIZED);
+}

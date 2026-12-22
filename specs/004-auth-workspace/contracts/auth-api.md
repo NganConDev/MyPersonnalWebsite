@@ -36,6 +36,7 @@ from the Rust types (Constitution III). This file is the design that document mu
 |---|---|---|---|---|
 | `GET /auth/csrf` | public | — | 204, sets `__Host-nnk_csrf` | Pre-sign-in double-submit token, echoed in the `X-CSRF-Token` header |
 | `POST /auth/sign-in` | public | `{ username, password }` | 200 `{ next: "second_factor" \| "enroll" }`, sets the challenge cookie or the enrollment session cookie | Generic 401 or 429 |
+| `GET /auth/challenge` | challenge | — | 200 `{ csrfToken }` | Added at T053: the code form's token after a redirect (research R1 note) |
 | `POST /auth/second-factor` | challenge | `{ code }` or `{ recoveryCode }` | 200 `{ next: "workspace" \| "enroll" }`, sets the session cookie and clears the challenge | A recovery code returns `next: "enroll"` |
 | `POST /auth/sign-out` | enrollment | — | 204, clears the cookie | |
 | `GET /auth/session` | enrollment | — | 200 `Session` | Used by Next.js before every workspace render |
@@ -68,7 +69,8 @@ SecurityEvent  { id, occurredAt, type (enum), outcome: "success" | "failure" | "
 PasswordPolicy { problem + violations: ("too_short" | "too_long" | "common")[] }
 ```
 
-`csrfToken`, `setupKey`, `otpauthUri`, `qr` and `recoveryCodes` are the only secret-bearing fields.
+`csrfToken`, `setupKey`, `otpauthUri`, `qr` and `recoveryCodes` are the only secret-bearing fields
+(`POST /auth/sign-in` also returns the challenge's `csrfToken` with `next: "second_factor"`).
 They appear only in `no-store` bodies, are never logged, and are excluded from request and response
 tracing.
 

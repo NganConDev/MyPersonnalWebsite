@@ -204,6 +204,8 @@ with its own pool.
 > hashing (from T078) land with T057. Local testing needs provisioning, so `owner create` (from
 > T079, with its T076 cases) lands before the MVP checkpoint. `owner reset` and the recovery
 > sign-in path stay in US6.
+> Done 2026-12-22: `api owner create`, `make owner-create` and the T076 create cases
+> (`apps/api/tests/cli_owner.rs`); the `recovery_codes` migration landed with T047.
 
 **Independent test**: sign in with password and code, reach the Overview, sign out, and find the
 old cookie refused.

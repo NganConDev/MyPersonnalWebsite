@@ -33,10 +33,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some("migrate") => runtime.block_on(migrate()),
+        Some("owner") => runtime.block_on(api::features::identity::cli::owner(&args[1..])),
         Some("healthcheck") => runtime.block_on(healthcheck(args.iter().any(|a| a == "--ready"))),
         Some(other) => {
             eprintln!(
-                "unknown command `{other}`; expected serve | migrate | healthcheck [--ready] | openapi"
+                "unknown command `{other}`; expected serve | migrate | owner | healthcheck [--ready] | openapi"
             );
             ExitCode::from(2)
         }

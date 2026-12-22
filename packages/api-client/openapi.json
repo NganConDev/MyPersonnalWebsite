@@ -14,6 +14,45 @@
     }
   ],
   "paths": {
+    "/auth/challenge": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Level `challenge`: a usable challenge cookie. Grants nothing but this view and the code step.",
+        "operationId": "getChallenge",
+        "responses": {
+          "200": {
+            "description": "A usable challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No usable challenge",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/csrf": {
       "get": {
         "tags": ["auth"],
@@ -436,6 +475,17 @@
   },
   "components": {
     "schemas": {
+      "ChallengeView": {
+        "type": "object",
+        "description": "The pending code step, so the sign-in page can render its form after a redirect.",
+        "required": ["csrfToken"],
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "The challenge's CSRF token for the code form (R7). Secret-bearing: `no-store` body only."
+          }
+        }
+      },
       "DatabaseCheck": {
         "type": "string",
         "enum": ["ok", "unavailable"]

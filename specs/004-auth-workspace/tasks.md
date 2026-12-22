@@ -146,7 +146,7 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
   It returns `403 #csrf` and a `csrf_rejected` event.
 - [X] T025 [P] Test `[V:A]`: in `apps/api/src/features/identity/events.rs`, every event variant
   serializes without a secret, and the scanner finds none of the known secret values.
-- [ ] T026 Impl: the token helpers, client-address resolver, CSRF and Origin guard, and the
+- [X] T026 Impl: the token helpers, client-address resolver, CSRF and Origin guard, and the
   `Session<Level>` extractor (`challenge`, `enrollment`, `full`, `recent`) in
   `apps/api/src/features/identity/{sessions.rs,extract.rs}`.
   - Hash into DM `sessions.token_hash` and `sessions.csrf_hash`, and read DM `sessions.level`.
@@ -154,11 +154,11 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
     `sessions.idle_expires_at`, `sessions.absolute_expires_at` and `sessions.last_seen_at`.
   - Store DM `sessions.source` as the resolved address, and DM `sessions.browser` as the summary
     (R13), truncated to the data-model limit.
-- [ ] T027 Impl: the typed event writer in `apps/api/src/features/identity/events.rs`, using DM
+- [X] T027 Impl: the typed event writer in `apps/api/src/features/identity/events.rs`, using DM
   `security_events.event_type`, `security_events.outcome` and `security_events.details` (typed, no
   secret fields), and DM `security_events.session_id`, `security_events.source` and
   `security_events.browser`.
-- [ ] T028 Test (neg) `[V:G]`: in `apps/api/tests/logging.rs`, the tracing output of every flow
+- [X] T028 Test (neg) `[V:G]`: in `apps/api/tests/logging.rs`, the tracing output of every flow
   holds no `Cookie`, `Set-Cookie`, `X-CSRF-Token`, password, code, setup key or recovery code. It
   is extended by each story as flows land.
 - [ ] T029 In `infra/caddy/common.caddy`, set `header_up X-Forwarded-For {remote_host}` on both

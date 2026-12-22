@@ -77,7 +77,10 @@ async fn serve() -> ExitCode {
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let app = build_app(AppState::new(pool.clone()));
+    let app = build_app(AppState::new(
+        pool.clone(),
+        api::features::identity::Settings::from_config(&config),
+    ));
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));

@@ -4,7 +4,6 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use api::AppState;
 use axum::routing::get;
 use common::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -25,7 +24,7 @@ async fn shutdown_drains_requests_and_closes_pool() {
     let pool = unreachable_pool();
     let (tx, rx) = watch::channel(false);
 
-    let app = api::build_app(AppState::new(pool.clone())).route(
+    let app = api::build_app(common::state(pool.clone())).route(
         "/slow",
         get(|| async {
             tokio::time::sleep(Duration::from_millis(500)).await;

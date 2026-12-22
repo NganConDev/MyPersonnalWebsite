@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # Test helper for hosts without a psql client: runs psql inside the compose `db` container, with
 # stdin attached. `make test` puts this directory on PATH only when no psql is installed.
+#
+# It only talks to the db container that publishes host port 5432, the server the tests reach
+# through DATABASE_URL. With several compose projects on one host, set COMPOSE_PROJECT_NAME;
+# a db of another project is refused rather than used.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-exec docker compose --env-file "$root/.env" -f "$root/infra/compose.yaml" exec -T db psql "$@"
+compose=(docker compose --env-file "$root/.env" -f "$root/infra/compose.yaml")
+cid="$("${compose[@]}" ps -q db 2>/dev/null || true)"
+if [[ -z "$cid" ]] || ! docker port "$cid" 5432/tcp 2>/dev/null | grep -q ':5432$'; then
+  echo "psql-shim: the db of compose project '${COMPOSE_PROJECT_NAME:-default}' does not publish port 5432;" \
+    "set COMPOSE_PROJECT_NAME to the project the tests use" >&2
+  exit 2
+fi
+exec "${compose[@]}" exec -T db psql "$@"

@@ -117,6 +117,17 @@ pub fn is_transient(err: &sqlx::Error) -> bool {
     }
 }
 
+/// A fixed label for logging a database error: messages can carry values from the query.
+pub fn error_kind(err: &sqlx::Error) -> &'static str {
+    match err {
+        sqlx::Error::PoolTimedOut => "pool_timed_out",
+        sqlx::Error::PoolClosed => "pool_closed",
+        sqlx::Error::Io(_) | sqlx::Error::Tls(_) | sqlx::Error::Protocol(_) => "connection",
+        sqlx::Error::Database(_) => "database",
+        _ => "other",
+    }
+}
+
 /// Why `api migrate` stopped. Messages never include connection details.
 #[derive(Debug, thiserror::Error)]
 pub enum ApplyError {

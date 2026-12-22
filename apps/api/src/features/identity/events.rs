@@ -161,6 +161,36 @@ impl Event {
     }
 }
 
+/// Appends one event (T027). The application can only insert and read events (R10).
+pub async fn record<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    event: &Event,
+) -> Result<(), sqlx::Error> {
+    // Details are typed numbers and closed enums, so serializing cannot fail.
+    let details = serde_json::to_string(&event.details).unwrap_or_else(|_| "{}".to_owned());
+    sqlx::query!(
+        r#"INSERT INTO security_events (event_type, outcome, session_id, source, browser, details)
+           VALUES ($1, $2, $3, $4, $5, ($6::text)::jsonb)"#,
+        event.kind as EventType,
+        event.outcome as Outcome,
+        event.session_id,
+        event.source,
+        event.browser,
+        details,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// [`record`] where the response does not depend on it (a refusal is returned either way). A
+/// failure is logged by kind only.
+pub async fn record_or_log(pool: &sqlx::PgPool, event: &Event) {
+    if let Err(err) = record(pool, event).await {
+        tracing::error!(event = ?event.kind, error = crate::core::db::error_kind(&err), "security event not recorded");
+    }
+}
+
 /// The data-model limit for `source` and `browser`.
 fn truncate(s: &str) -> String {
     s.chars().take(64).collect()

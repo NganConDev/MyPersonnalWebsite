@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.proname AS \"fn!\", r.rolname AS \"role!\"\n           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace\n           CROSS JOIN pg_roles r\n           WHERE n.nspname = 'public'\n             AND r.rolname IN ('app_runtime', 'app_retention', $1, $2)\n             AND has_function_privilege(r.oid, p.oid, 'EXECUTE')\n           ORDER BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fn!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_proc",
+            "name": "proname"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "role!",
+        "type_info": "Name",
+        "origin": {
+          "Table": {
+            "table": "pg_roles",
+            "name": "rolname"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Name",
+        "Name"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d0c4bda14fa43ed6ac780aecaa9033e2639aee3b30138dfc3c534f4fb75e552a"
+}

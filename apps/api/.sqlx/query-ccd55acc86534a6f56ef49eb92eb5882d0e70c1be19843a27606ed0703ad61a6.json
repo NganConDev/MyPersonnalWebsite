@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM (\n             SELECT relowner AS o FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n               WHERE n.nspname = 'public'\n             UNION ALL SELECT proowner FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace\n               WHERE n.nspname = 'public'\n             UNION ALL SELECT typowner FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace\n               WHERE n.nspname = 'public' AND t.typrelid = 0 AND t.typelem = 0\n           ) x WHERE pg_get_userbyid(o) <> 'app_migrator'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ccd55acc86534a6f56ef49eb92eb5882d0e70c1be19843a27606ed0703ad61a6"
+}

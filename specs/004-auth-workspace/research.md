@@ -196,6 +196,12 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
   `__Host-nnk_csrf` cookie (`SameSite=Strict`) that the form must repeat, the double-submit
   pattern, plus the `Origin` check. The code step uses the challenge's token. Enrollment uses the
   enrollment session's token.
+- **Implementation note (2026-12-22, T026)**: so that `GET /auth/session` can return the token while
+  only its hash is stored, a session's CSRF token is derived from its cookie token:
+  `base64url(SHA-256("nnk-csrf-v1\0" ‖ cookie token))`. `csrf_hash` is the SHA-256 of that value,
+  compared in constant time. The derivation is one-way, so the CSRF token, which is shown to the
+  page, reveals nothing about the `HttpOnly` cookie token. Each session or challenge still has its
+  own token, and a rotated session gets a new one.
 - **Rationale**: CSRF Prevention CS (synchronizer token, verified origin, SameSite as defence in
   depth); ASVS V3.5 and V7.
 - **Rejected**: SameSite alone, which is not sufficient per the cheat sheet; relying only on Next.js

@@ -5,7 +5,12 @@ use std::net::{IpAddr, Ipv6Addr};
 
 use axum::http::{HeaderMap, HeaderName, header};
 
+use axum::extract::FromRequestParts;
+
+use super::events::{self, Details, Event, EventType, Outcome};
 use super::sessions;
+use crate::AppState;
+use crate::core::error::ApiError;
 
 pub const X_FORWARDED_FOR: HeaderName = HeaderName::from_static("x-forwarded-for");
 pub const X_CSRF_TOKEN: HeaderName = HeaderName::from_static("x-csrf-token");
@@ -153,6 +158,154 @@ pub fn browser_summary(headers: &HeaderMap) -> String {
         "unknown OS"
     };
     format!("{browser} on {os}")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Request extractors (T026). Every identity route declares what it needs in its signature, so a
+// route without an extractor is public by construction and the access matrix test (T055) can
+// check each one.
+
+/// The validated client of a request: its address (R6) and browser summary (R13).
+#[derive(Debug, Clone)]
+pub struct Client {
+    pub ip: IpAddr,
+    pub source: String,
+    pub browser: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("connection info missing: serve with into_make_service_with_connect_info")]
+struct NoPeer;
+
+impl FromRequestParts<AppState> for Client {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &AppState,
+    ) -> Result<Self, ApiError> {
+        let axum::extract::ConnectInfo(peer) =
+            axum::extract::ConnectInfo::<std::net::SocketAddr>::from_request_parts(parts, state)
+                .await
+                .map_err(|_| ApiError::internal("client address", NoPeer))?;
+        let peer = peer.ip();
+        let ip = client_address(peer, &parts.headers, |ip| state.identity.is_trusted_proxy(ip))
+            .map_err(|_| ApiError::BadRequest)?;
+        Ok(Self {
+            ip,
+            source: canonical(ip).to_string(),
+            browser: browser_summary(&parts.headers),
+        })
+    }
+}
+
+/// Access levels (contracts/auth-api.md § Conventions).
+pub mod level {
+    /// A session at level `enrollment` or `full`.
+    pub struct Enrollment;
+    /// A `full` session.
+    pub struct Full;
+    /// A `full` session reauthenticated within the last 5 minutes.
+    pub struct Recent;
+}
+
+/// What a level demands of a live session.
+pub trait Requirement: Send + Sync + 'static {
+    fn check(live: &sessions::Live, now: time::OffsetDateTime) -> Result<(), ApiError>;
+}
+
+impl Requirement for level::Enrollment {
+    fn check(_: &sessions::Live, _: time::OffsetDateTime) -> Result<(), ApiError> {
+        Ok(())
+    }
+}
+
+impl Requirement for level::Full {
+    fn check(live: &sessions::Live, _: time::OffsetDateTime) -> Result<(), ApiError> {
+        match live.level {
+            sessions::Level::Full => Ok(()),
+            sessions::Level::Enrollment => Err(ApiError::EnrollmentRequired),
+        }
+    }
+}
+
+impl Requirement for level::Recent {
+    fn check(live: &sessions::Live, now: time::OffsetDateTime) -> Result<(), ApiError> {
+        level::Full::check(live, now)?;
+        let recent = live
+            .reauthenticated_at
+            .is_some_and(|at| at <= now && now - at <= sessions::RECENT);
+        if recent {
+            Ok(())
+        } else {
+            Err(ApiError::ReauthenticationRequired)
+        }
+    }
+}
+
+/// An authenticated request at level `R` (R3, R7).
+///
+/// - The session cookie is hashed and validated, and the session touched, in one conditional
+///   update; no row means `401 #unauthenticated`.
+/// - Unsafe methods must pass the Origin and synchronizer-token checks, or get `403 #csrf` and a
+///   `csrf_rejected` event.
+/// - A session below `R` gets `403 #enrollment-required` or `#reauthentication-required`.
+pub struct Session<R> {
+    pub live: sessions::Live,
+    /// The derived CSRF token for forms (R7); a secret-bearing value, never logged.
+    pub csrf_token: String,
+    pub client: Client,
+    _level: std::marker::PhantomData<R>,
+}
+
+impl<R> std::fmt::Debug for Session<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Session")
+            .field("id", &self.live.id)
+            .field("level", &self.live.level)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<R: Requirement> FromRequestParts<AppState> for Session<R> {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &AppState,
+    ) -> Result<Self, ApiError> {
+        let client = Client::from_request_parts(parts, state).await?;
+        let name = sessions::cookie_name(
+            sessions::CookieKind::Session,
+            state.identity.secure_cookies,
+        );
+        let raw = sessions::read_cookie(&parts.headers, name).ok_or(ApiError::Unauthenticated)?;
+        let hash = sessions::hash_presented(raw).ok_or(ApiError::Unauthenticated)?;
+        let live = sessions::validate_and_touch(&state.pool, &hash)
+            .await
+            .map_err(|e| ApiError::internal("session lookup", e))?
+            .ok_or(ApiError::Unauthenticated)?;
+        if !parts.method.is_safe()
+            && let Err(why) = check_csrf(&parts.headers, &state.identity.site_origin, &live.csrf_hash)
+        {
+            let event = Event::new(EventType::CsrfRejected, Outcome::Failure)
+                .session(live.id)
+                .client(&client.source, &client.browser)
+                .details(Details {
+                    csrf: Some(why),
+                    ..Details::default()
+                });
+            events::record_or_log(&state.pool, &event).await;
+            return Err(ApiError::Csrf);
+        }
+        R::check(&live, time::OffsetDateTime::now_utc())?;
+        Ok(Self {
+            csrf_token: sessions::csrf_token(raw),
+            live,
+            client,
+            _level: std::marker::PhantomData,
+        })
+    }
 }
 
 #[cfg(test)]

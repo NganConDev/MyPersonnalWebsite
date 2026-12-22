@@ -5,6 +5,7 @@ pub mod core;
 pub mod features;
 pub mod openapi;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
@@ -30,13 +31,16 @@ pub struct AppState {
     pub pool: PgPool,
     /// The migrations this binary expects; readiness compares them with the database (R17).
     pub migrator: &'static Migrator,
+    /// Origin, cookie, proxy and key settings for the identity module (Feature 004).
+    pub identity: Arc<features::identity::Settings>,
 }
 
 impl AppState {
-    pub fn new(pool: PgPool) -> Self {
+    pub fn new(pool: PgPool, identity: features::identity::Settings) -> Self {
         Self {
             pool,
             migrator: &MIGRATOR,
+            identity: Arc::new(identity),
         }
     }
 
@@ -72,7 +76,11 @@ pub async fn run(
     shutdown: watch::Receiver<bool>,
 ) -> std::io::Result<()> {
     let mut signal = shutdown.clone();
-    let served = axum::serve(listener, app)
+    // The connect info carries the TCP peer, from which the client address is resolved (R6).
+    let served = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
         .with_graceful_shutdown(async move {
             let _ = signal.wait_for(|stop| *stop).await;
         })

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT x AS \"x!\" FROM (\n             SELECT 'rel:' || relname || ':' || pg_get_userbyid(relowner) || ':'\n               || coalesce(relacl::text, '') AS x\n             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n             WHERE n.nspname = 'public'\n             UNION ALL SELECT 'db:' || pg_get_userbyid(datdba) || ':' || coalesce(datacl::text, '')\n               FROM pg_database WHERE datname = current_database()\n             UNION ALL SELECT 'schema:' || pg_get_userbyid(nspowner) || ':'\n               || coalesce(nspacl::text, '') FROM pg_namespace WHERE nspname = 'public'\n           ) s ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "x!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c1677d62703214b66c9b375e0393387960af5c3ddbae1858a898fb6ba0d93414"
+}

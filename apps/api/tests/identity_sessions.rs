@@ -1,0 +1,191 @@
+//! Feature 004 R3, R7 (T026, first part of T042): the `Session<Level>` extractor. Validation and
+//! touch are one conditional update, so expired or revoked sessions are refused immediately and
+//! never revived; unsafe methods need the Origin and the session's CSRF token.
+mod common;
+
+use api::features::identity::extract::{Session, level};
+use api::features::identity::sessions::{self, EndReason, Level};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use axum::routing::get;
+use common::*;
+use sqlx::PgPool;
+
+const ORIGIN: &str = "http://localhost:8080";
+
+async fn probe_enrollment(s: Session<level::Enrollment>) -> String {
+    format!("{:?}", s.live.level)
+}
+async fn probe_full(_: Session<level::Full>) -> &'static str {
+    "full"
+}
+async fn probe_recent(_: Session<level::Recent>) -> &'static str {
+    "recent"
+}
+
+fn app(pool: PgPool) -> Router {
+    let routes = Router::new()
+        .route("/enrollment", get(probe_enrollment).post(probe_enrollment))
+        .route("/full", get(probe_full).post(probe_full))
+        .route("/recent", get(probe_recent))
+        .with_state(state(pool));
+    with_peer(routes, "203.0.113.9:4000")
+}
+
+fn req(method: &str, uri: &str, cookie: Option<&str>) -> axum::http::request::Builder {
+    let mut b = Request::builder().method(method).uri(uri);
+    if let Some(token) = cookie {
+        b = b.header("cookie", format!("nnk_session={token}"));
+    }
+    b
+}
+
+async fn status(app: &Router, r: Request<Body>) -> (StatusCode, String) {
+    let res = send(app.clone(), r).await;
+    let s = res.status();
+    (s, body_text(res).await)
+}
+
+async fn issue(pool: &PgPool, level: Level) -> sessions::Issued {
+    sessions::create(pool, level, "203.0.113.9", "Firefox on Windows")
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = false)]
+async fn missing_malformed_or_unknown_cookies_are_unauthenticated(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let app = app(pool.clone());
+    let unknown = sessions::NewToken::generate().unwrap();
+    for cookie in [None, Some("garbage"), Some(unknown.expose())] {
+        let (s, body) = status(&app, req("GET", "/enrollment", cookie).body(Body::empty()).unwrap()).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED, "{cookie:?}");
+        assert!(body.contains("about:blank#unauthenticated"), "{body}");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn levels_are_enforced(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let app = app(pool.clone());
+    let enroll = issue(&pool, Level::Enrollment).await;
+    let full = issue(&pool, Level::Full).await;
+    let get = |uri, t: &sessions::Issued| req("GET", uri, Some(t.token.expose())).body(Body::empty()).unwrap();
+
+    assert_eq!(status(&app, get("/enrollment", &enroll)).await.0, StatusCode::OK);
+    let (s, body) = status(&app, get("/full", &enroll)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert!(body.contains("#enrollment-required"), "{body}");
+
+    assert_eq!(status(&app, get("/full", &full)).await.0, StatusCode::OK);
+    let (s, body) = status(&app, get("/recent", &full)).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    assert!(body.contains("#reauthentication-required"), "{body}");
+
+    sqlx::query!("UPDATE sessions SET reauthenticated_at = now() - interval '4 minutes' WHERE id = $1", full.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get("/recent", &full)).await.0, StatusCode::OK);
+    sqlx::query!("UPDATE sessions SET reauthenticated_at = now() - interval '6 minutes' WHERE id = $1", full.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get("/recent", &full)).await.0, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrations = false)]
+async fn revoked_idle_and_absolute_expired_sessions_are_refused_and_not_revived(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let app = app(pool.clone());
+    let get = |t: &sessions::Issued| req("GET", "/full", Some(t.token.expose())).body(Body::empty()).unwrap();
+
+    let revoked = issue(&pool, Level::Full).await;
+    assert!(sessions::revoke(&pool, revoked.id, EndReason::SignOut).await.unwrap());
+    assert!(!sessions::revoke(&pool, revoked.id, EndReason::Revoked).await.unwrap(), "revoked once");
+    assert_eq!(status(&app, get(&revoked)).await.0, StatusCode::UNAUTHORIZED);
+
+    let idle = issue(&pool, Level::Full).await;
+    sqlx::query!("UPDATE sessions SET last_seen_at = now() - interval '61 minutes', idle_expires_at = now() - interval '1 minute' WHERE id = $1", idle.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get(&idle)).await.0, StatusCode::UNAUTHORIZED);
+
+    let old = issue(&pool, Level::Full).await;
+    sqlx::query!("UPDATE sessions SET created_at = now() - interval '13 hours', last_seen_at = now() - interval '2 minutes', absolute_expires_at = now() - interval '1 second', idle_expires_at = now() - interval '1 second' WHERE id = $1", old.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get(&old)).await.0, StatusCode::UNAUTHORIZED);
+
+    let row = sqlx::query!(r#"SELECT revoked_at IS NOT NULL AS "revoked!", idle_expires_at < now() AS "idle_past!" FROM sessions WHERE id = $1"#, revoked.id)
+        .fetch_one(&admin).await.unwrap();
+    assert!(row.revoked, "a refused request never clears revoked_at");
+    let row = sqlx::query!(r#"SELECT idle_expires_at < now() AS "past!" FROM sessions WHERE id = $1"#, idle.id)
+        .fetch_one(&admin).await.unwrap();
+    assert!(row.past, "a refused request never extends an expired session");
+}
+
+#[sqlx::test(migrations = false)]
+async fn touch_moves_the_idle_expiry_at_most_once_a_minute_and_never_past_absolute(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let app = app(pool.clone());
+    let s = issue(&pool, Level::Full).await;
+    let get = || req("GET", "/full", Some(s.token.expose())).body(Body::empty()).unwrap();
+
+    sqlx::query!("UPDATE sessions SET last_seen_at = now() - interval '30 seconds', idle_expires_at = now() + interval '30 minutes' WHERE id = $1", s.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get()).await.0, StatusCode::OK);
+    let r = sqlx::query!(r#"SELECT idle_expires_at < now() + interval '31 minutes' AS "kept!" FROM sessions WHERE id = $1"#, s.id)
+        .fetch_one(&admin).await.unwrap();
+    assert!(r.kept, "touched within a minute: unchanged");
+
+    sqlx::query!("UPDATE sessions SET last_seen_at = now() - interval '2 minutes', absolute_expires_at = now() + interval '10 minutes', idle_expires_at = now() + interval '5 minutes' WHERE id = $1", s.id)
+        .execute(&admin).await.unwrap();
+    assert_eq!(status(&app, get()).await.0, StatusCode::OK);
+    let r = sqlx::query!(r#"SELECT idle_expires_at = absolute_expires_at AS "capped!", last_seen_at > now() - interval '5 seconds' AS "seen!" FROM sessions WHERE id = $1"#, s.id)
+        .fetch_one(&admin).await.unwrap();
+    assert!(r.capped && r.seen);
+}
+
+#[sqlx::test(migrations = false)]
+async fn enrollment_sessions_last_ten_minutes(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let s = issue(&pool, Level::Enrollment).await;
+    let r = sqlx::query!(r#"SELECT absolute_expires_at - created_at = interval '10 minutes' AS "ten!", idle_expires_at = absolute_expires_at AS "same!" FROM sessions WHERE id = $1"#, s.id)
+        .fetch_one(&admin).await.unwrap();
+    assert!(r.ten && r.same);
+}
+
+#[sqlx::test(migrations = false)]
+async fn unsafe_methods_need_origin_and_the_sessions_own_csrf_token(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let app = app(pool.clone());
+    let mine = issue(&pool, Level::Full).await;
+    let other = issue(&pool, Level::Full).await;
+    let my_csrf = sessions::csrf_token(mine.token.expose());
+    let post = |origin: Option<&str>, csrf: Option<&str>, site: Option<&str>| {
+        let mut b = req("POST", "/full", Some(mine.token.expose()));
+        if let Some(o) = origin { b = b.header("origin", o); }
+        if let Some(c) = csrf { b = b.header("x-csrf-token", c); }
+        if let Some(s) = site { b = b.header("sec-fetch-site", s); }
+        b.body(Body::empty()).unwrap()
+    };
+    let other_csrf = sessions::csrf_token(other.token.expose());
+    let refused = [
+        post(Some(ORIGIN), None, None),
+        post(Some(ORIGIN), Some("wrong"), None),
+        post(Some(ORIGIN), Some(&other_csrf), None),
+        post(Some(ORIGIN), Some(mine.token.expose()), None),
+        post(None, Some(&my_csrf), None),
+        post(Some("https://evil.example"), Some(&my_csrf), None),
+        post(Some(ORIGIN), Some(&my_csrf), Some("cross-site")),
+        post(Some(ORIGIN), Some(&my_csrf), Some("same-site")),
+    ];
+    let n = refused.len() as i64;
+    for r in refused {
+        let (s, body) = status(&app, r).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{body}");
+        assert!(body.contains("about:blank#csrf"), "{body}");
+    }
+    let events = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM security_events WHERE event_type = 'csrf_rejected' AND session_id = $1 AND source = '203.0.113.9'"#, mine.id)
+        .fetch_one(&admin).await.unwrap();
+    assert_eq!(events, n);
+
+    assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), Some("same-origin"))).await.0, StatusCode::OK);
+    assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), None)).await.0, StatusCode::OK);
+}

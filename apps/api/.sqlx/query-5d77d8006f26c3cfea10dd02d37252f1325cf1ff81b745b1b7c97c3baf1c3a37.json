@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.prosecdef AS \"definer!\", p.proconfig AS \"config\",\n                  pg_get_userbyid(p.proowner) AS \"owner!\", p.pronargs AS \"nargs!\",\n                  has_function_privilege('public', p.oid, 'EXECUTE') AS \"public_exec!\"\n           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace\n           WHERE n.nspname = 'public' AND p.proname = 'purge_expired_security_events'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "definer!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "pg_proc",
+            "name": "prosecdef"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "config",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "pg_proc",
+            "name": "proconfig"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner!",
+        "type_info": "Name",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "nargs!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "pg_proc",
+            "name": "pronargs"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "public_exec!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "5d77d8006f26c3cfea10dd02d37252f1325cf1ff81b745b1b7c97c3baf1c3a37"
+}

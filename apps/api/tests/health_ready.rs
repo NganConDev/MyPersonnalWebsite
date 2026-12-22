@@ -2,7 +2,6 @@
 //! schema, and reports pending, failed and incompatible migration states.
 mod common;
 
-use api::AppState;
 use api::core::db::apply;
 use axum::http::StatusCode;
 use common::*;
@@ -38,7 +37,7 @@ async fn migrated(pool: &PgPool) -> axum::Router {
     own_by_migrator(pool).await;
     let mut conn = pool.acquire().await.unwrap();
     apply(&mut conn, &OK).await.unwrap();
-    api::build_app(AppState::new(pool.clone()).with_migrator(&OK))
+    api::build_app(common::state(pool.clone()).with_migrator(&OK))
 }
 
 async fn expect_not_ready(app: axum::Router, label: &str) {
@@ -63,7 +62,7 @@ async fn ready_when_database_up_and_schema_compatible(pool: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn pending_before_migrate_has_run(pool: PgPool) {
-    let app = api::build_app(AppState::new(pool.clone()).with_migrator(&OK));
+    let app = api::build_app(common::state(pool.clone()).with_migrator(&OK));
     expect_not_ready(app, "pending").await;
 }
 
@@ -112,7 +111,7 @@ async fn incompatible_when_the_database_is_newer_than_the_binary(pool: PgPool) {
 
 #[tokio::test]
 async fn not_ready_when_database_unreachable_but_still_alive() {
-    let app = api::build_app(AppState::new(unreachable_pool()).with_migrator(&OK));
+    let app = api::build_app(common::state(unreachable_pool()).with_migrator(&OK));
     let (status, body, text) = ready(app.clone()).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body["status"], "not_ready");

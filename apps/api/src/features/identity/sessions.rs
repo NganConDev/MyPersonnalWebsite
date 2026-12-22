@@ -66,6 +66,243 @@ pub fn matches(stored_hash: &[u8], presented: &str) -> bool {
     }
 }
 
+/// The CSRF token of a session or challenge (research R7). It is derived from the cookie token,
+/// so `GET /auth/session` can hand it to the form without the raw value being stored: the
+/// database keeps only its SHA-256 hash (DM `sessions.csrf_hash`). Knowing it reveals nothing
+/// about the cookie token, which never leaves the `HttpOnly` cookie.
+pub fn csrf_token(raw_token: &str) -> String {
+    base64url(&csrf_raw(raw_token))
+}
+
+/// SHA-256 of [`csrf_token`]'s bytes, as stored and as [`hash_presented`] computes it.
+pub fn csrf_hash(raw_token: &str) -> [u8; 32] {
+    Sha256::digest(csrf_raw(raw_token)).into()
+}
+
+fn csrf_raw(raw_token: &str) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"nnk-csrf-v1\0");
+    h.update(raw_token.as_bytes());
+    h.finalize().into()
+}
+
+/// DM `sessions.level`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, sqlx::Type, utoipa::ToSchema,
+)]
+#[sqlx(type_name = "session_level", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum Level {
+    Enrollment,
+    Full,
+}
+
+/// DM `sessions.revoked_reason`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "session_end_reason", rename_all = "snake_case")]
+pub enum EndReason {
+    SignOut,
+    Revoked,
+    RevokeOthers,
+    PasswordChanged,
+    AuthenticatorReplaced,
+    RecoveryUsed,
+    OperatorReset,
+    Rotated,
+}
+
+/// A live session as read by the validating update.
+#[derive(Debug, Clone)]
+pub struct Live {
+    pub id: uuid::Uuid,
+    pub level: Level,
+    pub csrf_hash: Vec<u8>,
+    pub created_at: time::OffsetDateTime,
+    pub idle_expires_at: time::OffsetDateTime,
+    pub absolute_expires_at: time::OffsetDateTime,
+    pub reauthenticated_at: Option<time::OffsetDateTime>,
+}
+
+fn interval(d: Duration) -> sqlx::postgres::types::PgInterval {
+    sqlx::postgres::types::PgInterval {
+        months: 0,
+        days: 0,
+        microseconds: i64::try_from(d.as_micros()).unwrap_or(i64::MAX),
+    }
+}
+
+/// Validates and touches a session in one conditional statement (R3). No row means refused:
+/// unknown, revoked, idle-expired or past its absolute expiry. `last_seen_at` and the idle expiry
+/// move at most once a minute; nothing ever clears `revoked_at`.
+pub async fn validate_and_touch(
+    pool: &sqlx::PgPool,
+    token_hash: &[u8; 32],
+) -> Result<Option<Live>, sqlx::Error> {
+    sqlx::query_as!(
+        Live,
+        r#"UPDATE sessions
+           SET last_seen_at = CASE WHEN last_seen_at <= now() - interval '1 minute'
+                                   THEN now() ELSE last_seen_at END,
+               idle_expires_at = LEAST(absolute_expires_at,
+                                   CASE WHEN last_seen_at <= now() - interval '1 minute'
+                                        THEN now() + $2 ELSE idle_expires_at END)
+           WHERE token_hash = $1 AND revoked_at IS NULL
+             AND idle_expires_at > now() AND absolute_expires_at > now()
+           RETURNING id, level AS "level: Level", csrf_hash, created_at, idle_expires_at,
+                     absolute_expires_at, reauthenticated_at"#,
+        &token_hash[..],
+        interval(IDLE),
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+/// A newly issued session: the raw token goes only into the cookie.
+#[derive(Debug)]
+pub struct Issued {
+    pub id: uuid::Uuid,
+    pub token: NewToken,
+}
+
+/// Inserts a new session. `enrollment` sessions last [`ENROLLMENT`]; `full` sessions get the
+/// idle and absolute limits. `source` and `browser` are already validated and summarized.
+pub async fn create<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    level: Level,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
+    let token = NewToken::generate()?;
+    let id = uuid::Uuid::new_v4();
+    let csrf = csrf_hash(token.expose());
+    let (idle, absolute) = match level {
+        Level::Enrollment => (ENROLLMENT, ENROLLMENT),
+        Level::Full => (IDLE, ABSOLUTE),
+    };
+    sqlx::query!(
+        r#"INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,
+                                 idle_expires_at, absolute_expires_at, browser, source)
+           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8)"#,
+        id,
+        &token.hash[..],
+        &csrf[..],
+        level as Level,
+        interval(idle),
+        interval(absolute),
+        truncate(browser),
+        truncate(source),
+    )
+    .execute(executor)
+    .await?;
+    Ok(Issued { id, token })
+}
+
+/// Ends one live session. Returns whether a row changed.
+pub async fn revoke<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: uuid::Uuid,
+    reason: EndReason,
+) -> Result<bool, sqlx::Error> {
+    let done = sqlx::query!(
+        r#"UPDATE sessions SET revoked_at = now(), revoked_reason = $2
+           WHERE id = $1 AND revoked_at IS NULL"#,
+        id,
+        reason as EndReason,
+    )
+    .execute(executor)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum CreateError {
+    #[error(transparent)]
+    Random(#[from] RandomError),
+    #[error(transparent)]
+    Database(#[from] sqlx::Error),
+}
+
+/// The data-model limit for `source` and `browser`.
+pub fn truncate(s: &str) -> String {
+    s.chars().take(64).collect()
+}
+
+/// Cookie names (contracts/auth-api.md § Cookies): `__Host-` only over HTTPS.
+pub fn cookie_name(kind: CookieKind, secure: bool) -> &'static str {
+    match (kind, secure) {
+        (CookieKind::Session, true) => "__Host-nnk_session",
+        (CookieKind::Session, false) => "nnk_session",
+        (CookieKind::Challenge, true) => "__Host-nnk_challenge",
+        (CookieKind::Challenge, false) => "nnk_challenge",
+        (CookieKind::Csrf, true) => "__Host-nnk_csrf",
+        (CookieKind::Csrf, false) => "nnk_csrf",
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CookieKind {
+    Session,
+    Challenge,
+    Csrf,
+}
+
+impl CookieKind {
+    fn max_age(self) -> Option<u64> {
+        match self {
+            Self::Session => None,
+            Self::Challenge => Some(300),
+            Self::Csrf => Some(3600),
+        }
+    }
+}
+
+/// `Set-Cookie` for a value: `Path=/; HttpOnly; SameSite=Strict`, plus `Secure` over HTTPS.
+pub fn set_cookie(kind: CookieKind, secure: bool, value: &str) -> String {
+    let mut c = format!(
+        "{}={value}; Path=/; HttpOnly; SameSite=Strict",
+        cookie_name(kind, secure)
+    );
+    if secure {
+        c.push_str("; Secure");
+    }
+    if let Some(age) = kind.max_age() {
+        c.push_str(&format!("; Max-Age={age}"));
+    }
+    c
+}
+
+/// `Set-Cookie` that removes the cookie.
+pub fn clear_cookie(kind: CookieKind, secure: bool) -> String {
+    let mut c = format!(
+        "{}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0",
+        cookie_name(kind, secure)
+    );
+    if secure {
+        c.push_str("; Secure");
+    }
+    c
+}
+
+/// The single value of a cookie in the request. Absent, or present more than once: `None`.
+pub fn read_cookie<'a>(headers: &'a axum::http::HeaderMap, name: &str) -> Option<&'a str> {
+    let mut found = None;
+    for header in headers.get_all(axum::http::header::COOKIE) {
+        let text = header.to_str().ok()?;
+        for pair in text.split(';') {
+            let Some((k, v)) = pair.trim().split_once('=') else {
+                continue;
+            };
+            if k == name {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some(v);
+            }
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +344,42 @@ mod tests {
     fn rejects_malformed_values_without_decoding_them() {
         assert!(hash_presented(&"A".repeat(10_000)).is_none());
         assert!(hash_presented("!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!").is_none());
+    }
+
+    #[test]
+    fn csrf_token_is_derived_and_hashed_like_a_token() {
+        let t = NewToken::generate().unwrap();
+        let csrf = csrf_token(t.expose());
+        assert_eq!(csrf, csrf_token(t.expose()));
+        assert_ne!(csrf, t.expose());
+        assert!(matches(&csrf_hash(t.expose()), &csrf));
+        assert!(!matches(&csrf_hash(t.expose()), t.expose()), "the cookie token is not the CSRF token");
+        let other = NewToken::generate().unwrap();
+        assert!(!matches(&csrf_hash(t.expose()), &csrf_token(other.expose())));
+    }
+
+    #[test]
+    fn cookies_follow_the_contract() {
+        assert_eq!(
+            set_cookie(CookieKind::Session, true, "v"),
+            "__Host-nnk_session=v; Path=/; HttpOnly; SameSite=Strict; Secure"
+        );
+        assert_eq!(
+            set_cookie(CookieKind::Challenge, false, "v"),
+            "nnk_challenge=v; Path=/; HttpOnly; SameSite=Strict; Max-Age=300"
+        );
+        assert!(set_cookie(CookieKind::Csrf, true, "v").ends_with("; Secure; Max-Age=3600"));
+        assert!(clear_cookie(CookieKind::Session, true).contains("Max-Age=0"));
+    }
+
+    #[test]
+    fn a_duplicated_cookie_is_refused() {
+        use axum::http::{HeaderMap, HeaderValue, header::COOKIE};
+        let mut h = HeaderMap::new();
+        h.insert(COOKIE, HeaderValue::from_static("a=1; nnk_session=x; b=2"));
+        assert_eq!(read_cookie(&h, "nnk_session"), Some("x"));
+        h.append(COOKIE, HeaderValue::from_static("nnk_session=y"));
+        assert_eq!(read_cookie(&h, "nnk_session"), None);
+        assert_eq!(read_cookie(&HeaderMap::new(), "nnk_session"), None);
     }
 }

@@ -17,6 +17,45 @@ pub fn unreachable_pool() -> PgPool {
         .unwrap()
 }
 
+/// Identity settings for tests: the development origin, no trusted proxy and a fixed test key.
+pub fn identity() -> api::features::identity::Settings {
+    api::features::identity::Settings {
+        site_origin: "http://localhost:8080".to_owned(),
+        secure_cookies: false,
+        trusted_proxies: Vec::new(),
+        totp_key: api::config::TotpKey::new("test", [7; 32]),
+        hasher: api::features::identity::password::Hasher::default(),
+    }
+}
+
+pub fn state(pool: PgPool) -> api::AppState {
+    api::AppState::new(pool, identity())
+}
+
+/// A migrated test database and a pool acting as `app_runtime`, as the API does in production,
+/// so every identity test also proves the runtime grants are enough.
+pub async fn runtime_pool(pool: &PgPool) -> PgPool {
+    roles::migrated(pool).await;
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(4)
+        .after_connect(|conn, _| {
+            Box::pin(async move {
+                sqlx::raw_sql("SET ROLE app_runtime").execute(conn).await?;
+                Ok(())
+            })
+        })
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .unwrap()
+}
+
+/// Attaches a TCP peer, as `serve` does with `into_make_service_with_connect_info`.
+pub fn with_peer(app: axum::Router, peer: &str) -> axum::Router {
+    app.layer(axum::extract::connect_info::MockConnectInfo(
+        peer.parse::<std::net::SocketAddr>().unwrap(),
+    ))
+}
+
 pub async fn send(app: axum::Router, req: Request<Body>) -> Response<Body> {
     app.oneshot(req).await.unwrap()
 }

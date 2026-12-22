@@ -26,3 +26,9 @@ blob-report/
 .idea/
 .vscode/
 *.log
+# Added by code-review-graph
+.code-review-graph/
+# Machine-local AI tooling files
+.claude/settings.local.json
+.claude/*.bak
+.gemini/*.bak

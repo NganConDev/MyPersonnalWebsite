@@ -21,6 +21,14 @@
 		}
 	}
 
+	# Feature 004 R19: workspace responses vary by cookie. Next.js replaces the Vary header the
+	# proxy sets on rendered pages, so the edge appends it after the upstream response.
+	@workspace path /workspace /workspace/*
+	header @workspace {
+		defer
+		+Vary "Cookie"
+	}
+
 	# HTML responses carry a per-request nonce CSP set by the web app.
 	handle {
 		reverse_proxy web:3000 {

@@ -169,10 +169,10 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
   client `X-Forwarded-*`, uses `cache: 'no-store'`, and never reads cookie values.
 - [X] T031 Impl: `apps/web/src/features/workspace/forward.ts`, server-only, on
   `@platform/api-client`.
-- [ ] T032 [P] Test (neg) `[V:C]`: in `e2e/tests/workspace-headers.spec.ts`, every `/workspace/*`
+- [X] T032 [P] Test (neg) `[V:C]`: in `e2e/tests/workspace-headers.spec.ts`, every `/workspace/*`
   response has `Cache-Control: private, no-store`, `Vary: Cookie` and
   `X-Robots-Tag: noindex, nofollow`, and `sitemap.xml` lists no `/workspace` URL.
-- [ ] T033 Impl: the headers and the missing-cookie redirect in `apps/web/src/proxy.ts`. Set
+- [X] T033 Impl: the headers and the missing-cookie redirect in `apps/web/src/proxy.ts`. Set
   `dynamic = 'force-dynamic'` and `revalidate = 0` in `apps/web/src/app/workspace/layout.tsx`.
 
 **Checkpoint**: the roles, the foundational tables and the primitives exist, and T015–T017 pass.

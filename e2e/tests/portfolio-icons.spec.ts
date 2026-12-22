@@ -120,3 +120,26 @@ for (const lang of ['en', 'vi'])
     await page.keyboard.press('Escape');
     await expect(tip).toBeHidden();
   });
+
+for (const lang of ['en', 'vi'])
+  for (const width of [1200, 1280, 1439])
+    test(`the masthead fits the owner's full name on one row at ${width} px (${lang})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${lang}/about`);
+      // The fixture name is shorter than the owner's; measure with the real one (DESIGN.md Masthead).
+      await page.locator('.brand-name').evaluate((e) => (e.textContent = 'Nguyễn Nam Khánh'));
+      const centres = await page
+        .locator('.masthead > .identity, .index > :not(.menu)')
+        .evaluateAll((els) =>
+          els
+            .filter((e) => getComputedStyle(e).display !== 'none')
+            .map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2),
+        );
+      expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(12);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      await expect(
+        page.getByRole('group', { name: lang === 'en' ? 'Language' : 'Ngôn ngữ' }),
+      ).toContainText(lang === 'en' ? 'English' : 'Tiếng Việt');
+    });

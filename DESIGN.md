@@ -214,8 +214,9 @@ check the wide layout for heading wrap and line length.
 - **Placement** — Primary navigation links show text only in the wide masthead, which keeps
   it on one row. The compact menu list shows their icons. The Contact action, the language
   group and the menu button keep their icons at every width.
-  - With "Nguyễn Nam Khánh" in the masthead, the row fits from about 1,440 px. Narrower, the
-    preferences wrap onto a second masthead row, as the Masthead rule allows.
+  - With "Nguyễn Nam Khánh" in the masthead, the row fits from 1,200 px. Between 1,200 and
+    1,439 px the masthead gaps tighten to 16 px and the language group drops its decorative icon;
+    its text stays visible.
   - The full lockup is served at `/brand/lockup.png` and `/brand/lockup-dark.png`, which the
     preview page uses as its specimen.
 

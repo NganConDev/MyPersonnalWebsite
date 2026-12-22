@@ -393,6 +393,17 @@
 .ds :is(#main, #top):focus-visible {
   outline-offset: -3px;
 }
+/* 1,200–1,439 px: keep the masthead on one row with the owner's full name. Tighter gaps, and the
+   language group drops its decorative icon; its text stays visible. */
+@media (75rem <= width < 90rem) {
+  .ds .index,
+  .ds nav {
+    gap: var(--ds-space-16);
+  }
+  .ds .languages .icon {
+    display: none;
+  }
+}
 @media (width < 75rem) {
   .ds .masthead {
     gap: var(--ds-space-8);

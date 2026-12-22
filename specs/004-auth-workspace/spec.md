@@ -36,6 +36,15 @@ Product context is in [`PRODUCT.md`](../../PRODUCT.md); sequence, sitemap and se
   reauthentication, pre-authentication bounds, append-only audit, role separation and upgrade,
   provisioning, Overview states, design preservation) are incorporated below.
 
+### Session 2026-12-23 (design refinement)
+
+- Q: Workspace look? → A: Approved W1–W8 (design-proposal §8): Modern SaaS Minimalism for the
+  owner workspace only, on the shared tokens; the public site keeps Editorial Minimalism.
+- Navigation lists only working modules; the labelled phone bottom bar returns once three or more
+  primary modules work. Collapsed sidebar items keep accessible names. Times show a validated
+  IANA zone, or UTC labelled "UTC". All production UI shows real data only.
+- Authentication, CSRF, session, MFA and no-JavaScript behaviour are unchanged by the refinement.
+
 Fixed by the owner's request: exactly one account, no registration route in any environment, and
 server-managed sessions in the platform's existing database with no new service.
 
@@ -101,9 +110,9 @@ full access.
 
 ### User Story 3 — Workspace shell and real Overview (Priority: P1)
 
-The owner sees a workspace clearly separate from the public portfolio: side navigation on desktop,
-a bottom bar on phones, and a header with the compact language and appearance dropdowns and the
-account menu. The Overview reports the platform's real liveness and readiness.
+The owner sees a workspace clearly separate from the public portfolio: a collapsible sidebar on
+desktop, a navigation sheet or labelled bottom bar on phones, and a header with the compact language
+and appearance dropdowns and the account menu. The Overview reports the platform's real liveness and readiness.
 
 **Why this priority**: It is where the owner works and proves the session protects real data end
 to end.
@@ -114,8 +123,9 @@ API is stopped.
 
 **Acceptance Scenarios**:
 
-1. **Given** a signed-in owner, **When** the workspace loads, **Then** navigation shows only
-   Overview, Account, Sessions, Security activity and Sign out.
+1. **Given** a signed-in owner, **When** the workspace loads, **Then** navigation shows only the
+   working modules among Overview, Account, Sessions and Security activity, plus Sign out in the
+   account menu.
 2. **Given** checks in progress, **When** the Overview loads, **Then** it shows a loading state
    with no values.
 3. **Given** the API is alive and ready, **When** checked, **Then** the Overview shows **healthy**,
@@ -126,8 +136,9 @@ API is stopped.
    **unavailable** and the database as **unknown**, never as a confirmed outage.
 6. **Given** a response that cannot be interpreted, or no check yet, **When** displayed, **Then**
    the affected item shows **unknown**.
-7. **Given** a phone width, **When** the owner navigates, **Then** a labelled bottom bar replaces
-   the side navigation and nothing scrolls horizontally.
+7. **Given** a phone width, **When** the owner navigates, **Then** a navigation sheet (or, with three
+   or more working primary modules, a labelled bottom bar) replaces the sidebar and nothing scrolls
+   horizontally.
 8. **Given** a language or appearance change, **When** the owner switches, **Then** the workspace
    follows it and keeps it, using the same compact dropdowns as the public site.
 
@@ -432,15 +443,17 @@ and expects each to be refused; migrations and the retention purge still succeed
 
 **Workspace**
 
-- **FR-042**: The workspace MUST keep the Feature 002 and 003A design system unchanged (NNK brand,
-  Bright Ocean Blue, system fonts, Lucide icons, Light/Dark/System, the compact language and
-  appearance dropdowns), while remaining distinct from the public portfolio, with no public header,
-  footer or links in its chrome.
+- **FR-042**: The workspace MUST reuse the Feature 002 and 003A design system (NNK brand, Bright
+  Ocean Blue, system fonts, Lucide icons, Light/Dark/System, the compact language and appearance
+  dropdowns) with the DESIGN.md owner-workspace layer, while remaining distinct from the public
+  portfolio: no public header or footer in its chrome, and only one "Back to website" link (sign-in
+  top bar, sidebar and account menu). The public site's design is unchanged.
 - **FR-043**: The workspace MUST be complete in English and Vietnamese, with the correct language
   attribute.
-- **FR-044**: Navigation MUST show only working modules: Overview, Account, Sessions, Security
-  activity and Sign out. Desktop uses a side rail, tablets an icon rail with tooltips, and phones a
-  bottom bar of four labelled items.
+- **FR-044**: Navigation MUST show only working modules (of Overview, Account, Sessions and Security
+  activity), with Sign out in the account menu. Desktop uses a sidebar that collapses without
+  JavaScript and keeps accessible names when collapsed; tablets start collapsed; phones use a
+  navigation sheet, or a bottom bar of labelled items once three or more primary modules work.
 - **FR-045**: The Overview MUST show only data from the existing liveness and readiness checks,
   with the time of the check and a manual refresh, in exactly these states:
 
@@ -471,6 +484,11 @@ and expects each to be refused; migrations and the retention purge still succeed
 - **FR-051**: Feature 004 MUST NOT merge to `main` until the roadmap security gates pass: required
   CI checks, branch protection on `main`, and a recorded security review of sessions, cookies,
   CSRF, rate limits, revocation, TOTP and recovery, and audit logging.
+
+- **FR-052**: Every displayed timestamp MUST state its time zone. The zone MUST be a validated IANA
+  zone reported by the owner's browser; without one, times MUST be shown in UTC, labelled "UTC".
+- **FR-053**: Workspace pages MUST show only values from live API responses; a module or panel whose
+  API does not exist MUST be hidden, and no user-facing page shows implementation-progress copy.
 
 ### Key Entities
 

@@ -107,7 +107,8 @@ a group. Sky blue is a bright accent, not a text color: on the light canvas it
 reaches only 2.04:1. The three feedback colors extend the base palettes for
 meaning only. Place them on canvas or surface with a translated text label. Keep
 illustrations, gradients, shadows, rounded cards, decorative badges and decorative
-panels out of the shell.
+panels out of the public shell. The owner workspace has its own surface layer,
+described under [Owner workspace](#owner-workspace-modern-saas-minimalism).
 
 ### Interaction states
 
@@ -282,3 +283,61 @@ check the wide layout for heading wrap and line length.
 | `Warning`          | `triangle-exclamation-point` | visible   | `ws.overview`             |
 | `Private`          | `lock-keyhole`               | visible   | `ws.privateArea`          |
 | `RecoveryCodes`    | `life-buoy`                  | visible   | `ws.recoveryCode`         |
+| `ShowPassword`     | `eye`                        | icon-only | `ws.showPassword`         |
+| `HidePassword`     | `eye-off`                    | icon-only | `ws.hidePassword`         |
+| `SidebarCollapse`  | `panel-left-close`           | icon-only | `ws.collapseSidebar`      |
+| `SidebarExpand`    | `panel-left-open`            | icon-only | `ws.expandSidebar`        |
+| `Server`           | `server`                     | visible   | `ws.api`                  |
+| `Database`         | `database`                   | visible   | `ws.database`             |
+| `Loading`          | `loader-circle`              | visible   | `ws.signingIn`            |
+| `Time`             | `clock`                      | visible   | `ws.checkedAt`            |
+| `Info`             | `info`                       | visible   | `ws.recoveryIntro`        |
+| `Back`             | `arrow-left`                 | visible   | `ws.backToWebsite`        |
+
+## Owner workspace: Modern SaaS Minimalism
+
+Approved 2026-12-23 (Feature 004 refinement, decisions W1–W8). Applies to `/workspace/*` only.
+The public site keeps Editorial Minimalism unchanged. The workspace reuses every token above
+(palette, type, focus, spacing, icons, brand) and adds only the layer below.
+
+- **Mode** — Operate. Familiar application patterns: a sidebar, a compact header, cards for
+  grouped data, inline panels. Precision over decoration: no gradients, glass, illustrations,
+  decorative badges or filler copy.
+- **Surface layer** (W1, W2):
+
+  | Role    | Light            | Dark      | Use                                            |
+  | ------- | ---------------- | --------- | ---------------------------------------------- |
+  | Chrome  | `#FFFFFF`        | `#131C2E` | Sidebar and header, separated by Rule          |
+  | Card    | Surface          | Surface   | Cards and panels, 1 px Rule border             |
+  | Sunken  | `#F1F5F9`        | `#0F172A` | Wells: setup key, recovery codes, icon tiles   |
+  | Canvas  | Canvas           | Canvas    | Content area and the sign-in page              |
+
+  Calculated minimum contrast on the new layers: Secondary text 6.11:1 (light Sunken) and
+  8.11:1 (dark Chrome); Accent 4.90:1 and 6.70:1; control Border 3.20:1 and 4.93:1. Tinted
+  feedback fills (8% of the feedback colour over Surface) keep feedback labels above 5.5:1.
+- **Shape** — Controls 6 px corners, cards and panels 10 px, pills fully rounded. Cards carry no
+  shadow. Only floating layers (menus, the phone navigation sheet) take one soft shadow.
+- **Controls** — 44 px in the workspace; 48 px for sign-in fields and the full-width primary
+  button. Fields: label above, 1 px Border edge, Error edge plus inset line when invalid, hint
+  below. Password fields have an icon-only show/hide button (named, `aria-pressed`) that appears
+  only with JavaScript. Pending submit: disabled button with `loader-circle` and a label
+  ("Signing in…"); the loader is the one animated icon and stands still under reduced motion.
+- **Feedback** — Alerts are a tinted panel with a full border, an icon and text (error, warning,
+  info). Status pills: icon plus text, tinted, never colour alone. No side stripes.
+- **Sign-in layout** — No shell. A top bar with "Back to website" and the compact language and
+  appearance dropdowns; one centred card (400 px, 560 px for enrollment and recovery codes) on
+  Canvas. Below 48 rem the card loses its border and fills the width, top aligned.
+- **Application layout** — A Chrome sidebar (248 px, collapsed 72 px) and a 56 px Chrome header
+  with language, appearance and the account menu; content on Canvas, up to 1,120 px, centred.
+  - The sidebar collapses by a form post that sets `ws_sidebar`, so it works without
+    JavaScript. Collapsed items keep their accessible names and show a tooltip.
+  - Navigation lists only modules whose pages work. Below 48 rem a menu button opens the
+    navigation sheet; once three or more primary modules work, a labelled bottom bar returns.
+  - The header shows no page title on desktop; the page's `h1` names it.
+- **Type** — Fixed sizes: page title 24 px/650, section 15–16 px/600, body 15 px, captions 13 px,
+  code 13.5 px with tabular figures.
+- **Time** — Every timestamp states its zone: "23 Dec 2026, 14:02 GMT+7", with the ISO value in
+  `<time datetime>`. The zone is the browser's IANA zone, stored in `ws_tz` after validation;
+  without it, times are shown in UTC and labelled "UTC".
+- **Data** — Every value comes from a live API response. A module without an API is hidden, not
+  greyed out or mocked.

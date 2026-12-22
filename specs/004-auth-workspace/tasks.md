@@ -343,6 +343,29 @@ Then implementation:
 
 ---
 
+## Phase 5A: Workspace design refinement (W1–W8, approved 2026-12-23)
+
+Presentation only: authentication, CSRF, session, MFA and no-JavaScript behaviour stay as built and
+tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal §3–§8.
+
+- [ ] T093 [P] Test (neg): in `apps/web/src/features/workspace/time.test.ts`, `ZonedTime`
+  formatting: a valid IANA zone gives its short label ("GMT+7"); an invalid, empty or oversized
+  `ws_tz` value falls back to UTC labelled "UTC"; the `<time datetime>` value is ISO UTC (FR-052).
+  In `nav.test.ts`: only working modules are listed, the bottom bar appears only with three or more
+  primary modules, and `ws_sidebar` accepts only `expanded`/`collapsed` (W3, W4).
+- [ ] T094 Impl: the workspace layer in `apps/web/src/features/workspace/workspace.css` (Chrome,
+  Sunken, card and control shapes, alerts, pills, fields, stepper) on the shared tokens; the new
+  icons in the inventory (`pnpm --filter web icons`, DESIGN.md table) (W1, W2, W7).
+- [ ] T095 Impl: `AuthLayout` (back link, compact dropdowns, centred card) and the refined sign-in,
+  code, enrollment (two steps) and recovery-code screens; the password show/hide icon button;
+  pending, error and info states; W8 copy in en and vi. No-JavaScript journeys unchanged (W6, W8).
+- [ ] T096 Impl: `ZonedTime` and `features/workspace/time.ts`; a small client script that stores
+  the browser's zone in `ws_tz`, validated again on the server; the preference route
+  `app/workspace/preferences/{sidebar,timezone}/route.ts` (same-origin POST, 303 back, safe return
+  path) (W4, W5).
+- [ ] T097 Run the workspace e2e (T046, T059) and the headers spec against an isolated compose
+  project with its own database volume; the owner's account is never reset.
+
 ## Phase 6: US3 — Workspace shell and real Overview (P1)
 
 - [ ] T060 [P] [US3] Test (neg): in `apps/web/src/features/workspace/overview-state.test.ts`, the
@@ -353,10 +376,13 @@ Then implementation:
   - an unparseable body is unknown;
   - earlier values are never current.
 - [ ] T061 [US3] Impl: `apps/web/src/features/workspace/overview-state.ts`, and the Overview page
-  `apps/web/src/app/workspace/(shell)/page.tsx` with `StatusRow`, skeletons and refresh (UX1).
-- [ ] T062 [US3] Impl: `WorkspaceShell`, `NavRail`/`BottomBar` and `AccountMenu` in
+  `apps/web/src/app/workspace/(shell)/page.tsx` with `HealthCard`s, the `SecurityPanel` (session
+  data only), skeletons and refresh (UX1, FR-053).
+- [ ] T062 [US3] Impl: `WorkspaceShell` (collapsible `Sidebar`, `NavSheet`, `BottomBar` shown
+  with three or more working primary modules) and `AccountMenu` in
   `apps/web/src/features/workspace/shell/`, reusing the 003A `Dropdown`, `Appearance` and
-  `LanguageSwitch` unchanged (FR-042, FR-044).
+  `LanguageSwitch` unchanged; collapsed items keep accessible names and tooltips (FR-042, FR-044,
+  W3, W4).
 - [ ] T063 [US3] Test infrastructure (test-only, isolated): `e2e/support/health-proxy.ts` forwards
   every request to the real API except `GET /health/*`, which it answers with the scripted state:
   - live and ready (healthy);
@@ -368,12 +394,12 @@ Then implementation:
   Wire it through `e2e/compose.states.yaml`, which points web's `API_INTERNAL_URL` at the proxy.
   Authentication is never stubbed, and nothing is added under `apps/`.
 - [ ] T064 [US3] Test `[V:H]`: in `e2e/tests/workspace-overview.spec.ts`:
-  - **real stack**: healthy, then degraded after `docker compose stop db`, then unavailable with
-    the database unknown after stopping `api`;
+  - **isolated stack** (its own compose project and database volume): healthy, then degraded after
+    `docker compose stop db`, then unavailable with the database unknown after stopping `api`;
   - **through the T063 proxy**: unknown, loading, and degraded for pending, failed and
     incompatible;
-  - navigation shows exactly the five items at 320, 768 and 1,280 px, with no horizontal scroll
-    (SC-008, SC-010).
+  - navigation shows exactly the working modules at 320, 768 and 1,280 px (sheet or bottom bar on
+    phones, collapsed and expanded sidebar), with no horizontal scroll (SC-008, SC-010).
 
 ---
 
@@ -505,7 +531,8 @@ Then implementation:
   - test-only routes.
 
   Gitleaks covers the new paths.
-- [ ] T089 [P] Add the workspace section and new icons to `DESIGN.md` (Impeccable document step).
+- [X] T089 [P] Add the workspace section and new icons to `DESIGN.md` (Impeccable document step).
+  Done with the 2026-12-23 refinement (W1–W8); re-check it against the shipped pages at T092.
 - [ ] T090 [P] Add an operator runbook to `README.md`: provisioning, reset modes and `--throttle`,
   key backup, restore and loss (R18), and the old-volume upgrade.
 - [ ] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
@@ -533,7 +560,8 @@ Then implementation:
 ## Dependencies
 
 - **Phase order**: Setup (T001–T005), then 2a, then 2b, then 2c, then 2d, then US8 (T034–T035),
-  then US1, then US2. After US2, US3, US4 and US7 can run in parallel. US5 comes after US4, and US6
+  then US1, then US2, then the design refinement (Phase 5A, T093–T097). After it, US3, US4 and US7
+  can run in parallel. US5 comes after US4, and US6
   after US2. Then Polish, then the gates.
 - **Schema before queries**:
   - T019 (`sessions`, `security_events`) comes before T026, T027, T034 and T035;
@@ -546,7 +574,7 @@ Then implementation:
   - T006→T007; T008/T009→T010; T015–T017→T018/T019; T022–T025→T026/T027; T030→T031; T032→T033;
   - T034→T035;
   - T036–T046→T047–T054;
-  - T055/T056→T057; T060→T061; T063→T064;
+  - T055/T056→T057; T093→T094–T096; T060→T061; T063→T064;
   - T065→T066; T069/T070→T071; T074–T076→T077–T079; T082→T083; T085 after T084.
 - Each contract change is committed with its regenerated client: T014, T052, T057, T066, T071 and
   T083.
@@ -592,8 +620,10 @@ Then implementation:
 | FR-033–036 provisioning and reset | T079 | T076, T081 |
 | FR-037 no development or test artifacts in release | T088 | T088 |
 | FR-038–041 roles, upgrade, privilege suite | T018–T020 | T015–T017 |
-| FR-042–044, FR-046–048 workspace UI | T058, T061, T062, T067, T072, T084 | T064, T086, T087 |
+| FR-042–044, FR-046–048 workspace UI | T058, T061, T062, T067, T072, T084, T094–T096 | T064, T086, T087 |
 | FR-045 Overview and migration states | T010, T061 | T009, T060, T064 |
+| FR-052 zoned times | T096 | T093 |
+| FR-053 live data only, hidden modules | T061, T062, T094–T096 | T060, T064, T093 |
 | FR-049 contract | T014, T052 and the other regenerations | CI drift check (T013) |
 | FR-050 tests per story | every phase | e2e per story: T046, T059, T064, T068, T073, T081, T085 (US8 has no UI; T015–T017) |
 | FR-051 merge gates | — | G001–G003 |

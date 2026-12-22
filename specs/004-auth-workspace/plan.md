@@ -124,7 +124,13 @@ No amendment is needed.
 | Path | Contents |
 |---|---|
 | `app/workspace/` | `sign-in`, `enroll`, `(shell)/page.tsx` (Overview), `(shell)/settings/{account,sessions,security}` |
-| `features/workspace/` | Shell, NavRail and BottomBar, AccountMenu, StatusRow, OtpField, Enrollment, ReauthPanel, InlineConfirm, DataRows and Pager, locales (en, vi), Server Actions, and the API forwarder |
+| `features/workspace/` | AuthLayout, WorkspaceShell (Sidebar, NavSheet, BottomBar), AccountMenu, HealthCard and SecurityPanel, Alert and StatusPill, fields (Text, Password, Otp), Enrollment and Stepper, ReauthPanel, InlineConfirm, DataRows and Pager, ZonedTime, locales (en, vi), Server Actions and route handlers, and the API forwarder |
+| `features/workspace/workspace.css` | The DESIGN.md workspace layer (Modern SaaS Minimalism, W1–W8) on the shared tokens |
+
+Design refinement (2026-12-23, W1–W8) changes presentation only: no API, schema, session, CSRF or
+MFA change. New cookies are preferences, not credentials: `ws_sidebar` (`expanded`|`collapsed`) and
+`ws_tz` (an IANA zone validated with `Intl.supportedValuesOf('timeZone')` on the server), both
+`SameSite=Lax`, `Path=/workspace`, one year.
 
 ## Authentication lifecycle
 

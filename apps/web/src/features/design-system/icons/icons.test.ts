@@ -6,6 +6,8 @@ import { en as ds } from '../locales/en.ts';
 import { vi as dsVi } from '../locales/vi.ts';
 import { en as site } from '../../portfolio/locales/en.ts';
 import { vi as siteVi } from '../../portfolio/locales/vi.ts';
+import { en as ws } from '../../workspace/locales/en.ts';
+import { vi as wsVi } from '../../workspace/locales/vi.ts';
 import { inventory, iconOnly } from './inventory.ts';
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -17,7 +19,7 @@ test('each concept has exactly one Lucide icon, and no icon stands for two conce
 });
 
 test('every label key exists in English and Vietnamese', () => {
-  const books = { ds: [ds, dsVi], portfolio: [site, siteVi] } as const;
+  const books = { ds: [ds, dsVi], portfolio: [site, siteVi], ws: [ws, wsVi] } as const;
   for (const [name, c] of entries) {
     const [book, key] = c.labelKey.split('.') as [keyof typeof books, string];
     for (const copy of books[book]) assert.ok(key in copy, `${name}: ${c.labelKey}`);

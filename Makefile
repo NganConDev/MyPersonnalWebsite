@@ -23,22 +23,8 @@ endef
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
-env: ## Create .env with generated secrets; on an existing .env only add missing app-role keys
-	@if [ ! -f .env ]; then \
-	  pw=$$(openssl rand -hex 24); apw=$$(openssl rand -hex 24); \
-	  sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$$pw|" \
-	      -e "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$$apw|" \
-	      -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/platform|" \
-	      .env.example > .env && chmod 600 .env && \
-	  echo "Created .env (secrets generated locally; not committed)."; \
-	elif grep -q '^APP_DB_PASSWORD=.' .env; then echo ".env already exists; leaving it unchanged."; \
-	else \
-	  apw=$$(openssl rand -hex 24); db=$$(sed -n 's/^POSTGRES_DB=//p' .env); \
-	  grep -v -e '^APP_DB_USER=' -e '^APP_DB_PASSWORD=' .env \
-	    | sed "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/$$db|" > .env.new && \
-	  printf 'APP_DB_USER=platform_app\nAPP_DB_PASSWORD=%s\n' "$$apw" >> .env.new && \
-	  chmod 600 .env.new && mv .env.new .env && \
-	  echo "Added the least-privilege app role to .env; run 'make db-roles' for an existing volume."; fi
+env: ## Create .env, or add any missing generated value (never changes existing values)
+	@scripts/env.sh
 
 db-roles: .env ## Create or update the app role on an existing db volume (fresh volumes do it at init)
 	$(COMPOSE) exec -T db bash /docker-entrypoint-initdb.d/10-app-role.sh

@@ -111,14 +111,14 @@ panels out of the shell.
 
 ### Interaction states
 
-| Control                             | Rest                              | Hover or press                        | Persistent cue                                               |
-| ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                         |
-| Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state |
+| Control                             | Rest                              | Hover or press                        | Persistent cue                                                |
+| ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------- |
+| Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                          |
+| Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state  |
 | Language and appearance dropdown    | Icon, value and chevron           | 1 px inset ring in the border colour  | Open: ring stays, chevron turns; current option tinted accent |
-| Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                           |
-| Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                          |
-| Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                            |
+| Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                            |
+| Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                           |
+| Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                             |
 
 Add the focus ring independently to every focusable state, including hover and
 selection. Check text at 4.5:1 or better and essential indicators, edges and rings
@@ -232,40 +232,53 @@ check the wide layout for heading wrap and line length.
 
 ### Text reductions
 
-| Where                        | Before (en / vi)                                                        | After                                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                              | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
-| Masthead language            | Links "English" and "Tiếng Việt" side by side                           | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                               |
-| Masthead appearance           | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối"      | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
-| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                      | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
+| Where                        | Before (en / vi)                                                   | After                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                         | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
+| Masthead language            | Links "English" and "Tiếng Việt" side by side                      | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                              |
+| Masthead appearance          | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối" | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
+| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                 | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
 
 ### Icon inventory
 
-| Concept          | Lucide                     | Label     | Text key                  |
-| ---------------- | -------------------------- | --------- | ------------------------- |
-| `Home`           | `house`                    | visible   | `portfolio.homeTitle`     |
-| `Projects`       | `folder-kanban`            | visible   | `portfolio.projects`      |
-| `Experience`     | `briefcase-business`       | visible   | `portfolio.experience`    |
-| `About`          | `user-round`               | visible   | `portfolio.about`         |
-| `Contact`        | `mail`                     | visible   | `portfolio.contact`       |
-| `Resume`         | `file-text`                | visible   | `portfolio.resume`        |
-| `Menu`           | `menu`                     | visible   | `ds.menu`                 |
-| `Close`          | `x`                        | visible   | `ds.menu`                 |
-| `Language`       | `languages`                | visible   | `ds.language`             |
-| `Expand`         | `chevron-down`             | visible   | `ds.mode`                 |
-| `ThemeLight`     | `sun`                      | visible   | `ds.light`                |
-| `ThemeDark`      | `moon`                     | visible   | `ds.dark`                 |
-| `ThemeSystem`    | `monitor`                  | visible   | `ds.system`               |
-| `ResumeView`     | `eye`                      | visible   | `portfolio.view`          |
-| `ResumeDownload` | `download`                 | visible   | `portfolio.download`      |
-| `Copy`           | `copy`                     | icon-only | `portfolio.copy`          |
-| `Copied`         | `check`                    | visible   | `portfolio.copied`        |
-| `CopyFailed`     | `circle-exclamation-point` | visible   | `portfolio.copyFailed`    |
-| `Email`          | `at-sign`                  | visible   | `portfolio.email`         |
-| `External`       | `arrow-up-right`           | visible   | `portfolio.external`      |
-| `BackToTop`      | `arrow-up`                 | visible   | `portfolio.back`          |
-| `Role`           | `id-card`                  | visible   | `portfolio.role`          |
-| `Period`         | `calendar-days`            | visible   | `portfolio.period`        |
-| `Team`           | `users-round`              | visible   | `portfolio.team`          |
-| `Technologies`   | `layers`                   | visible   | `portfolio.technologies`  |
-| `NotFound`       | `search-x`                 | visible   | `portfolio.notFoundTitle` |
+| Concept            | Lucide                       | Label     | Text key                  |
+| ------------------ | ---------------------------- | --------- | ------------------------- |
+| `Home`             | `house`                      | visible   | `portfolio.homeTitle`     |
+| `Projects`         | `folder-kanban`              | visible   | `portfolio.projects`      |
+| `Experience`       | `briefcase-business`         | visible   | `portfolio.experience`    |
+| `About`            | `user-round`                 | visible   | `portfolio.about`         |
+| `Contact`          | `mail`                       | visible   | `portfolio.contact`       |
+| `Resume`           | `file-text`                  | visible   | `portfolio.resume`        |
+| `Menu`             | `menu`                       | visible   | `ds.menu`                 |
+| `Close`            | `x`                          | visible   | `ds.menu`                 |
+| `Language`         | `languages`                  | visible   | `ds.language`             |
+| `Expand`           | `chevron-down`               | visible   | `ds.mode`                 |
+| `ThemeLight`       | `sun`                        | visible   | `ds.light`                |
+| `ThemeDark`        | `moon`                       | visible   | `ds.dark`                 |
+| `ThemeSystem`      | `monitor`                    | visible   | `ds.system`               |
+| `ResumeView`       | `eye`                        | visible   | `portfolio.view`          |
+| `ResumeDownload`   | `download`                   | visible   | `portfolio.download`      |
+| `Copy`             | `copy`                       | icon-only | `portfolio.copy`          |
+| `Copied`           | `check`                      | visible   | `portfolio.copied`        |
+| `CopyFailed`       | `circle-exclamation-point`   | visible   | `portfolio.copyFailed`    |
+| `Email`            | `at-sign`                    | visible   | `portfolio.email`         |
+| `External`         | `arrow-up-right`             | visible   | `portfolio.external`      |
+| `BackToTop`        | `arrow-up`                   | visible   | `portfolio.back`          |
+| `Role`             | `id-card`                    | visible   | `portfolio.role`          |
+| `Period`           | `calendar-days`              | visible   | `portfolio.period`        |
+| `Team`             | `users-round`                | visible   | `portfolio.team`          |
+| `Technologies`     | `layers`                     | visible   | `portfolio.technologies`  |
+| `NotFound`         | `search-x`                   | visible   | `portfolio.notFoundTitle` |
+| `Overview`         | `layout-dashboard`           | visible   | `ws.overview`             |
+| `Account`          | `user-round-cog`             | visible   | `ws.account`              |
+| `Sessions`         | `monitor-smartphone`         | visible   | `ws.sessions`             |
+| `SecurityActivity` | `shield-check`               | visible   | `ws.security`             |
+| `SignOut`          | `log-out`                    | visible   | `ws.signOut`              |
+| `Password`         | `key-round`                  | visible   | `ws.password`             |
+| `Refresh`          | `refresh-cw`                 | visible   | `ws.overview`             |
+| `Healthy`          | `circle-check`               | visible   | `ws.overview`             |
+| `Failed`           | `circle-x`                   | visible   | `ws.failed`               |
+| `Unknown`          | `circle-question-mark`       | visible   | `ws.overview`             |
+| `Warning`          | `triangle-exclamation-point` | visible   | `ws.overview`             |
+| `Private`          | `lock-keyhole`               | visible   | `ws.privateArea`          |
+| `RecoveryCodes`    | `life-buoy`                  | visible   | `ws.recoveryCode`         |

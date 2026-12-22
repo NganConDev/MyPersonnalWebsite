@@ -25,18 +25,18 @@ implementing task cites every field it creates or enforces.
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the ten R15 crates to `apps/api/Cargo.toml` with minimal features: `argon2`,
+- [X] T001 Add the ten R15 crates to `apps/api/Cargo.toml` with minimal features: `argon2`,
   `totp-rs`, `chacha20poly1305`, `sha2`, `subtle`, `rand`, `qrcode` (no default features),
   `rpassword`, `unicode-normalization`, and the sqlx `time` feature. Pin them in `Cargo.lock`, and
   run `cargo deny check` (`apps/api/deny.toml`) and `cargo audit` until both pass.
-- [ ] T002 [P] Add the new variable names to `.env.example` (data-model.md § Environment
+- [X] T002 [P] Add the new variable names to `.env.example` (data-model.md § Environment
   variables). Make `make env` in `Makefile` generate their secret values, including 32 random bytes
   for `TOTP_ENCRYPTION_KEY`.
-- [ ] T003 [P] Create the module skeleton `apps/api/src/features/identity/mod.rs`, registered in
+- [X] T003 [P] Create the module skeleton `apps/api/src/features/identity/mod.rs`, registered in
   `apps/api/src/features/mod.rs`, with the submodules from plan § Architecture.
-- [ ] T004 [P] Create `apps/web/src/features/workspace/` (with `locales/en.ts` and `locales/vi.ts`)
+- [X] T004 [P] Create `apps/web/src/features/workspace/` (with `locales/en.ts` and `locales/vi.ts`)
   and the route group `apps/web/src/app/workspace/`.
-- [ ] T005 [P] Add the design-proposal §6 icons to
+- [X] T005 [P] Add the design-proposal §6 icons to
   `apps/web/src/features/design-system/icons/inventory.ts`, then run `pnpm --filter web icons`.
   `icons:check` must pass.
 

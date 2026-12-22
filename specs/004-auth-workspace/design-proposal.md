@@ -204,7 +204,7 @@ Overview                                     Checked 14:32:05  [↻ Refresh]
   | --- | --- | --- | --- |
   | Loading | Skeleton | Skeleton | — |
   | Healthy | ✓ Alive | ✓ Ready | — |
-  | Degraded | ✓ Alive | ✗ Not ready: "Unavailable" or "Migrations pending", as reported | Warning: "The database isn't ready. Sign-in and saving may fail." |
+  | Degraded | ✓ Alive | ✗ Not ready, as reported: "Unavailable", "Migrations pending", "Migrations failed" or "Schema incompatible" | Warning: "The database isn't ready. Sign-in and saving may fail." |
   | Unavailable | ✗ Not responding | ? Unknown | Error: "The API isn't responding, so the database state is unknown." Retry |
   | Unknown | ? Unknown | ? Unknown | "The health check returned something unexpected." Retry |
 

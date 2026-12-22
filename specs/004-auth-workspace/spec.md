@@ -267,9 +267,12 @@ and expects each to be refused; migrations and the retention purge still succeed
   credentials error, and no session.
 - The password step succeeds but the challenge expires or runs out of attempts: the owner starts
   again from the password step; the failure is recorded.
-- Repeated failures from one source: that source is refused for a cooling period; the owner can
-  still sign in from another network, so an attacker cannot lock the owner out entirely.
-- Failures spread across many sources: account-level slow-down applies and is recorded.
+- Repeated failures from one source: that source is refused for a cooling period. Other sources
+  are still evaluated.
+- Failures spread across many sources: the account slow-down and its ceiling apply and are recorded.
+  An attacker who knows the username and controls many addresses can still delay the owner's
+  sign-in, for at most the documented gap and ceiling. The operator can clear the account throttle.
+  The design bounds this denial of service but does not prevent it (research R6).
 - A code from the previous or next 30-second step is accepted once (clock drift); a code from an
   already used or earlier step is refused.
 - A state-changing request without valid CSRF proof, or from another origin: refused and recorded.
@@ -277,8 +280,8 @@ and expects each to be refused; migrations and the retention purge still succeed
 - Two sign-ins at once: distinct sessions; neither reuses an identifier.
 - A pre-sign-in identifier is presented after sign-in: refused (identifiers are replaced at every
   privilege change).
-- The TOTP encryption key is missing or wrong at startup in production: the API refuses to start
-  rather than run without second-factor checks.
+- The TOTP encryption key is missing or malformed at startup, in any environment: the API refuses
+  to start rather than run without second-factor checks.
 - JavaScript disabled: sign-in, enrollment (setup key as text), sign-out, password change and
   revocation still work as form posts.
 - Workspace pages never appear to search engines or the public sitemap, and are never stored by
@@ -300,9 +303,12 @@ and expects each to be refused; migrations and the retention purge still succeed
   is server-held, bound to that browser, valid for 5 minutes, allows at most 5 code attempts, is
   single-use, and grants access to nothing but the code step.
 - **FR-004**: Every authentication failure (unknown username, wrong password, wrong or reused
-  code, expired challenge) MUST produce the same generic message and a similar response time.
-  The code step appears only after a correct password; this accepted disclosure is limited by
-  FR-015 and recorded as an event.
+  code, expired challenge) MUST produce the identical generic response and perform equivalent
+  password-verification work, so an unknown username is checked against a dummy hash. In a
+  controlled test environment, over 50 comparable attempts of each failure kind, the median
+  response times MUST be within 20% of one another. This measurement is regression evidence, not
+  proof that no timing difference exists. The code step appears only after a correct password;
+  this accepted disclosure is limited by FR-015 and recorded as an event.
 - **FR-005**: Passwords MUST be 12–128 characters, any characters allowed, MUST NOT be on a list
   of commonly used passwords, and MUST be stored only as salted, memory-hard one-way hashes.
 - **FR-006**: Sessions MUST be server-managed and referenced by an opaque, unguessable identifier
@@ -315,8 +321,9 @@ and expects each to be refused; migrations and the retention purge still succeed
 - **FR-009**: After sign-in the owner MUST return only to a same-origin `/workspace` path.
 - **FR-010**: The owner MUST be able to list active sessions, revoke any one, and revoke all except
   the current one.
-- **FR-011**: Revoked, expired and spent challenges and sessions MUST be refused on their next use
-  and removed from storage within 24 hours.
+- **FR-011**: Revoked, expired and spent challenges and sessions MUST be invalid immediately and
+  refused on their next use. During normal operation of the cleanup job, they MUST be physically
+  removed from storage within 48 hours.
 
 **Second factor**
 
@@ -335,9 +342,10 @@ and expects each to be refused; migrations and the retention purge still succeed
   rate-limited per source and slowed per account. A source exceeding its limit MUST be refused
   without its credentials being evaluated until the cooling period ends. Limits are set in the
   plan and documented.
-- **FR-016**: Every owner API MUST deny by default and require a full session, except the named
-  enrollment and sign-out endpoints, which accept an enrollment-only session. Authorization is
-  decided by the backend.
+- **FR-016**: Every owner API MUST deny by default and require a full session. The only exceptions
+  accept an enrollment-only session: `GET /auth/session`, `POST /auth/sign-out`,
+  `POST /auth/totp/enrollment` and `POST /auth/totp/enrollment/verify` (contracts/auth-api.md).
+  Authorization is decided by the backend.
 - **FR-017**: Every workspace page MUST check the session on the server before rendering and
   redirect when it is missing, invalid or not full, without sending workspace data.
 - **FR-018**: Every state-changing request MUST carry valid CSRF proof bound to the session (or
@@ -440,7 +448,7 @@ and expects each to be refused; migrations and the retention purge still succeed
   |---|---|---|
   | Loading | No response yet | — |
   | Healthy | Liveness and readiness both succeed | Ready |
-  | Degraded | Liveness succeeds, readiness reports not ready | As reported (unavailable or migrations pending) |
+  | Degraded | Liveness succeeds, readiness reports not ready | As reported: database unavailable, migrations pending, migrations failed, or schema incompatible |
   | Unavailable | The API does not respond or returns no health body | Unknown |
   | Unknown | A response cannot be interpreted | Unknown |
 
@@ -466,15 +474,15 @@ and expects each to be refused; migrations and the retention purge still succeed
 
 ### Key Entities
 
-- **Owner**: the single account. Username, password hash, password changed time, created time.
-- **TotpCredential**: encrypted secret with the identifier of the key that encrypted it, state
+- **Owner** (`owner`): the single account. Username, password hash, password changed time, created time.
+- **TotpCredential** (`owner_totp`): encrypted secret with the identifier of the key that encrypted it, state
   (pending or verified), created and verified times, last accepted time step.
-- **RecoveryCode**: one-way hash, batch identifier, issued time, used time.
-- **AuthChallenge**: pre-authentication state after the password step. Hashed identifier, kind
-  (code step or enrollment), attempts used, expiry.
-- **Session**: hashed identifier, level (enrollment-only or full), start, last activity, expiries,
+- **RecoveryCode** (`recovery_codes`): one-way hash, batch identifier, issued time, used time.
+- **AuthChallenge** (`auth_challenges`): pre-authentication state after the password step, used only
+  for the code step. Hashed identifier, CSRF hash, attempts used, expiry, consumed time.
+- **Session** (`sessions`): hashed identifier, level (enrollment-only or full), start, last activity, expiries,
   last reauthentication time, browser and system summary, source address, revoked time.
-- **SecurityEvent**: append-only record. Type, time, outcome, related session, source address,
+- **SecurityEvent** (`security_events`): append-only record. Type, time, outcome, related session, source address,
   browser summary, non-secret details.
 - **Database roles**: migration (owns the schema), runtime (data access, append-only events),
   retention (deletes expired events only).

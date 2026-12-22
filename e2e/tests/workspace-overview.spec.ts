@@ -134,8 +134,8 @@ test('navigation lists exactly the working modules at 320, 768 and 1,280 px', as
       await page.locator('.ws-sheet > summary').click();
     }
     const links = page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link');
-    await expect(links).toHaveCount(1);
-    await expect(links.first()).toHaveAccessibleName('Overview');
+    // The modules whose page and API work (nav.ts); update as each story ships.
+    await expect(links).toHaveText(['Overview', 'Sessions']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );

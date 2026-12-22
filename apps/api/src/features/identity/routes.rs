@@ -873,3 +873,168 @@ async fn enrollment_verify(
     };
     Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
 }
+
+// --- /owner ------------------------------------------------------------------------------------
+
+/// Routes under `/owner` (contracts/auth-api.md): the owner's own account, sessions and events.
+pub fn owner_router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_sessions))
+        .routes(routes!(revoke_session))
+        .routes(routes!(revoke_other_sessions))
+}
+
+// --- GET /owner/sessions ---------------------------------------------------------------------------
+
+/// A live session of the owner (contracts: `SessionSummary`).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSummary {
+    /// The session id (a UUID).
+    pub id: String,
+    /// A summary such as "Chrome on macOS", never the raw User-Agent (data-model.md).
+    pub browser: String,
+    /// The validated client address.
+    pub source: String,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub created_at: time::OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub last_seen_at: time::OffsetDateTime,
+    /// The session making this request.
+    pub current: bool,
+}
+
+/// The owner's live sessions, the current one first (US4).
+#[utoipa::path(
+    get,
+    path = "/sessions",
+    operation_id = "listSessions",
+    tag = "owner",
+    responses(
+        (status = 200, description = "Live sessions, current first", body = Vec<SessionSummary>),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Enrollment required", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn list_sessions(
+    State(state): State<AppState>,
+    session: Session<level::Full>,
+) -> Result<Json<Vec<SessionSummary>>, ApiError> {
+    let rows = sessions::list(&state.pool, session.live.id)
+        .await
+        .map_err(internal("session list"))?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|r| SessionSummary {
+                current: r.id == session.live.id,
+                id: r.id.to_string(),
+                browser: r.browser,
+                source: r.source,
+                created_at: r.created_at,
+                last_seen_at: r.last_seen_at,
+            })
+            .collect(),
+    ))
+}
+
+// --- DELETE /owner/sessions/{id} -------------------------------------------------------------------
+
+/// Ends one live session (DM `sessions.revoked_reason` = `revoked`). Revoking the current session
+/// also clears its cookie. An unknown, malformed or already ended id is 404.
+#[utoipa::path(
+    delete,
+    path = "/sessions/{id}",
+    operation_id = "revokeSession",
+    tag = "owner",
+    params(
+        ("id" = String, Path, description = "The session id"),
+        ("x-csrf-token" = String, Header, description = "The session's token"),
+    ),
+    responses(
+        (status = 204, description = "Revoked"),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such live session", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn revoke_session(
+    State(state): State<AppState>,
+    session: Session<level::Full>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Response, ApiError> {
+    let id = uuid::Uuid::parse_str(&id).map_err(|_| ApiError::NotFound)?;
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    // Only a session of the same owner (one owner today, but the rule is stated here).
+    let mine = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM sessions s JOIN sessions c ON c.owner_id = s.owner_id
+                           WHERE s.id = $1 AND c.id = $2) AS "mine!""#,
+        id,
+        session.live.id,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(internal("session owner"))?;
+    if !mine
+        || !sessions::revoke(&mut *tx, id, EndReason::Revoked)
+            .await
+            .map_err(internal("revoke"))?
+    {
+        return Err(ApiError::NotFound);
+    }
+    let event = Event::new(EventType::SessionRevoked, Outcome::Success)
+        .session(session.live.id)
+        .client(&session.client.source, &session.client.browser);
+    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+    if id == session.live.id {
+        let cookie = sessions::clear_cookie(CookieKind::Session, state.identity.secure_cookies);
+        return Ok((StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response());
+    }
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+// --- POST /owner/sessions/revoke-others ------------------------------------------------------------
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RevokedSessions {
+    pub revoked_sessions: u64,
+}
+
+/// Ends every other live session (DM `sessions.revoked_reason` = `revoke_others`).
+#[utoipa::path(
+    post,
+    path = "/sessions/revoke-others",
+    operation_id = "revokeOtherSessions",
+    tag = "owner",
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 200, description = "How many were ended", body = RevokedSessions),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn revoke_other_sessions(
+    State(state): State<AppState>,
+    session: Session<level::Full>,
+) -> Result<Json<RevokedSessions>, ApiError> {
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let n = sessions::revoke_others(&mut *tx, session.live.id, EndReason::RevokeOthers)
+        .await
+        .map_err(internal("revoke others"))?;
+    let event = Event::new(EventType::OtherSessionsRevoked, Outcome::Success)
+        .session(session.live.id)
+        .client(&session.client.source, &session.client.browser)
+        .details(Details {
+            count: Some(i64::try_from(n).unwrap_or(i64::MAX)),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+    Ok(Json(RevokedSessions { revoked_sessions: n }))
+}

@@ -27,6 +27,7 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
     use Cred::*;
     let public: &'static [Cred] = &ALL;
     let enrollment: &'static [Cred] = &[Enrollment, Full, Recent];
+    let full: &'static [Cred] = &[Full, Recent];
     BTreeMap::from([
         (("get", "/health/live"), public),
         (("get", "/health/ready"), public),
@@ -41,6 +42,10 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         // Allowed means "not refused": with no pending secret it answers 404, never a denial.
         (("get", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
         (("post", "/auth/totp/enrollment/verify"), &[Enrollment, Recent][..]),
+        (("get", "/owner/sessions"), full),
+        // Allowed means "not refused": an unknown id answers 404, never a denial.
+        (("delete", "/owner/sessions/{id}"), full),
+        (("post", "/owner/sessions/revoke-others"), full),
     ])
 }
 
@@ -111,7 +116,8 @@ async fn every_route_is_allowed_only_at_its_contract_level(admin: PgPool) {
             let csrf = if *path == "/auth/sign-in" { Some(b.csrf().await) } else { csrf };
             let before = sqlx::query_scalar!(r#"SELECT COALESCE(sum(attempts), 0)::int AS "n!" FROM auth_challenges"#)
                 .fetch_one(&admin).await.unwrap();
-            let r = b.request(&method.to_uppercase(), path, body_for(path), csrf.as_deref()).await;
+            let target = path.replace("{id}", &uuid::Uuid::new_v4().to_string());
+            let r = b.request(&method.to_uppercase(), &target, body_for(path), csrf.as_deref()).await;
             let kind = r.json()["type"].as_str().unwrap_or("").to_owned();
             let granted = if *path == "/auth/second-factor" {
                 // Refusals are deliberately identical here; access shows as a spent attempt.

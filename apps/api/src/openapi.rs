@@ -30,6 +30,12 @@ pub fn split() -> (Router<AppState>, utoipa::openapi::OpenApi) {
                 features::identity::routes::BODY_LIMIT,
             )),
         )
+        .nest(
+            "/owner",
+            features::identity::routes::owner_router().layer(
+                axum::extract::DefaultBodyLimit::max(features::identity::routes::BODY_LIMIT),
+            ),
+        )
         .split_for_parts()
 }
 

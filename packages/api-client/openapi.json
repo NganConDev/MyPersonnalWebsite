@@ -678,6 +678,190 @@
           }
         }
       }
+    },
+    "/owner/sessions": {
+      "get": {
+        "tags": ["owner"],
+        "summary": "The owner's live sessions, the current one first (US4).",
+        "operationId": "listSessions",
+        "responses": {
+          "200": {
+            "description": "Live sessions, current first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Enrollment required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/sessions/revoke-others": {
+      "post": {
+        "tags": ["owner"],
+        "summary": "Ends every other live session (DM `sessions.revoked_reason` = `revoke_others`).",
+        "operationId": "revokeOtherSessions",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/sessions/{id}": {
+      "delete": {
+        "tags": ["owner"],
+        "summary": "Ends one live session (DM `sessions.revoked_reason` = `revoked`). Revoking the current session\nalso clears its cookie. An unknown, malformed or already ended id is 404.",
+        "operationId": "revokeSession",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The session id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such live session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -814,6 +998,17 @@
           }
         }
       },
+      "RevokedSessions": {
+        "type": "object",
+        "required": ["revokedSessions"],
+        "properties": {
+          "revokedSessions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "SecondFactorNext": {
         "type": "string",
         "enum": ["workspace"]
@@ -834,6 +1029,37 @@
         "properties": {
           "next": {
             "$ref": "#/components/schemas/SecondFactorNext"
+          }
+        }
+      },
+      "SessionSummary": {
+        "type": "object",
+        "description": "A live session of the owner (contracts: `SessionSummary`).",
+        "required": ["id", "browser", "source", "createdAt", "lastSeenAt", "current"],
+        "properties": {
+          "browser": {
+            "type": "string",
+            "description": "A summary such as \"Chrome on macOS\", never the raw User-Agent (data-model.md)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The session making this request."
+          },
+          "id": {
+            "type": "string",
+            "description": "The session id (a UUID)."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "The validated client address."
           }
         }
       },

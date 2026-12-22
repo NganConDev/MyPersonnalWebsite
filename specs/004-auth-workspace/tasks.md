@@ -407,7 +407,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 ## Phase 7: US4 — Session management (P2)
 
-- [ ] T065 [US4] Test (neg) `[V:B]`: in `apps/api/tests/identity_sessions.rs`:
+- [X] T065 [US4] Test (neg) `[V:B]`: in `apps/api/tests/identity_sessions.rs`:
   - the current session is listed first;
   - a revoked session's next request gets 401;
   - revoke-others keeps only the current session;
@@ -416,12 +416,12 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   - CSRF is enforced on DELETE and POST.
 
   Check DM `sessions.revoked_at` and `sessions.revoked_reason`.
-- [ ] T066 [US4] Impl: `GET /owner/sessions`, `DELETE /owner/sessions/{id}` and
+- [X] T066 [US4] Impl: `GET /owner/sessions`, `DELETE /owner/sessions/{id}` and
   `POST /owner/sessions/revoke-others` in `apps/api/src/features/identity/routes.rs`, setting DM
   `sessions.revoked_reason`. Regenerate the contract.
-- [ ] T067 [US4] Impl: `apps/web/src/app/workspace/(shell)/settings/sessions/page.tsx`, with
+- [X] T067 [US4] Impl: `apps/web/src/app/workspace/(shell)/settings/sessions/page.tsx`, with
   `DataRows` and `InlineConfirm` (UX2).
-- [ ] T068 [US4] Test `[V:H]`: in `e2e/tests/workspace-sessions.spec.ts`, revoke from a second
+- [X] T068 [US4] Test `[V:H]`: in `e2e/tests/workspace-sessions.spec.ts`, revoke from a second
   context; the revoked context is sent to sign-in.
 
 ---

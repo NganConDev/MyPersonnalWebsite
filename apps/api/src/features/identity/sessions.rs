@@ -264,6 +264,35 @@ pub async fn revoke_others<'e>(
     Ok(done.rows_affected())
 }
 
+/// One live session as `GET /owner/sessions` lists it (contracts: `SessionSummary`).
+#[derive(Debug, Clone)]
+pub struct Summary {
+    pub id: uuid::Uuid,
+    pub browser: String,
+    pub source: String,
+    pub created_at: time::OffsetDateTime,
+    pub last_seen_at: time::OffsetDateTime,
+}
+
+/// The owner's live sessions: not revoked and within both expiries, `current` first, then the
+/// most recently seen. Rotation keeps `created_at`, so it is when the owner signed in.
+pub async fn list(
+    pool: &sqlx::PgPool,
+    current: uuid::Uuid,
+) -> Result<Vec<Summary>, sqlx::Error> {
+    sqlx::query_as!(
+        Summary,
+        r#"SELECT id, browser, source, created_at, last_seen_at
+           FROM sessions
+           WHERE revoked_at IS NULL AND idle_expires_at > now() AND absolute_expires_at > now()
+             AND owner_id = (SELECT owner_id FROM sessions WHERE id = $1)
+           ORDER BY (id = $1) DESC, last_seen_at DESC, id"#,
+        current,
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// Ends one live session. Returns whether a row changed.
 pub async fn revoke<'e>(
     executor: impl sqlx::PgExecutor<'e>,

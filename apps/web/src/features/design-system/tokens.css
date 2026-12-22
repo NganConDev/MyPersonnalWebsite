@@ -381,6 +381,10 @@
 .ds .options small {
   font: var(--ds-font-caption);
 }
+.ds .appearance.inline {
+  display: block;
+  margin-block-start: var(--ds-space-16);
+}
 .ds .appearance.inline .options {
   display: flex;
   flex-wrap: wrap;

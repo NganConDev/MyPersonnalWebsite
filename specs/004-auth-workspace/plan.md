@@ -106,7 +106,18 @@ operator:  docker compose run --rm api owner create | owner reset
 | `events.rs` | Typed security events and their writer |
 | `cli.rs` | `owner create` and `owner reset` |
 | `jobs.rs` | Daily cleanup and retention |
-| `migrations/` | The module's own migrations |
+
+**Migrations**: one shared SQLx migrator in `apps/api/migrations/` (R17). Each migration file is
+named for its owning module: `<version>_identity_<description>.sql`. The identity module owns its
+files by that name, and no other module edits them. One migrator keeps a single total order and a
+single `_sqlx_migrations` history.
+
+Constitution compatibility:
+- VII ("each module owns its … migrations") is met by ownership through the file name.
+- VIII ("schema changes go through versioned SQLx migrations") is met by the single migrator.
+- III (offline SQLx, `prepare --check`) is unchanged.
+
+No amendment is needed.
 
 **Frontend layout** (`apps/web/src/`):
 
@@ -250,7 +261,13 @@ closed. A restore with the correct key works.
 - Recovery-code sign-in, then re-enrollment.
 - Revoking a session from a second browser context.
 - Password change with reauthentication.
-- Every Overview state: health stubbed through a test-only API toggle, or by stopping containers.
+- Every Overview state:
+  - **Healthy and degraded (database unavailable)**: stop the real containers.
+  - **Unavailable, unknown, loading, and each degraded migration state** (pending, failed,
+    incompatible): an isolated health-only proxy in `e2e/support/`. It forwards every request to the
+    real API except `/health/*`, so authentication is never bypassed.
+  - The proxy runs only under a test compose override in `e2e/`, and the release-artifact check
+    proves it is in no image.
 - axe on every page in EN and VI, Light and Dark, at 320, 768 and 1,280 px.
 - Visual references.
 - The back button after sign-out shows no workspace content.

@@ -47,7 +47,8 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
   - Passwords are checked against a bundled list of the 100,000 most common passwords, from the
     MIT-licensed SecLists project, compared case-insensitively.
   - There are no composition rules.
-  - Unknown usernames are verified against a dummy hash, so their timing matches a real account.
+  - Unknown usernames are verified against a dummy hash, so the verification work is equivalent. A
+    regression test compares median timings (FR-004), as evidence rather than proof.
 - **Rationale**: 800-63B §3.1.1.2 (a blocklist, no composition rules, salted memory-hard hashing);
   ASVS V6.2 and V11.4.
 - **Rejected**: bcrypt, which truncates at 72 bytes; scrypt, which is less standard in RustCrypto

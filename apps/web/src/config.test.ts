@@ -30,3 +30,12 @@ test('rejects an API_INTERNAL_URL that is not an http(s) origin, without echoing
     assert.ok(!problems.join().includes('secret'));
   }
 });
+
+test('SITE_URL is optional (no domain locally) but must be an https origin when set', () => {
+  assert.deepEqual(validateWebEnv({ ...good, SITE_URL: 'https://portfolio.example' }), []);
+  assert.deepEqual(validateWebEnv({ ...good, SITE_URL: 'https://portfolio.example/' }), []);
+  for (const SITE_URL of ['http://x.example', 'https://x.example/a', 'x', 'https://u:p@x.example'])
+    assert.deepEqual(validateWebEnv({ ...good, SITE_URL }), [
+      'SITE_URL must be an https origin without a path or credentials',
+    ]);
+});

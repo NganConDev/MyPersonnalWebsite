@@ -10,7 +10,7 @@ test('status page shows the API as ready through the proxy', async ({ page, requ
   expect(ready.status()).toBe(200);
   expect(ready.headers()['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
 
-  await page.goto('/');
+  await page.goto('/status');
   await expect(page.getByRole('heading', { level: 1, name: 'Platform status' })).toBeVisible();
   await expect(page.getByTestId('readiness')).toHaveText('Ready');
 });

@@ -123,6 +123,19 @@ test('locale preference and links honor explicit routes, raw query and fragment'
   assert.equal(localized('vi', link), '/vi/dev/design-system?q=1&q=%2F%20#components');
   assert.equal(validLocale('fr'), false);
 });
+
+test('the public site language uses its own cookie on Path=/ (Feature 003 R4)', async () => {
+  const { readPreference, preferenceCookie } =
+    await import('./features/design-system/preferences.ts');
+  assert.equal(readPreference('site', 'vi'), 'vi');
+  assert.equal(readPreference('site', 'vi', 'en'), 'en');
+  assert.equal(readPreference('site', 'fr'), 'en');
+  assert.equal(
+    preferenceCookie('site', 'vi', new URL('https://example.org')),
+    'site_language=vi; Max-Age=31536000; Path=/; SameSite=Lax; Secure',
+  );
+  assert.equal(preferenceCookie('site', 'fr', new URL('https://example.org')), null);
+});
 test('translation keys, placeholders and fallback language', async () => {
   assert.ok(existsSync(new URL('locales/en.ts', dir)));
   const { en } = await import('./features/design-system/locales/en.ts');

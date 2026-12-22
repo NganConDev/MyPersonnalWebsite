@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
+.PHONY: help release-check env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -146,6 +146,12 @@ compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback
 	@$(PROD_ENV) $(PROD) config --format json | node scripts/compose-exposure-cli.mjs 8080,8443 --prod
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
+RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
+release-check: ## Release validation (Feature 003): content + online links, release image, artifact scan, tracked files
+	$(PNPM) --filter web content:check --release --online
+	docker build --build-arg CONTENT_RELEASE=1 --build-arg SITE_URL="$$SITE_URL" -f apps/web/Dockerfile -t $(RELEASE_IMAGE) .
+	docker run --rm --network none --entrypoint node -v "$(CURDIR)/scripts:/scan:ro" $(RELEASE_IMAGE) /scan/release-scan.mjs /app
+
 check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) format:check
 	$(API) cargo fmt --check
@@ -156,6 +162,7 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) -r typecheck
 	$(PNPM) --filter @platform/api-client test
 	$(PNPM) --filter web test
+	$(PNPM) --filter web content:check
 	$(MAKE) contract-check
 	$(MAKE) audit
 	$(MAKE) secrets

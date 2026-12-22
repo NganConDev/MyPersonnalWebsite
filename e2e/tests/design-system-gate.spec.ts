@@ -36,7 +36,8 @@ test('preview eligibility and prefetch gates', async ({ request, baseURL }) => {
     expect(head.status()).toBe(dev ? (path === paths[0] ? 307 : 200) : 404);
   }
   expect((await request.get('/fr/dev/design-system')).status()).toBe(404);
-  expect((await request.get('/')).status()).toBe(isProd(baseURL) ? 404 : 200);
+  expect((await request.get('/status')).status()).toBe(isProd(baseURL) ? 404 : 200);
+  expect((await request.get('/', { maxRedirects: 0 })).status()).toBe(307);
 });
 test('client-initiated navigation follows the same access rule', async ({ page, baseURL }) => {
   test.skip(
@@ -44,7 +45,7 @@ test('client-initiated navigation follows the same access rule', async ({ page, 
     'Run with the isolated HTTPS profile',
   );
   const dev = !isProd(baseURL) && (process.env.APP_ENV ?? 'development') === 'development';
-  await page.goto('/');
+  await page.goto('/status');
   await page.evaluate(() => {
     const a = document.createElement('a');
     a.href = '/vi/dev/design-system';
@@ -66,7 +67,7 @@ test('client-initiated navigation follows the same access rule', async ({ page, 
   }
   // History must land on the same outcome in both directions.
   await page.goBack();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/status$/);
   const [again] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().isNavigationRequest() && r.url().endsWith('/vi/dev/design-system'),
@@ -110,7 +111,7 @@ const nonce = (headers: Record<string, string>) =>
   headers['content-security-policy']?.match(/'nonce-([^']+)'/)?.[1];
 
 test('preview keeps the root security policy and is never cached', async ({ request }) => {
-  const root = (await request.get('/', { maxRedirects: 0 })).headers();
+  const root = (await request.get('/status', { maxRedirects: 0 })).headers();
   expect(policy(root)['content-security-policy']).toContain("'nonce'");
   for (const path of paths.slice(1)) {
     const response = await request.get(path, { maxRedirects: 0 });

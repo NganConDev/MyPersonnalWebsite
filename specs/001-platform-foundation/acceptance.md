@@ -120,3 +120,12 @@ Run on a clean clone at `30535c8`, with exit 0 in 173 s and `git status` clean a
   variable to override. Caddy binds `127.0.0.1` by default (`CADDY_PUBLISH_HOST`).
 - **Next.js 16** renames `middleware.ts` to `proxy.ts` (T037).
 - **No Vercel skills were available.** Frontend work followed Next.js's bundled documentation.
+
+## Later change (2026-12-21, Feature 003)
+
+The foundation status page moved from `/` to `/status` (Feature 003 R11, commit `0452e34`). `/`
+now redirects with a 307 to the public site in `/en` or `/vi`, sent with
+`Cache-Control: private, no-store` and `Vary: Cookie`. The status page still returns 404 in
+production. The foundation suites (smoke, a11y, degraded, headers) now target `/status` and
+pass in development and in local production. The acceptance results above refer to the page by
+its earlier path.

@@ -2,8 +2,10 @@ export const modes = ['system', 'light', 'dark'] as const;
 export type Mode = (typeof modes)[number];
 export const languages = ['en', 'vi'] as const;
 const preferences = {
-  language: { choices: languages, path: '/dev/design-system' },
-  appearance: { choices: modes, path: '/' },
+  language: { choices: languages, path: '/dev/design-system', cookie: 'ds_language' },
+  appearance: { choices: modes, path: '/', cookie: 'ds_appearance' },
+  // Feature 003 R4: the public site's language, separate from the preview's.
+  site: { choices: languages, path: '/', cookie: 'site_language' },
 };
 type Key = keyof typeof preferences;
 
@@ -17,6 +19,8 @@ export function readPreference(key: Key, ...values: (string | undefined)[]) {
 }
 
 type Origin = Pick<Location, 'hostname' | 'protocol'>;
+export const cookieName = (key: Key) => preferences[key].cookie;
+
 export function preferenceCookie(key: Key, value: string, origin: Origin) {
   if (readPreference(key, value) !== value) return null;
   const secure = origin.protocol === 'https:';
@@ -26,8 +30,7 @@ export function preferenceCookie(key: Key, value: string, origin: Origin) {
   )
     return null;
   return (
-    'ds_' +
-    key +
+    preferences[key].cookie +
     '=' +
     value +
     '; Max-Age=31536000; Path=' +

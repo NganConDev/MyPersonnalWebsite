@@ -1,3 +1,5 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -11,4 +13,49 @@ export function compose(...args: string[]) {
     cwd: root,
     stdio: 'pipe',
   });
+}
+
+// Shared accessibility probes (Feature 002, reused by Feature 003).
+export async function checkAxe(page: Page) {
+  const scan = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(scan.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+}
+export async function noOverflow(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+}
+export async function stateContrast(locator: Locator) {
+  const values = await locator.evaluate((el) => {
+    function luminance(rgb: string) {
+      const channels = (rgb.match(/[\d.]+/g) ?? [])
+        .map((s) => Number(s) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+    function ratio(a: string, b: string) {
+      const x = luminance(a),
+        y = luminance(b);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    function bg(node: Element | null): string {
+      if (!node) throw Error('No opaque background');
+      const color = getComputedStyle(node).backgroundColor;
+      return color === 'rgba(0, 0, 0, 0)' ? bg(node.parentElement) : color;
+    }
+    const style = getComputedStyle(el);
+    const outer = bg(el.parentElement);
+    return {
+      text: ratio(style.color, bg(el)),
+      edge: style.borderTopStyle === 'none' ? null : ratio(style.borderTopColor, outer),
+      ring: style.outlineStyle === 'none' ? null : ratio(style.outlineColor, outer),
+    };
+  });
+  expect(values.text).toBeGreaterThanOrEqual(4.5);
+  if (values.edge !== null) expect(values.edge).toBeGreaterThanOrEqual(3);
+  if (values.ring !== null) expect(values.ring).toBeGreaterThanOrEqual(3);
 }

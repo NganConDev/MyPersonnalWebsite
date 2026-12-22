@@ -23,9 +23,9 @@ test.describe('production security headers', () => {
     expect(res.headers()['location']).toBe('https://localhost:8443/api/v1/health/live');
   });
 
-  for (const path of ['/api/v1/health/live', '/']) {
+  for (const path of ['/api/v1/health/live', '/', '/status', '/en']) {
     test(`headers on ${path}`, async ({ request }) => {
-      const res = await request.get(path);
+      const res = await request.get(path, { maxRedirects: 0 });
       const headers = res.headers();
       for (const [name, pattern] of Object.entries(EXPECTED)) {
         expect(headers[name], name).toMatch(pattern);
@@ -52,8 +52,11 @@ test.describe('production security headers', () => {
   test('API CSP denies everything; HTML CSP uses a nonce', async ({ request }) => {
     const api = await request.get('/api/v1/health/live');
     expect(api.headers()['content-security-policy']).toContain("default-src 'none'");
-    const html = await request.get('/');
+    const html = await request.get('/status');
     expect(html.status(), 'status page is not served in production').toBe(404);
+    const root = await request.get('/', { maxRedirects: 0 });
+    expect(root.status(), 'the root redirects to the localized home').toBe(307);
+    expect(root.headers()['cache-control']).toBe('private, no-store');
     expect(html.headers()['content-security-policy']).toMatch(/script-src 'self' 'nonce-/);
     expect(html.headers()['content-security-policy']).not.toContain('unsafe-inline');
   });

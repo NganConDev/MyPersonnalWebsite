@@ -27,7 +27,7 @@ test('database outage and recovery', async ({ page, request }) => {
     console.log(`readiness reported outage after ${downMs} ms`);
     expect((await request.get('/api/v1/health/live')).status()).toBe(200);
 
-    await page.goto('/');
+    await page.goto('/status');
     await expect(page.getByTestId('readiness')).toHaveText('Not ready');
     await expect(page.getByText(/Degraded/)).toBeVisible();
   } finally {

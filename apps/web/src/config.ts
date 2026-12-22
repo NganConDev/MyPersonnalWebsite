@@ -14,6 +14,10 @@ export function validateWebEnv(env: Record<string, string | undefined>): string[
   if (!isHttpOrigin(env.API_INTERNAL_URL ?? '')) {
     problems.push('API_INTERNAL_URL must be an http(s) origin without credentials');
   }
+  // Feature 003 R7/D9: optional locally; make release-check requires it before release.
+  if (env.SITE_URL?.trim() && !siteOrigin(env.SITE_URL)) {
+    problems.push('SITE_URL must be an https origin without a path or credentials');
+  }
   return problems;
 }
 
@@ -25,5 +29,17 @@ function isHttpOrigin(value: string): boolean {
     );
   } catch {
     return false;
+  }
+}
+
+/** The canonical https origin, or undefined when SITE_URL is unset or invalid. */
+export function siteOrigin(value: string | undefined): string | undefined {
+  try {
+    const url = new URL(value ?? '');
+    const bare = url.pathname === '/' && !url.search && !url.hash;
+    if (url.protocol !== 'https:' || url.username || url.password || !bare) return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
   }
 }

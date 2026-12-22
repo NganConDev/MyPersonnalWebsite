@@ -11,6 +11,17 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter web...
 COPY packages/api-client packages/api-client
 COPY apps/web apps/web
+# Release images (make release-check) carry no fictional fixtures and no tests, and refuse to
+# build unless published content passes the release content check (Feature 003 plan §2).
+ARG CONTENT_RELEASE=0
+ARG SITE_URL=
+RUN if [ "$CONTENT_RELEASE" = 1 ]; then \
+      rm -r apps/web/src/content/fixtures && mkdir apps/web/src/content/fixtures && \
+      printf '%s\n' "import type { ContentSet } from '../model.ts';" \
+        'export const fixtures: ContentSet | null = null;' > apps/web/src/content/fixtures/index.ts && \
+      find apps/web/src -name '*.test.ts' -delete && \
+      SITE_URL="$SITE_URL" pnpm --filter web content:check --release --no-git; \
+    fi
 RUN pnpm --filter web build
 
 FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8

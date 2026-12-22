@@ -1,6 +1,6 @@
 import { previewEnabled, previewOrigin } from './features/design-system/access';
 import { localized } from './features/design-system/locales/location';
-import { readPreference } from './features/design-system/preferences';
+import { cookieName, readPreference } from './features/design-system/preferences';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -29,13 +29,29 @@ export function proxy(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  // Lets not-found pages pick their language; always overwritten, never trusted from the client.
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
   requestHeaders.set('Content-Security-Policy', csp);
 
   const path = request.nextUrl.pathname;
   const entry = path === '/dev/design-system';
   const preview = entry || /^\/(en|vi)\/dev\/design-system$/.test(path);
   let response: NextResponse;
-  if (preview && !previewEnabled()) {
+  if (path === '/') {
+    // Feature 003 R1: the saved language picks the home page. Personalized by cookie, so it is
+    // private, never stored, and varies by cookie for any cache in between.
+    const lang = readPreference(
+      'site',
+      ...request.cookies.getAll(cookieName('site')).map((c) => c.value),
+    );
+    // Same origin as the request, so Next sends a relative Location.
+    response = NextResponse.redirect(
+      new URL('/' + lang + request.nextUrl.search, request.url),
+      307,
+    );
+    response.headers.set('Vary', 'Cookie');
+    response.headers.set('Cache-Control', 'private, no-store');
+  } else if (preview && !previewEnabled()) {
     response = new NextResponse(null, { status: 404 });
   } else if (entry) {
     const lang = readPreference(
@@ -56,11 +72,13 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Always, including prefetches: the root only ever redirects.
+    '/',
     '/dev/design-system',
     '/en/dev/design-system',
     '/vi/dev/design-system',
     {
-      source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
+      source: '/((?!api|media/|_next/static|_next/image|favicon.ico).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

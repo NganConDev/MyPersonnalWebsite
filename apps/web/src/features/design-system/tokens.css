@@ -333,7 +333,7 @@
   text-decoration: underline 2px;
   color: var(--ds-accent);
 }
-.ds .index :is(a, label):hover,
+.ds .index :is(a:not(.action), label):hover,
 .ds .menu:hover {
   text-decoration: underline;
   color: var(--ds-emphasis);
@@ -341,6 +341,39 @@
 }
 .ds .menu {
   display: none;
+}
+/* Feature 003: the one primary action, a link styled as the primary button. */
+.ds a.action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ds a.primary:is(:hover, :active) {
+  background: var(--ds-emphasis);
+  border-color: var(--ds-emphasis);
+}
+.ds a.secondary:is(:hover, :active) {
+  border-color: currentColor;
+  color: var(--ds-emphasis);
+}
+.ds .reach.compact {
+  display: none;
+}
+.ds .identity a {
+  text-decoration: none;
+}
+.ds .identity a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ds .cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ds-space-24);
+}
+.ds .sample {
+  padding-bottom: var(--ds-space-32);
 }
 .ds .opening {
   padding-block: var(--ds-section);
@@ -363,6 +396,13 @@
 @media (width < 75rem) {
   .ds .masthead {
     gap: var(--ds-space-8);
+  }
+  .ds .reach.wide {
+    display: none;
+  }
+  .ds .reach.compact {
+    display: inline-flex;
+    margin-inline-start: auto;
   }
   .ds .index {
     flex: 1 0 100%;
@@ -569,4 +609,135 @@
 .ds .examples .result:empty {
   margin: 0;
   min-height: 0;
+}
+
+/* Feature 003 public pages: dated rows, skills, closing line. Existing tokens only. */
+.ds .opening .role {
+  font: var(--ds-font-subheading);
+  color: var(--ds-text);
+}
+.ds .opening .actions {
+  margin-top: var(--ds-space-32);
+}
+.ds .entries,
+.ds .skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ds .entry {
+  display: grid;
+  gap: var(--ds-space-4) var(--ds-space-24);
+  padding-block: var(--ds-space-24);
+  border-top: var(--ds-edge) solid var(--ds-rule);
+}
+.ds .entry:first-child {
+  border-top: 0;
+  padding-top: var(--ds-space-8);
+}
+.ds .story > * + * {
+  margin-top: var(--ds-space-8);
+}
+.ds :is(.when, .meta) {
+  font: var(--ds-font-caption);
+  color: var(--ds-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (width >= 48rem) {
+  .ds .entry {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+  .ds .when {
+    padding-top: 0.25em;
+  }
+}
+.ds .skill-group > * + *,
+.ds .skills li + li {
+  margin-top: var(--ds-space-8);
+}
+.ds .skill-group h3 {
+  margin-top: var(--ds-space-32);
+}
+.ds .closing .lead {
+  font: var(--ds-font-subheading);
+  text-wrap: balance;
+}
+.ds .closing .actions {
+  margin-top: var(--ds-space-24);
+}
+.ds .skills .meta {
+  display: block;
+}
+.ds .skills li + li {
+  margin-top: var(--ds-space-16);
+}
+.ds .contributions {
+  list-style: disc;
+  padding-inline-start: 1.25em;
+}
+.ds .contributions li + li {
+  margin-top: var(--ds-space-4);
+}
+.ds .roles {
+  margin-bottom: var(--ds-space-64);
+}
+.ds .entry-title {
+  font: var(--ds-font-subheading);
+  letter-spacing: normal;
+}
+.ds .figure {
+  margin-block: var(--ds-space-24);
+}
+.ds .figure img {
+  display: block;
+  color: transparent;
+  width: 100%;
+  height: auto;
+  border: var(--ds-edge) solid var(--ds-rule);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds .figure figcaption {
+  margin-top: var(--ds-space-8);
+}
+.ds .facts {
+  display: grid;
+  gap: var(--ds-space-16);
+  margin: 0;
+}
+.ds .facts + .facts {
+  margin-top: var(--ds-space-32);
+}
+.ds .facts dt {
+  font: var(--ds-font-caption);
+  color: var(--ds-muted);
+}
+.ds .facts dd {
+  margin: var(--ds-space-4) 0 0;
+}
+@media (width >= 48rem) {
+  .ds .facts > div {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--ds-space-24);
+  }
+  .ds .facts dd {
+    margin: 0;
+  }
+}
+.ds :is(h2, .lead, p) + .facts,
+.ds h2 + .entries {
+  margin-top: var(--ds-space-16);
+}
+@media (width >= 48rem) {
+  .ds .facts dt {
+    padding-top: 0.25em;
+  }
+}
+.ds .address {
+  font: var(--ds-font-subheading);
+  overflow-wrap: anywhere;
+}
+.ds .opening .facts {
+  margin-top: var(--ds-space-32);
 }

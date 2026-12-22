@@ -1,8 +1,11 @@
 'use client';
+
+import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { localized, type Locale } from '../locales/location';
 import { languages, savePreference } from '../preferences';
+import { Dropdown } from './Dropdown';
 const names = { en: 'English', vi: 'Tiếng Việt' };
 
 /**
@@ -15,9 +18,15 @@ export function LanguageSwitch({
   label,
   scope = 'preview',
   unavailable = [],
+  icon,
+  expand,
 }: {
   locale: Locale;
   label: string;
+  /** A decorative icon on the button, rendered on the server. */
+  icon?: ReactNode;
+  /** The dropdown chevron, rendered on the server. */
+  expand?: ReactNode;
   scope?: 'preview' | 'site';
   unavailable?: string[];
 }) {
@@ -30,28 +39,43 @@ export function LanguageSwitch({
     return unavailable.includes(target) ? '/' + lang : target;
   };
   return (
-    <div role="group" aria-label={label} className="languages">
-      {languages.map((lang) => (
-        <a
-          key={lang}
-          href={route(lang)}
-          lang={lang}
-          hrefLang={lang}
-          aria-current={lang === locale ? 'page' : undefined}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            const keep = window.location.search + window.location.hash;
-            event.currentTarget.href =
-              scope === 'preview'
-                ? localized(lang, window.location)
-                : route(lang) +
-                  (route(lang) === '/' + lang && pathname !== '/' + locale ? '' : keep);
-            savePreference(scope === 'preview' ? 'language' : 'site', lang);
-          }}
-        >
-          {names[lang]}
-        </a>
-      ))}
-    </div>
+    <Dropdown
+      className="language"
+      expand={expand}
+      button={
+        <>
+          {icon}
+          {/* Name: "Language: English, EN"; the visible code stays part of it. */}
+          <span className="sr-only">
+            {label}: <span lang={locale}>{names[locale]}</span>,{' '}
+          </span>
+          <span className="code">{locale.toUpperCase()}</span>
+        </>
+      }
+    >
+      <div role="group" aria-label={label} className="languages options">
+        {languages.map((lang) => (
+          <a
+            key={lang}
+            href={route(lang)}
+            lang={lang}
+            hrefLang={lang}
+            aria-current={lang === locale ? 'page' : undefined}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              const keep = window.location.search + window.location.hash;
+              event.currentTarget.href =
+                scope === 'preview'
+                  ? localized(lang, window.location)
+                  : route(lang) +
+                    (route(lang) === '/' + lang && pathname !== '/' + locale ? '' : keep);
+              savePreference(scope === 'preview' ? 'language' : 'site', lang);
+            }}
+          >
+            {names[lang]}
+          </a>
+        ))}
+      </div>
+    </Dropdown>
   );
 }

@@ -9,6 +9,7 @@ import { format } from '@/features/portfolio/copy';
 import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
+import { Icon } from '@/features/design-system/icons';
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -63,8 +64,12 @@ export default async function Experience({ params }: Props) {
                   ))}
                 </ul>
                 {e.skills.length > 0 && (
-                  <p className="meta">
-                    {copy.technologies}: {e.skills.map((s) => skillName.get(s) ?? s).join(', ')}
+                  <p className="meta technologies with-icon">
+                    <Icon name="Technologies" />
+                    <span>
+                      <span className="sr-only">{copy.technologies}: </span>
+                      {e.skills.map((s) => skillName.get(s) ?? s).join(', ')}
+                    </span>
                   </p>
                 )}
                 {projects.length > 0 && (

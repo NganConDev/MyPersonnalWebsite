@@ -16,7 +16,7 @@ const TEMPLATES = [
   '/nope',
 ];
 const WIDTHS = [320, 390, 768, 1024, 1440];
-const CONTROLS = 'header nav a,.identity a,.languages a,.appearance label,.action,.text-link';
+const CONTROLS = 'header nav a,.identity a,.dropdown-button,.action,.text-link';
 // Rows' separator rules are decorative (no 3:1 requirement), so rows are checked by their text.
 const TEXT = 'main :is(h1,h2,h3,p,dt,dd),main li:not(.entry),.when,.meta,.caption';
 

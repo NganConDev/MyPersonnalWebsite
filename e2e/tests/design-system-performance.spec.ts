@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { isProd } from './support.ts';
+import { isProd, openDropdown } from './support.ts';
 
 // Budgets from specs/002-design-system/plan.md. Gzip level 9 with this Node runtime.
 const budget = { js: 15 * 1024, css: 10 * 1024, fonts: 0, cls: 0.1, lcp: 2500, input: 200 };
@@ -142,9 +142,11 @@ async function measure(browser: Browser, path: string): Promise<{ run: Run; page
   if (path !== '/status') {
     const menu = page.getByRole('button', { name: /Menu|Trình đơn/ });
     await menu.click();
+    // 003A: appearance is a dropdown; the measured interaction opens it and chooses Dark.
+    await openDropdown(page.locator('header'), 'appearance');
     await page
+      .locator('header')
       .getByRole('radio', { name: /^(Dark|Tối)$/ })
-      .first()
       .check();
     await menu.click();
     await page.waitForTimeout(500);

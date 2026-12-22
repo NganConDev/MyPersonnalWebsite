@@ -7,6 +7,7 @@ import { ProfileLinks } from '@/features/portfolio/components/ProfileLinks';
 import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
+import { Icon } from '@/features/design-system/icons';
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -31,13 +32,19 @@ export default async function Contact({ params }: Props) {
           <Heading level={1}>{copy.contact}</Heading>
           <p>{copy.contactIntro}</p>
           <p className="address">
-            <a className="text-link" href={`mailto:${contact.address}`}>
+            <a className="text-link with-icon" href={`mailto:${contact.address}`}>
+              <Icon name="Email" />
               {contact.address}
             </a>
           </p>
           <CopyAddress
             address={contact.address}
             labels={{ copy: copy.copy, copied: copy.copied, copyFailed: copy.copyFailed }}
+            icons={{
+              copy: <Icon name="Copy" />,
+              copied: <Icon name="Copied" />,
+              failed: <Icon name="CopyFailed" />,
+            }}
           />
           {contact.responseTime && (
             <dl className="facts">
@@ -52,7 +59,7 @@ export default async function Contact({ params }: Props) {
       {profiles.length > 0 && (
         <Section id="profiles" title={copy.profiles}>
           <p className="cluster">
-            <ProfileLinks profiles={profiles} locale={locale} />
+            <ProfileLinks profiles={profiles} locale={locale} external={copy.external} />
           </p>
         </Section>
       )}

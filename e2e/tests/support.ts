@@ -59,3 +59,9 @@ export async function stateContrast(locator: Locator) {
   if (values.edge !== null) expect(values.edge).toBeGreaterThanOrEqual(3);
   if (values.ring !== null) expect(values.ring).toBeGreaterThanOrEqual(3);
 }
+
+/** Opens the masthead language or appearance dropdown (003A FR-016, FR-017) if it is closed. */
+export async function openDropdown(scope: Page | Locator, which: 'language' | 'appearance') {
+  const button = scope.locator(`.dropdown.${which} > .dropdown-button`).first();
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+}

@@ -5,8 +5,8 @@ refined to Bright Ocean Blue with native type 2026-12-21**
 
 The [web shell and showcase](specs/002-design-system/spec.md) use the approved
 type roles and light and dark palettes. [PRODUCT.md](PRODUCT.md) owns the audience,
-identity and content decisions. Keep the masthead neutral until personal branding
-is established.
+identity and content decisions. The NNK brand and the icon system (Feature 003A)
+are described under Brand and Icons below.
 
 ## Reading experience
 
@@ -22,33 +22,34 @@ labels; a fine rule and the heading mark each one. Leave the far margin empty.
 
 ## First screen
 
-| Position | English | Tiếng Việt |
-| --- | --- | --- |
-| Masthead | Design system | Hệ thống thiết kế |
-| Navigation | Typography · Color · Components | Kiểu chữ · Màu sắc · Thành phần |
-| Page title | Reading in two languages | Đọc bằng hai ngôn ngữ |
-| Opening | Switch languages and check how the headings wrap. | Hãy đổi ngôn ngữ và xem cách các tiêu đề xuống dòng. |
-| First heading | Typography | Kiểu chữ |
-| Footer link | Back to top | Về đầu trang |
+| Position      | English                                           | Tiếng Việt                                           |
+| ------------- | ------------------------------------------------- | ---------------------------------------------------- |
+| Masthead      | Design system                                     | Hệ thống thiết kế                                    |
+| Navigation    | Typography · Color · Components                   | Kiểu chữ · Màu sắc · Thành phần                      |
+| Page title    | Reading in two languages                          | Đọc bằng hai ngôn ngữ                                |
+| Opening       | Switch languages and check how the headings wrap. | Hãy đổi ngôn ngữ và xem cách các tiêu đề xuống dòng. |
+| First heading | Typography                                        | Kiểu chữ                                             |
+| Footer link   | Back to top                                       | Về đầu trang                                         |
 
 Use this copy only in the development specimen. The masthead names the document.
 The current section has a persistent underline. A change of language keeps the
 reader at the equivalent section, even when the heading gains a line. Show the
-current language by its own name and the selected appearance in the active
-language. New visitors start in English and follow their device's appearance.
+current language as its code (EN, VI) on a compact dropdown that lists each
+language by its own name, and the selected appearance, in the active language, on
+a second dropdown. New visitors start in English and follow their device's appearance.
 
 ## Type
 
-| Role | Typeface | Size / line height at default settings | Weight |
-| --- | --- | --- | --- |
-| Page title | System sans | 32–48 px / 1.15 | 700 |
-| Section heading | System sans | 24–32 px / 1.25 | 650 |
-| Subheading | System sans | 18–20 px / 1.4 | 600 |
-| General body and introduction | System sans | 16–17 px / 1.65 | 400 |
-| Long-form article text, future use | System sans | 17–19 px / 1.75 | 400 |
-| Navigation and controls | System sans | 16 px / 1.5 | 500 |
-| Caption | System sans | 14 px / 1.5 | 400 |
-| Code and technical values | System mono | 14 px / 1.55 | 400 |
+| Role                               | Typeface    | Size / line height at default settings | Weight |
+| ---------------------------------- | ----------- | -------------------------------------- | ------ |
+| Page title                         | System sans | 32–48 px / 1.15                        | 700    |
+| Section heading                    | System sans | 24–32 px / 1.25                        | 650    |
+| Subheading                         | System sans | 18–20 px / 1.4                         | 600    |
+| General body and introduction      | System sans | 16–17 px / 1.65                        | 400    |
+| Long-form article text, future use | System sans | 17–19 px / 1.75                        | 400    |
+| Navigation and controls            | System sans | 16 px / 1.5                            | 500    |
+| Caption                            | System sans | 14 px / 1.5                            | 400    |
+| Code and technical values          | System mono | 14 px / 1.55                           | 400    |
 
 System sans is `system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
 'Helvetica Neue', Arial, sans-serif`. System mono is `ui-monospace, 'SF Mono',
@@ -68,38 +69,38 @@ article page.
 Components refer to the roles below. Keep literal colors in the palette only.
 System uses the same roles as the effective Light or Dark palette.
 
-| Role | Light | Dark | Use |
-| --- | --- | --- | --- |
-| Canvas | `#F7FAFC` | `#0F172A` | Page background |
-| Surface | `#FFFFFF` | `#1E293B` | Open navigation or code example |
-| Text | `#172B4D` | `#F1F5F9` | Titles, body and labels |
-| Secondary text | `#4B5D78` | `#A7B4C7` | Captions and supporting text |
-| Accent | `#0866D9` | `#60A5FA` | Links, current state and primary action |
-| Accent emphasis | `#0550AE` | `#38BDF8` | Hover and pressed action |
-| Sky | `#38BDF8` | `#38BDF8` | Bright fill behind dark text, such as text selection. Never text on light |
-| Accent surface | `#E8F4FF` | `#1E3A5F` | Selected option background |
-| Text on accent | `#FFFFFF` | `#0F172A` | Text on any solid accent fill |
-| Rule | `#DBE4EE` | `#334155` | Decorative separators only |
-| Border | `#7A8AA3` | `#7D8BA1` | Required control boundaries |
-| Focus | Accent | Accent | Outer ring separated from the control by the surrounding neutral |
-| Disabled text | Secondary text | Secondary text | Inactive labels and explanation |
-| Disabled surface | Surface | Surface | Inactive fill |
-| Disabled border | Border | Border | Inactive outline |
-| Error | `#B42318` | `#FCA5A5` | Error label and indicator |
-| Success | `#08703F` | `#6EE7A8` | Success label and indicator |
-| Warning | `#8A4B00` | `#FBBF5E` | Warning label and indicator |
+| Role             | Light          | Dark           | Use                                                                       |
+| ---------------- | -------------- | -------------- | ------------------------------------------------------------------------- |
+| Canvas           | `#F7FAFC`      | `#0F172A`      | Page background                                                           |
+| Surface          | `#FFFFFF`      | `#1E293B`      | Open navigation or code example                                           |
+| Text             | `#172B4D`      | `#F1F5F9`      | Titles, body and labels                                                   |
+| Secondary text   | `#4B5D78`      | `#A7B4C7`      | Captions and supporting text                                              |
+| Accent           | `#0866D9`      | `#60A5FA`      | Links, current state and primary action                                   |
+| Accent emphasis  | `#0550AE`      | `#38BDF8`      | Hover and pressed action                                                  |
+| Sky              | `#38BDF8`      | `#38BDF8`      | Bright fill behind dark text, such as text selection. Never text on light |
+| Accent surface   | `#E8F4FF`      | `#1E3A5F`      | Selected option background                                                |
+| Text on accent   | `#FFFFFF`      | `#0F172A`      | Text on any solid accent fill                                             |
+| Rule             | `#DBE4EE`      | `#334155`      | Decorative separators only                                                |
+| Border           | `#7A8AA3`      | `#7D8BA1`      | Required control boundaries                                               |
+| Focus            | Accent         | Accent         | Outer ring separated from the control by the surrounding neutral          |
+| Disabled text    | Secondary text | Secondary text | Inactive labels and explanation                                           |
+| Disabled surface | Surface        | Surface        | Inactive fill                                                             |
+| Disabled border  | Border         | Border         | Inactive outline                                                          |
+| Error            | `#B42318`      | `#FCA5A5`      | Error label and indicator                                                 |
+| Success          | `#08703F`      | `#6EE7A8`      | Success label and indicator                                               |
+| Warning          | `#8A4B00`      | `#FBBF5E`      | Warning label and indicator                                               |
 
 Calculated minimum contrast on canvas, surface and accent surface:
 
-| Pair | Light | Dark |
-| --- | ---: | ---: |
-| Text | 12.64:1 | 10.50:1 |
-| Secondary text | 6.00:1 | 5.48:1 |
-| Accent text and focus | 4.81:1 | 4.52:1 |
-| Feedback labels | 5.53:1 | 6.06:1 |
-| Control borders | 3.14:1 | 3.33:1 |
-| Text on accent, rest and hover | 5.37:1 | 7.02:1 |
-| Selection text on sky or accent | 6.58:1 | 7.02:1 |
+| Pair                            |   Light |    Dark |
+| ------------------------------- | ------: | ------: |
+| Text                            | 12.64:1 | 10.50:1 |
+| Secondary text                  |  6.00:1 |  5.48:1 |
+| Accent text and focus           |  4.81:1 |  4.52:1 |
+| Feedback labels                 |  5.53:1 |  6.06:1 |
+| Control borders                 |  3.14:1 |  3.33:1 |
+| Text on accent, rest and hover  |  5.37:1 |  7.02:1 |
+| Selection text on sky or accent |  6.58:1 |  7.02:1 |
 
 Use blue with restraint. Reserve solid accent for a single primary action within
 a group. Sky blue is a bright accent, not a text color: on the light canvas it
@@ -110,14 +111,14 @@ panels out of the shell.
 
 ### Interaction states
 
-| Control | Rest | Hover or press | Persistent cue |
-| --- | --- | --- | --- |
-| Prose link | Underlined accent | Accent emphasis and thicker underline | Visited links keep the same contrast |
-| Navigation, language and disclosure | Text | Accent emphasis and underline | Current link underlined, disclosure names its expanded state |
-| Appearance choice | Text with border | Accent emphasis and border | Check mark and selected name in accent |
-| Primary button | Text on accent over accent | Same label over accent emphasis | Inset line in label color on press |
-| Secondary button | Text with border | Accent emphasis for text and edge | Inset edge on press |
-| Disabled button | Disabled text, surface and border | Unchanged | Explanation and unavailable state |
+| Control                             | Rest                              | Hover or press                        | Persistent cue                                               |
+| ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
+| Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                         |
+| Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state |
+| Language and appearance dropdown    | Icon, value and chevron           | 1 px inset ring in the border colour  | Open: ring stays, chevron turns; current option tinted accent |
+| Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                           |
+| Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                          |
+| Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                            |
 
 Add the focus ring independently to every focusable state, including hover and
 selection. Check text at 4.5:1 or better and essential indicators, edges and rings
@@ -133,9 +134,18 @@ forced-color cues. Use text or shape alongside color for every state.
 - **Measure** — Keep the shell within 1,152 px. Allow 16–48 px side gutters and
   aim for 64 characters per line of body text where space permits. Yield the
   margin column before narrowing the reading column.
-- **Masthead** — Align identity left, navigation across the middle and language
-  and appearance at the end. When that row no longer fits, keep identity and a
-  labeled menu button. Expand links and preferences in the document flow.
+- **Masthead** — Align identity left, navigation across the middle and the
+  language and appearance dropdowns at the end. When that row no longer fits,
+  keep identity and a labeled menu button. Expand links and preferences in the
+  document flow; the two dropdowns share one row below a rule.
+- **Dropdowns** — A button names its purpose and current value ("Language:
+  English, EN"; "Appearance: Light") and states whether it is expanded. Its panel
+  sits on the surface colour with a 1 px border and the 4 px radius, and no shadow.
+  Enter or Space opens it; Escape closes it and returns focus to the button; a
+  press outside or focus moving out closes it, so only one is open at a time. A
+  pointer choice closes the panel; keyboard choices keep it open. Without
+  JavaScript the options show inline. The palette specimen keeps its appearance
+  options inline, because they belong to the content there.
   Long labels may wrap. Keep the header and footer in normal reading order.
 - **Controls** — Use a 1 px edge where needed, a 4 px corner radius and at least
   44 × 44 px for standalone targets. Show a 2 px focus outline with 3 px of
@@ -148,3 +158,114 @@ forced-color cues. Use text or shape alongside color for every state.
 The main review risk is a beautiful single-line English specimen hiding collisions
 in Vietnamese. Review the longer translation first at the narrowest width, then
 check the wide layout for heading wrap and line length.
+
+## Brand
+
+- **Source** — The NNK logo is the owner-approved, AI-assisted (ChatGPT) gradient
+  PNG from 2026-12-21. It is committed unchanged in `apps/web/src/brand/source/`
+  with its provenance. Its geometry is never traced, redrawn or vectorised.
+  `apps/web/scripts/brand.mjs` derives every variant, using only these steps:
+  - colour-to-alpha against the logo's own paper;
+  - cropping;
+  - uniform scaling;
+  - padding on a tile.
+
+  `make check` fails if any output drifts from the source.
+
+- **Variants**:
+  - **Monogram**: used in the masthead, favicons and app icons.
+  - **Lockup** (the monogram above "Nguyễn Nam Khánh"): reserved for branding surfaces such as
+    the share image and the specimen.
+  - **Dark lockup**: recolours only the name, to the dark text token.
+- **Masthead**:
+  - At 48 rem and wider, the monogram is 28 px high, followed by the owner's name in
+    the subheading role as live system text.
+  - Below 48 rem, the monogram stands alone, and the name stays in the link as
+    visually hidden text.
+  - The mark never replaces the name as text.
+- **Colour** — The Bright Ocean Blue gradient is kept in both themes.
+  - Its median colour reaches 5.0:1 on the light canvas and 3.4:1 on the dark one.
+  - Its pale end (2.7:1 light) and deep end (2.2:1 dark) fall below 3:1. Logos are exempt, and
+    identity never depends on the mark alone.
+  - In forced colours, the mark is shown unchanged and the name text carries identity.
+- **Clear space and size** — Leave clear space of at least half the monogram's height around it.
+  Do not show the monogram below 16 px high in the interface.
+- **Misuse** — Do not:
+  - recolour the gradient in the light theme;
+  - stretch or rotate the mark;
+  - outline it;
+  - set the name in the logo's raster lettering inside the interface;
+  - place the mark on photographs.
+
+## Icons
+
+- **Family** — Lucide only. No app module imports `lucide-react`:
+  - `pnpm --filter web icons` copies the inventory icons' path data from the pinned package into
+    `features/design-system/icons/paths.json`, with Lucide's licence beside it in `LUCIDE-LICENSE`
+    (ISC; MIT for the Feather-derived icons). `make check` fails if either file drifts;
+  - `<Icon>` draws each icon from that data as a server-rendered SVG;
+  - no Lucide runtime ships;
+  - lint blocks imports anywhere else.
+- **Drawing** — 24 px grid, 1.75 stroke, round caps and joins, `currentColor`,
+  never animated.
+  - Size: 1.125 em beside body text and 1.25 em in the masthead.
+  - Spacing: an 8 px gap to its label.
+- **Labels** — Icons support text; they do not replace it.
+  - Decorative icons are `aria-hidden`.
+  - Primary navigation, Contact and Résumé always keep their text.
+  - Icon-only controls are limited to the inventory entries marked `icon-only`. Each has an
+    accessible name and a tooltip, and its purpose must be clear without the tooltip.
+- **Tooltips** — A tooltip repeats the control's accessible name and is hidden from
+  assistive technology, so the name is announced once. It:
+  - appears on hover and keyboard focus;
+  - stays visible while the pointer is over it;
+  - closes with Escape;
+  - never holds the only copy of information.
+
+- **Placement** — Primary navigation links show text only in the wide masthead, which keeps
+  it on one row. The compact menu list shows their icons. The Contact action, both dropdowns
+  and the menu button keep their icons at every width.
+  - With "Nguyễn Nam Khánh" in the masthead, the row fits from 1,200 px with standard gaps:
+    the two dropdowns take a fraction of the inline rows' width.
+  - The full lockup is served at `/brand/lockup.png` and `/brand/lockup-dark.png`, which the
+    preview page uses as its specimen.
+
+### Text reductions
+
+| Where                        | Before (en / vi)                                                        | After                                                                                                                       |
+| ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                              | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
+| Masthead language            | Links "English" and "Tiếng Việt" side by side                           | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                               |
+| Masthead appearance           | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối"      | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
+| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                      | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
+
+### Icon inventory
+
+| Concept          | Lucide                     | Label     | Text key                  |
+| ---------------- | -------------------------- | --------- | ------------------------- |
+| `Home`           | `house`                    | visible   | `portfolio.homeTitle`     |
+| `Projects`       | `folder-kanban`            | visible   | `portfolio.projects`      |
+| `Experience`     | `briefcase-business`       | visible   | `portfolio.experience`    |
+| `About`          | `user-round`               | visible   | `portfolio.about`         |
+| `Contact`        | `mail`                     | visible   | `portfolio.contact`       |
+| `Resume`         | `file-text`                | visible   | `portfolio.resume`        |
+| `Menu`           | `menu`                     | visible   | `ds.menu`                 |
+| `Close`          | `x`                        | visible   | `ds.menu`                 |
+| `Language`       | `languages`                | visible   | `ds.language`             |
+| `Expand`         | `chevron-down`             | visible   | `ds.mode`                 |
+| `ThemeLight`     | `sun`                      | visible   | `ds.light`                |
+| `ThemeDark`      | `moon`                     | visible   | `ds.dark`                 |
+| `ThemeSystem`    | `monitor`                  | visible   | `ds.system`               |
+| `ResumeView`     | `eye`                      | visible   | `portfolio.view`          |
+| `ResumeDownload` | `download`                 | visible   | `portfolio.download`      |
+| `Copy`           | `copy`                     | icon-only | `portfolio.copy`          |
+| `Copied`         | `check`                    | visible   | `portfolio.copied`        |
+| `CopyFailed`     | `circle-exclamation-point` | visible   | `portfolio.copyFailed`    |
+| `Email`          | `at-sign`                  | visible   | `portfolio.email`         |
+| `External`       | `arrow-up-right`           | visible   | `portfolio.external`      |
+| `BackToTop`      | `arrow-up`                 | visible   | `portfolio.back`          |
+| `Role`           | `id-card`                  | visible   | `portfolio.role`          |
+| `Period`         | `calendar-days`            | visible   | `portfolio.period`        |
+| `Team`           | `users-round`              | visible   | `portfolio.team`          |
+| `Technologies`   | `layers`                   | visible   | `portfolio.technologies`  |
+| `NotFound`       | `search-x`                 | visible   | `portfolio.notFoundTitle` |

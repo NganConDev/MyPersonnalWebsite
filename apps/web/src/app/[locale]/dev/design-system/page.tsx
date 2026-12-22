@@ -2,6 +2,7 @@ import { Specimens, Palette } from '@/features/design-system/showcase/Specimens'
 import { PreviewShell } from '@/features/design-system/shell/Shell';
 import { Section } from '@/features/design-system/components/Layout';
 import { Components } from '@/features/design-system/showcase/Components';
+import { Brand } from '@/features/design-system/showcase/Brand';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { previewLocale, previewOrigin, initialAppearance } from '@/features/design-system/access';
@@ -53,6 +54,7 @@ export default async function Preview({ params }: Props) {
                   samples: copy.samples,
                 }}
               />
+              <Brand copy={copy} />
             </div>
           )}
         </Section>

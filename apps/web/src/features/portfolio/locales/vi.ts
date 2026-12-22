@@ -57,6 +57,8 @@ export const vi: PortfolioCopy = {
   copy: 'Sao chép địa chỉ',
   copied: 'Đã sao chép địa chỉ.',
   copyFailed: 'Không sao chép được. Hãy chọn địa chỉ để sao chép.',
+  email: 'Email',
+  external: 'trang bên ngoài',
   profiles: 'Hồ sơ trực tuyến',
   english: 'Tiếng Anh',
   vietnamese: 'Tiếng Việt',

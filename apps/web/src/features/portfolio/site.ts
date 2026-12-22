@@ -15,10 +15,10 @@ export function site(locale: Locale) {
   const r = routes(locale);
   const pages = available(set, locale);
   const items = [
-    pages.projects && { href: r.projects, label: copy.projects },
-    pages.experience && { href: r.experience, label: copy.experience },
-    pages.about && { href: r.about, label: copy.about },
-    pages.resume && { href: r.resume, label: copy.resume },
+    pages.projects && { href: r.projects, label: copy.projects, icon: 'Projects' as const },
+    pages.experience && { href: r.experience, label: copy.experience, icon: 'Experience' as const },
+    pages.about && { href: r.about, label: copy.about, icon: 'About' as const },
+    pages.resume && { href: r.resume, label: copy.resume, icon: 'Resume' as const },
   ].filter((i) => !!i);
   const unavailable = languages.flatMap((l) =>
     set.projects.filter((p) => !shown(p, l)).map((p) => `/${l}/projects/${p.slug}`),

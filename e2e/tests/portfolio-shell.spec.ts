@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { isProd } from './support.ts';
+import { isProd, openDropdown } from './support.ts';
 
 // Feature 003 T014: the public shell (FR-003, FR-009, FR-012, US5), on fixture content.
 test.skip(({ baseURL }) => isProd(baseURL), 'public pages need content; production has none yet');
@@ -91,6 +91,7 @@ test('language switch keeps the route, query and fragment and saves the choice',
   context,
 }) => {
   await page.goto('/en/nope?q=1#part');
+  await openDropdown(header(page), 'language');
   await header(page).getByRole('link', { name: 'Tiếng Việt' }).first().click();
   await expect(page).toHaveURL(/\/vi\/nope\?q=1#part$/);
   const cookie = (await context.cookies()).find((c) => c.name === 'site_language');
@@ -107,7 +108,8 @@ test('appearance is applied at first paint from the saved choice', async ({
   await context.addCookies([{ name: 'ds_appearance', value: 'dark', url: baseURL! }]);
   const response = await page.goto('/en');
   expect(await response!.text()).toMatch(/<html[^>]*data-mode="dark"/);
-  await page.getByRole('radio', { name: 'Light' }).first().check({ force: true });
+  await openDropdown(page, 'appearance');
+  await page.getByRole('radio', { name: 'Light' }).first().check();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
 });
 

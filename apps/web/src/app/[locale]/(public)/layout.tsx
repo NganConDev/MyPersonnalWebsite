@@ -14,6 +14,7 @@ import { isIndexable } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import '@/app/globals.css';
 import '@/features/design-system/tokens.css';
+import { Icon } from '@/features/design-system/icons';
 
 type Params = { params: Promise<{ locale: string }> };
 
@@ -48,14 +49,27 @@ export default async function PublicLayout({
           locale={locale}
           mode={mode}
           identity={
-            <a href={s.routes.home} lang={s.name?.lang}>
-              {s.name?.text ?? copy.homeTitle}
+            <a className="brand" href={s.routes.home}>
+              {/* The NNK monogram (DESIGN.md: Brand); decorative, the name below names the link. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="mark"
+                src="/brand/mark-28.png"
+                srcSet="/brand/mark-56.png 2x, /brand/mark-84.png 3x"
+                width={69}
+                height={28}
+                alt=""
+              />
+              <span className="brand-name" lang={s.name?.lang}>
+                {s.name?.text ?? copy.homeTitle}
+              </span>
             </a>
           }
           items={s.items}
           action={
             s.pages.contact && (
-              <a className="action primary" href={s.routes.contact}>
+              <a className="action primary with-icon" href={s.routes.contact}>
+                <Icon name="Contact" />
                 {copy.contact}
               </a>
             )
@@ -68,16 +82,20 @@ export default async function PublicLayout({
                 <span className="cluster">
                   <span lang={s.name?.lang}>{s.name?.text}</span>
                   {contact && (
-                    <a className="text-link" href={`mailto:${contact.address}`}>
+                    <a className="text-link with-icon" href={`mailto:${contact.address}`}>
+                      <Icon name="Email" />
                       {contact.address}
                     </a>
                   )}
                   {s.pages.resume && <TextLink href={s.routes.resume}>{copy.resume}</TextLink>}
-                  <ProfileLinks profiles={s.set.social} locale={locale} />
+                  <ProfileLinks profiles={s.set.social} locale={locale} external={copy.external} />
                 </span>
                 <span className="cluster">
                   {s.updated && <span>{format(copy.updated, { year: s.updated })}</span>}
-                  <TextLink href="#top">{copy.back}</TextLink>
+                  <TextLink href="#top" className="text-link with-icon">
+                    <Icon name="BackToTop" />
+                    {copy.back}
+                  </TextLink>
                 </span>
               </div>
               {s.sample && <p className="caption sample">{copy.sample}</p>}

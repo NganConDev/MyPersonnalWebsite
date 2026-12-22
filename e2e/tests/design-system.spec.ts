@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
-import { checkAxe, compose, isProd, noOverflow, stateContrast } from './support.ts';
+import { checkAxe, compose, isProd, noOverflow, stateContrast, openDropdown } from './support.ts';
 
 test.skip(
   ({ baseURL }) => isProd(baseURL) || process.env.APP_ENV === 'test',
@@ -35,6 +35,7 @@ test('choice persists without overriding direct routes or losing location', asyn
 }) => {
   const suffix = '?x=1&x=%2F%20#color';
   await page.goto('/en/dev/design-system' + suffix);
+  await openDropdown(page, 'language');
   await page.getByRole('link', { name: 'Tiếng Việt' }).first().click();
   await expect(page).toHaveURL(
     (url) => url.pathname === '/vi/dev/design-system' && url.search + url.hash === suffix,
@@ -62,6 +63,7 @@ test('language links survive unavailable storage', async ({ page }) => {
     }),
   );
   await page.goto('/en/dev/design-system');
+  await openDropdown(page, 'language');
   await page.getByRole('link', { name: 'Tiếng Việt' }).first().click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
@@ -110,7 +112,9 @@ for (const os of ['light', 'dark'] as const) {
       await page.waitForLoadState('networkidle');
       await page.unroute('**/*.js*');
       await expect(
-        page.locator('header').getByRole('radio', { name: new RegExp('^' + mode, 'i') }),
+        page
+          .locator('header')
+          .getByRole('radio', { name: new RegExp('^' + mode, 'i'), includeHidden: true }),
       ).toBeChecked();
       expect(
         await page.evaluate(() => Array.from(new Set(Reflect.get(window, 'frames002')))),
@@ -120,11 +124,14 @@ for (const os of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: os });
       await expect(root).toHaveCSS('background-color', initial);
     }
+    await openDropdown(page, 'appearance');
     await page.locator('header').getByRole('radio', { name: /Light/ }).check();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+    await openDropdown(page, 'language');
     await page.getByRole('link', { name: 'Tiếng Việt' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+    await openDropdown(page, 'appearance');
     await page
       .locator('header')
       .getByRole('radio', { name: /Hệ thống/ })
@@ -144,19 +151,26 @@ test('history and cookie expiry keep the current appearance', async ({
   const header = page.locator('header');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/en/dev/design-system');
+  await openDropdown(header, 'appearance');
   await header.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await openDropdown(header, 'language');
   await page.getByRole('link', { name: 'Tiếng Việt' }).click();
   await expect(page).toHaveURL(/\/vi\/dev\/design-system/);
   await expect(root).toHaveCSS('background-color', dark);
+  await openDropdown(header, 'appearance');
   await header.getByRole('radio', { name: 'Sáng', exact: true }).check();
   // The newest choice wins over the earlier page's history entry in both directions.
   await page.goBack();
   await expect(page).toHaveURL(/\/en\/dev\/design-system/);
   await expect(root).toHaveCSS('background-color', light);
-  await expect(header.getByRole('radio', { name: 'Light', exact: true })).toBeChecked();
+  await expect(
+    header.getByRole('radio', { name: 'Light', exact: true, includeHidden: true }),
+  ).toBeChecked();
   await page.goForward();
   await expect(root).toHaveCSS('background-color', light);
-  await expect(header.getByRole('radio', { name: 'Sáng', exact: true })).toBeChecked();
+  await expect(
+    header.getByRole('radio', { name: 'Sáng', exact: true, includeHidden: true }),
+  ).toBeChecked();
   // An expired preference falls back to System on the next server render.
   await context.clearCookies({ name: 'ds_appearance' });
   await context.addCookies([
@@ -183,6 +197,7 @@ test('storage failure leaves appearance usable on the page', async ({ page }) =>
     }),
   );
   await page.goto('/en/dev/design-system');
+  await openDropdown(page, 'appearance');
   await page.locator('header').getByRole('radio', { name: 'Dark', exact: true }).check();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   await page.reload();
@@ -255,6 +270,7 @@ test('showcase inventory tracks real roles and survives an API outage', async ({
   await page.goto('/en/dev/design-system');
   await expect(page.locator('[data-swatch]')).toHaveCount(18);
   for (const mode of ['Dark', 'Light']) {
+    await openDropdown(page, 'appearance');
     await page.locator('header').getByRole('radio', { name: mode, exact: true }).check();
     for (const swatch of await page.locator('[data-swatch]').all()) {
       const color = await swatch.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -312,6 +328,7 @@ test.describe('bilingual reflow', () => {
           await page.locator('nav [href="#components"]').tap();
           await expect(page.locator('#components')).toBeFocused();
           if (await menu.isVisible()) await menu.tap();
+          await page.locator('header .dropdown.language > .dropdown-button').tap();
           await page.locator('.languages a:not([aria-current])').tap();
           await expect(page.locator('html')).toHaveAttribute('lang', locale === 'vi' ? 'en' : 'vi');
           await expect(page.locator('#components')).toBeFocused();
@@ -372,7 +389,7 @@ test('target size, stable menu and synchronized palette controls', async ({ page
   await palette.getByRole('radio', { name: 'Tối', exact: true }).check({ timeout: 2500 });
   if (await menu.isVisible()) await menu.click();
   await expect(
-    page.locator('header').getByRole('radio', { name: 'Tối', exact: true }),
+    page.locator('header').getByRole('radio', { name: 'Tối', exact: true, includeHidden: true }),
   ).toBeChecked();
 });
 
@@ -384,7 +401,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.evaluate(() => document.fonts.ready);
     for (const control of await page
       .locator(
-        'header nav a,.languages a,.appearance label,.action,.text-link,summary,.feedback strong',
+        'header nav a,.dropdown-button,.appearance.inline label,.action,.text-link,summary,.feedback strong',
       )
       .all()) {
       await stateContrast(control);

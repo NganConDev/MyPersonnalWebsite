@@ -1,0 +1,66 @@
+{
+  "source": "nnk-logo.png",
+  "sourceSha256": "5ff89eb92a2833d56f0577f9cf112812122c6521b8393d81287c78e16e9c60a0",
+  "files": {
+    "public/brand/icon-192.png": {
+      "sha256": "a154d464b29b6bf224abc43026fec789cbdd0da4ee7eb4f9fda2fd8456d57d5f",
+      "bytes": 13056
+    },
+    "public/brand/icon-512.png": {
+      "sha256": "37f1827a994fed8ebc0f50e16052580c44cede14d35c728fac1fb6193c018a78",
+      "bytes": 57844
+    },
+    "public/brand/lockup-dark.png": {
+      "sha256": "796253a2a3eb232dc1830b6a99e3a7179c939602dd81a0cd437b8c12a55bf155",
+      "bytes": 75158
+    },
+    "public/brand/lockup.png": {
+      "sha256": "f34a11d5520a7141b10ab2a0026acd65cf83e8d2df2cf816aaa39ce2918e7c86",
+      "bytes": 79795
+    },
+    "public/brand/mark-28.png": {
+      "sha256": "83fbbcea4b7d386924ada7aea3e0d0736a11cef03b07cbe5d1cf4255b8a41452",
+      "bytes": 3325
+    },
+    "public/brand/mark-56.png": {
+      "sha256": "f7dd391307579979dedf9fef49785b76442fd0c7a499fcf365d1ff821b88af35",
+      "bytes": 8769
+    },
+    "public/brand/mark-84.png": {
+      "sha256": "44ae4c6f5fe22bafcb769fd03defb3e9747514fb2e6ce3b6d38968f2985c4098",
+      "bytes": 15637
+    },
+    "public/brand/maskable-512.png": {
+      "sha256": "2c35c6dd885d5c1b5b11149a3fb2154e263e6a7bc02bbd4a0b29a62e0234101f",
+      "bytes": 40125
+    },
+    "src/app/apple-icon.png": {
+      "sha256": "c0549dfc847fda4808be371a8d3351cbee3a769f4c13686fe25c38c254544078",
+      "bytes": 10476
+    },
+    "src/app/icon.png": {
+      "sha256": "45f6b00e58ffc8e345d807388a4513cefd6c3dbdfd25d6ff7564812fbfeb543f",
+      "bytes": 1119
+    },
+    "src/brand/generated/lockup-dark.png": {
+      "sha256": "6c9d301a3ffdc91fb1601c931ff86e87a1cc625cd72b8ad7035850eee73cab6a",
+      "bytes": 427816
+    },
+    "src/brand/generated/lockup.png": {
+      "sha256": "39effbea5b5b0580427b417db23c088e4c0fc5db20b822798ff1d0f0b22a9f62",
+      "bytes": 506723
+    },
+    "src/brand/generated/master.png": {
+      "sha256": "a4007a71398180220424020eb53cf6b68e1ed1664ce448b61582c3c9634a53fc",
+      "bytes": 519631
+    },
+    "src/brand/generated/monogram.png": {
+      "sha256": "57c0bb70050b835f60459fbfbb690e89ef22af5b1b969e7e3993ae595e05d5c0",
+      "bytes": 370111
+    },
+    "src/brand/generated/sheet.png": {
+      "sha256": "bbc33062967cf47c16b638580ef58ea2e237d368340be7a3fb945e4307f96002",
+      "bytes": 18417
+    }
+  }
+}

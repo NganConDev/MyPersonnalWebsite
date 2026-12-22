@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 
 import { Heading, ReadingColumn, TextLink } from '@/features/design-system';
 import { portfolioCopy, routes } from '@/features/portfolio/copy';
+import { Icon } from '@/features/design-system/icons';
 
 export async function generateMetadata(): Promise<Metadata> {
   const path = (await headers()).get('x-pathname') ?? '';
@@ -18,10 +19,18 @@ export default async function NotFound() {
   return (
     <ReadingColumn>
       <div className="opening">
-        <Heading level={1}>{copy.notFoundTitle}</Heading>
+        <Heading level={1}>
+          <span className="with-icon">
+            <Icon name="NotFound" />
+            {copy.notFoundTitle}
+          </span>
+        </Heading>
         <p>{copy.notFoundText}</p>
         <p>
-          <TextLink href={routes(locale).home}>{copy.home}</TextLink>
+          <TextLink href={routes(locale).home} className="text-link with-icon">
+            <Icon name="Home" />
+            {copy.home}
+          </TextLink>
         </p>
       </div>
     </ReadingColumn>

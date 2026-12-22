@@ -36,5 +36,27 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // 003A: no app module imports lucide-react; scripts/icons.mjs copies the path data (research R2).
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'openapi-fetch', message: 'Use @platform/api-client.' }],
+          patterns: [
+            {
+              group: ['@platform/api-client/*', '**/schema', '**/schema.d.ts'],
+              message: 'Import API types from @platform/api-client only.',
+            },
+            {
+              group: ['lucide-react', 'lucide-react/*'],
+              message: 'Use <Icon> from features/design-system/icons.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
 ]);

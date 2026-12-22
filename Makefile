@@ -163,6 +163,8 @@ check: ## Every local quality gate (constitution: Development Workflow)
 	$(PNPM) --filter @platform/api-client test
 	$(PNPM) --filter web test
 	$(PNPM) --filter web content:check
+	$(PNPM) --filter web brand:check
+	$(PNPM) --filter web icons:check
 	$(MAKE) contract-check
 	$(MAKE) audit
 	$(MAKE) secrets

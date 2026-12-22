@@ -30,6 +30,7 @@ export function Palette({ copy, mode }: { copy: Copy; mode: Mode }) {
     <>
       <p>{copy.paletteGuide}</p>
       <Appearance
+        inline
         initial={mode}
         labels={{ light: copy.light, dark: copy.dark, system: copy.system, mode: copy.mode }}
       />

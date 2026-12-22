@@ -50,12 +50,14 @@ The owner works in both software engineering and AI engineering, and can take a 
 - Blog: posts with rich content, images and video, categories, tags, and public view counts
 - Knowledge Library: documents the owner chooses to publish, which visitors can view and download
 - An optional public activity heatmap, if the owner opts in. It shows aggregate levels only
+- Notification Center: a bell with announcements of newly published public content, an unread state and a history. Visitors have no account, so their read state stays in their own browser
 
 **Private (owner only, behind authentication):**
-- Dashboard: an overview of the platform at a glance
+- Overview: the workspace home. It starts (Feature 004) with the platform's real health checks and grows only as features that feed it ship
+- Owner notifications: private, server-managed notices such as system alerts, never shown to visitors
 - Personal CMS covering profile, experience, education, skills, projects, résumé, media, blog posts and library documents, with publishing states
 - Personal Activity Tracker: daily logs, learning, reading and coding, custom categories, an original activity heatmap and historical statistics
-- Insights: website analytics, API request monitoring, PostgreSQL health, infrastructure metrics, security events and content statistics
+- Insights: website analytics, API request monitoring, PostgreSQL health, infrastructure metrics, security events and content statistics, with system alerts delivered to the owner's notifications
 - Monetization settings: configurable ad placements
 - AI Prompt Library (future): prompts, versions, execution logs, models, token use, cost, evaluations and comparisons
 
@@ -64,6 +66,8 @@ The owner works in both software engineering and AI engineering, and can take a 
 - Activity details, AI prompts and AI logs are private by default. The owner can optionally publish an aggregate activity heatmap, which shows one level per day and no details. Prompts and logs are never public.
 - Analytics are first-party, use no cookies and are stored in aggregate. No third-party trackers. Reports show exact **page views** and **estimated unique visitors** as separate figures, and the second is always labelled as an estimate.
 - Ads never appear on portfolio, résumé or contact pages, and never in the workspace. They are off by default.
+- Nothing is shown before it works. Navigation hides features that are not available yet, and no screen shows placeholder metrics or controls that do nothing.
+- Every feature is built as a vertical slice: approved UI/UX design, then database, Rust API, Next.js frontend and end-to-end acceptance, before the next feature starts.
 
 **Open decisions:**
 - Hosting and domain, which are settled by the production deployment feature.
@@ -94,6 +98,7 @@ The repository holds only fictional test content ("Alex Example"). **Do not fabr
 4. **One clear next step.** Every public page leads a fitting visitor toward getting in touch.
 5. **Respect the reader.** No tracking cookies, no third-party trackers, and no ads that slow pages or follow people.
 6. **Built for daily speed.** Workspace tools favour quick scanning and logging over showing off.
+7. **Real or absent.** Every number comes from real data and every control does something. What is not built yet is not shown.
 
 ## Accessibility & Inclusion
 

@@ -10,6 +10,7 @@ import { workLd } from '@/features/portfolio/seo';
 import { JsonLd, meta, origin } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
 import { T } from '@/features/portfolio/text';
+import { Icon } from '@/features/design-system/icons';
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
@@ -55,22 +56,34 @@ export default async function CaseStudy({ params }: Props) {
       <Section id="overview" title={copy.overview}>
         <dl className="facts">
           <div>
-            <dt>{copy.role}</dt>
+            <dt className="with-icon">
+              <Icon name="Role" />
+              {copy.role}
+            </dt>
             <T value={project.role} locale={locale} as="dd" />
           </div>
           <div>
-            <dt>{copy.period}</dt>
+            <dt className="with-icon">
+              <Icon name="Period" />
+              {copy.period}
+            </dt>
             <dd>{period(project.period, locale, copy.present)}</dd>
           </div>
           {study.overview?.team && (
             <div>
-              <dt>{copy.team}</dt>
+              <dt className="with-icon">
+                <Icon name="Team" />
+                {copy.team}
+              </dt>
               <T value={study.overview.team} locale={locale} as="dd" />
             </div>
           )}
           {project.technologies.length > 0 && (
             <div>
-              <dt>{copy.technologies}</dt>
+              <dt className="with-icon">
+                <Icon name="Technologies" />
+                {copy.technologies}
+              </dt>
               <dd className="cluster">
                 {project.technologies.map((id) =>
                   pages.about && skills.has(id) ? (

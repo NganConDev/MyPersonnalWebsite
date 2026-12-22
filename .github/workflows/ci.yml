@@ -81,6 +81,13 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Role layout of Feature 004 (R10); the upgrade test also runs the role scripts with psql.
+      PGHOST: localhost
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      APP_DB_USER: platform_app
+      MIGRATION_DB_USER: platform_migrator
+      RETENTION_DB_USER: platform_retention
     defaults:
       run:
         working-directory: apps/api
@@ -101,17 +108,12 @@ jobs:
       # so tests and the SQLx check see the production role layout and the real schema.
       - name: Database roles
         working-directory: .
-        env:
-          PGHOST: localhost
-          POSTGRES_USER: postgres
-          POSTGRES_DB: postgres
-          APP_DB_USER: platform_app
-          MIGRATION_DB_USER: platform_migrator
-          RETENTION_DB_USER: platform_retention
         run: |
-          # Throwaway passwords for an ephemeral, trust-auth database; never stored.
-          export APP_DB_PASSWORD="$(openssl rand -hex 16)" MIGRATION_DB_PASSWORD="$(openssl rand -hex 16)" \
-            RETENTION_DB_PASSWORD="$(openssl rand -hex 16)"
+          # Throwaway passwords for an ephemeral, trust-auth database; masked, never stored.
+          for v in APP_DB_PASSWORD MIGRATION_DB_PASSWORD RETENTION_DB_PASSWORD; do
+            value="$(openssl rand -hex 16)"; echo "::add-mask::$value"
+            export "$v=$value"; echo "$v=$value" >> "$GITHUB_ENV"
+          done
           bash infra/db/init/10-app-role.sh
       - run: cargo run -q -- migrate
         env:

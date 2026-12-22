@@ -25,13 +25,23 @@ CI). No product features yet.
 
 ```sh
 make env    # creates .env from .env.example with a generated database password (never overwrites)
-make up     # builds and starts db, api, web and caddy; waits until all are healthy
+make up     # builds db, migrate, api, web and caddy; migrations run once, then all must be healthy
 open http://localhost:8080        # redirects to /en or /vi (the site_language cookie)
 open http://localhost:8080/status # the foundation status page (development and test only)
 ```
 
 Only Caddy publishes a port, and only on `127.0.0.1`. If a port is taken, `make up` names the
 process holding it and tells you which variable to override.
+
+**Database roles (Feature 004).** The API connects as a runtime role that cannot change the schema;
+a one-shot `migrate` service applies migrations as the schema owner first. A volume created before
+Feature 004 needs a one-time, non-destructive upgrade (the `migrate` service exits 6 until then):
+
+```sh
+make env       # adds the new generated values to .env; existing values are kept
+make db-roles  # with the db running: creates the roles and moves ownership, in one transaction
+make up
+```
 
 Production mode locally (HTTPS on `https://localhost:8443`, HSTS, status page disabled):
 

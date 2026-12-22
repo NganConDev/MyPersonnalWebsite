@@ -50,6 +50,12 @@ the command, and load the web app and the API status endpoints through the proxy
 4. **Given** pending migrations exist, **When** the stack starts, **Then** migrations are applied
    once, in order, before the API reports ready.
 
+   > **Amended 2026-12-22 by Feature 004** (research R10, R17): migrations are applied by a
+   > one-shot `api migrate` step that connects as the schema-owning migrator role, and the API
+   > starts only after it succeeds. The API itself runs as a runtime role with no DDL. `make up`
+   > is still the single command. Readiness compares the applied migrations with the binary and
+   > reports `ok`, `pending`, `failed` or `incompatible`.
+
 ---
 
 ### User Story 2 - Contract-first API with generated client (Priority: P1)

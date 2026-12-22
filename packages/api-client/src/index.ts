@@ -35,6 +35,7 @@ const MIGRATION_STATE: Record<Schemas['MigrationState'], true> = {
   pending: true,
   ok: true,
   failed: true,
+  incompatible: true,
 };
 
 type Guard<T> = (body: unknown) => body is T;

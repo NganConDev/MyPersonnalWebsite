@@ -40,6 +40,7 @@ down: ## Stop every stack container (data volumes kept)
 
 test: ## Backend unit + integration tests (needs make up-deps; bootstrap user: tests create databases)
 	$(API) set -a && . ../../.env && set +a && \
+	  { command -v psql >/dev/null || export PATH="$(CURDIR)/scripts/psql-shim:$$PATH"; } && \
 	  DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@127.0.0.1:$${DB_PORT:-5432}/$$POSTGRES_DB cargo test
 
 sqlx-prepare: ## Refresh committed .sqlx offline query metadata (needs make up-deps)

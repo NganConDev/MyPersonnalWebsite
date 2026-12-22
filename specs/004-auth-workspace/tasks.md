@@ -79,7 +79,7 @@ implementing task cites every field it creates or enforces.
 These tasks create the `sessions` and `security_events` tables before any SQLx query uses them
 (I1).
 
-- [ ] T015 Test (neg) `[V:E]`: a catalog-driven privilege suite in `apps/api/tests/privileges.rs`
+- [X] T015 Test (neg) `[V:E]`: a catalog-driven privilege suite in `apps/api/tests/privileges.rs`
   that iterates over **every** table and function in `public`, so later tables are covered
   automatically. Connected as each login user:
   - **Runtime**: `CREATE`, `ALTER` and `DROP`, `CREATE ROLE`, `CREATE` in `public`,
@@ -88,24 +88,24 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
   - **Retention**: every table privilege is refused, and the only executable function is the purge,
     which deletes only rows older than 180 days and returns the count.
   - **Migrator**: migrations apply.
-- [ ] T016 Test (neg) `[V:E]`: catalog assertions in `apps/api/tests/privileges.rs`:
+- [X] T016 Test (neg) `[V:E]`: catalog assertions in `apps/api/tests/privileges.rs`:
   - the purge function is `SECURITY DEFINER`, with
     `proconfig = {search_path=pg_catalog, pg_temp}`, owner `app_migrator`, no `EXECUTE` for PUBLIC,
     and `EXECUTE` only for `app_retention`;
   - no login user owns an object;
   - no role has SUPERUSER, CREATEROLE, CREATEDB, REPLICATION or BYPASSRLS.
-- [ ] T017 Test `[V:E]`: in `apps/api/tests/upgrade.rs`, build a pre-004 volume from `main`'s
+- [X] T017 Test `[V:E]`: in `apps/api/tests/upgrade.rs`, build a pre-004 volume from `main`'s
   `infra/db/init/10-app-role.sh`, with canary rows and an existing `_sqlx_migrations`. Run the
   upgrade twice and assert that row counts, checksums and history are unchanged, that the second
   run changes nothing, and that T015 and T016 pass against the result (SC-006).
-- [ ] T018 Impl: extend `infra/db/init/10-app-role.sh`:
+- [X] T018 Impl: extend `infra/db/init/10-app-role.sh`:
   - create the group roles and login users, with membership;
   - transfer ownership with per-object `ALTER … OWNER`;
   - `REVOKE CREATE`;
   - finish with a verification query that fails the step.
 
   It stays idempotent and serves both init and `make db-roles`.
-- [ ] T019 Impl: migration `apps/api/migrations/<v>_identity_sessions_events.sql`:
+- [X] T019 Impl: migration `apps/api/migrations/<v>_identity_sessions_events.sql`:
   - **`sessions`**, with DM `sessions.id`, `sessions.token_hash`, `sessions.csrf_hash`,
     `sessions.level`, `sessions.created_at`, `sessions.last_seen_at`, `sessions.idle_expires_at`,
     `sessions.absolute_expires_at`, `sessions.reauthenticated_at`, `sessions.rotated_from`,
@@ -118,10 +118,10 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
     events, and the hardened `purge_expired_security_events()` (R10).
 
   `sessions` has no owner foreign key yet; T047 adds it.
-- [ ] T020 Wire the credentials in `infra/compose.yaml`, `infra/compose.prod.yaml` and the CI
+- [X] T020 Wire the credentials in `infra/compose.yaml`, `infra/compose.prod.yaml` and the CI
   service: the migrator URL for `migrate`, the runtime URL for `api`, and `RETENTION_DATABASE_URL`
   for the retention pool.
-- [ ] T021 Record the Feature 001 amendments:
+- [X] T021 Record the Feature 001 amendments:
   - a dated note in `specs/001-platform-foundation/spec.md` (US1.4);
   - AT-04, AT-20 and AT-22 in `specs/001-platform-foundation/quickstart.md`;
   - `make up`, `make db-roles` and the old-volume steps in `README.md`.

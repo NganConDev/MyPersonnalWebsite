@@ -125,3 +125,57 @@
   margin: 0;
   font: var(--ds-font-code);
 }
+.ds .ws-enroll {
+  max-width: 520px;
+}
+.ds .ws-step {
+  color: var(--ds-muted);
+  font: var(--ds-font-control);
+}
+.ds .ws-scan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-16);
+  align-items: flex-start;
+}
+.ds .ws-qr {
+  width: 180px;
+  height: 180px;
+  border: var(--ds-edge) solid var(--ds-rule);
+  border-radius: var(--ds-radius);
+}
+.ds .ws-key {
+  flex: 1 1 12rem;
+}
+.ds .ws-key > * + * {
+  margin-block-start: var(--ds-space-8);
+}
+.ds .ws-key-value {
+  font: var(--ds-font-code);
+  overflow-wrap: anywhere;
+}
+.ds .ws-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-8) var(--ds-space-16);
+  padding: var(--ds-space-16);
+  list-style: none;
+  border: var(--ds-edge) solid var(--ds-rule);
+  border-radius: var(--ds-radius);
+  font: var(--ds-font-code);
+}
+@media (max-width: 30rem) {
+  .ds .ws-codes {
+    grid-template-columns: 1fr;
+  }
+}
+.ds .ws-check {
+  display: flex;
+  gap: var(--ds-space-8);
+  align-items: center;
+  min-height: var(--ds-target);
+}
+.ds .ws-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}

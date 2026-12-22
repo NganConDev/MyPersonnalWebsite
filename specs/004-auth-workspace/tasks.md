@@ -161,9 +161,13 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
 - [X] T028 Test (neg) `[V:G]`: in `apps/api/tests/logging.rs`, the tracing output of every flow
   holds no `Cookie`, `Set-Cookie`, `X-CSRF-Token`, password, code, setup key or recovery code. It
   is extended by each story as flows land.
-- [ ] T029 In `infra/caddy/common.caddy`, set `header_up X-Forwarded-For {remote_host}` on both
+- [X] T029 In `infra/caddy/common.caddy`, set `header_up X-Forwarded-For {remote_host}` on both
   proxies, with no `trusted_proxies`. Keep the `api` and `web` ports unpublished in
   `infra/compose.prod.yaml`.
+  - Verified at runtime 2026-12-22: a sign-in through Caddy with `X-Forwarded-For: 6.6.6.6`
+    recorded the peer Caddy saw (`172.31.241.1`), never the client value. A stack whose edge
+    network predates the pinned `EDGE_SUBNET` records Caddy's own address (fails closed) until
+    its networks are recreated (`.env.example` note).
 - [X] T030 [P] Test (neg) `[V:F]`: in `apps/web/src/features/workspace/forward.test.ts`, the
   forwarder relays `Set-Cookie` byte for byte, drops a missing `Origin` (never fills one in), strips
   client `X-Forwarded-*`, uses `cache: 'no-store'`, and never reads cookie values.
@@ -264,7 +268,7 @@ Tests first:
   `POST /auth/second-factor`, with every case in T024. In `apps/api/tests/identity_headers.rs`,
   every `/auth/*` and `/owner/*` response, including 4xx and 5xx, has `Cache-Control: no-store` and
   `Pragma: no-cache`.
-- [ ] T046 [P] [US1] Test (neg) `[V:F,H]`: in `e2e/tests/workspace-signin.spec.ts`:
+- [X] T046 [P] [US1] Test (neg) `[V:F,H]`: in `e2e/tests/workspace-signin.spec.ts`:
   - only same-origin `/workspace` return paths are honoured;
   - the message is generic for every failure;
   - sign-in works without JavaScript;
@@ -308,10 +312,10 @@ Then implementation:
   `GET /auth/session`, per contracts/auth-api.md, with the cookies listed there. Add the
   `no-store` layer and the 4 KiB body limit.
 - [X] T052 [US1] Regenerate the contract and client (`make contract`). Commit them with T051.
-- [ ] T053 [US1] Impl: `apps/web/src/app/workspace/sign-in/page.tsx`, with `OtpField`,
+- [X] T053 [US1] Impl: `apps/web/src/app/workspace/sign-in/page.tsx`, with `OtpField`,
   `TextField` and `PasswordField` in `apps/web/src/features/workspace/components/`, and Server
   Actions in `apps/web/src/features/workspace/actions/auth.ts` (design-proposal §5.1).
-- [ ] T054 [US1] Impl: in `apps/web/src/app/workspace/layout.tsx`, the authoritative check through
+- [X] T054 [US1] Impl: in `apps/web/src/app/workspace/layout.tsx`, the authoritative check through
   `GET /auth/session`: redirect a missing session, and send an enrollment-only session to
   enrollment (FR-017, FR-002, FR-009).
 
@@ -331,10 +335,10 @@ Then implementation:
 - [X] T057 [US2] Impl: `POST /auth/totp/enrollment` and `…/verify`, with the QR matrix, in
   `apps/api/src/features/identity/{routes.rs,totp.rs}`. Promote DM `owner_totp.state` and set DM
   `owner_totp.verified_at`. Regenerate the contract.
-- [ ] T058 [US2] Impl: `apps/web/src/app/workspace/enroll/page.tsx`, with `Enrollment`: an inline
+- [X] T058 [US2] Impl: `apps/web/src/app/workspace/enroll/page.tsx`, with `Enrollment`: an inline
   SVG QR, the grouped key with copy, verify, and the recovery-code sheet with its confirmation. It
   works without JavaScript (design-proposal §5.1a).
-- [ ] T059 [US2] Test `[V:H]`: in `e2e/tests/workspace-enroll.spec.ts`, the journey with and without
+- [X] T059 [US2] Test `[V:H]`: in `e2e/tests/workspace-enroll.spec.ts`, the journey with and without
   JavaScript, and every workspace URL redirects to enrollment until it is verified.
 
 ---

@@ -55,4 +55,8 @@ export const vi: Record<keyof typeof en, string> = {
   signedOut: 'Bạn đã đăng xuất.',
   signedInSince: 'Đăng nhập từ',
   sessionEnds: 'Phiên kết thúc lúc',
+  copyKey: 'Sao chép khóa thiết lập',
+  copyCodes: 'Sao chép các mã',
+  authenticatorReady: 'Ứng dụng xác thực đã được thiết lập.',
+  showKey: 'Hiển thị khóa thiết lập',
 };

@@ -60,6 +60,7 @@ test('a completed sign-in returns only to a safe workspace path', () => {
     '//evil.example',
     '/en',
     '/workspace/sign-in',
+    '/workspace/sign-in/password',
     '/\\evil',
   ]) {
     assert.equal(afterCode(ok, bad), '/workspace', bad);

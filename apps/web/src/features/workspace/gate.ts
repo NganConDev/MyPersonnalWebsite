@@ -23,7 +23,8 @@ export function isWorkspacePath(path: string): boolean {
 
 /** Pages that work without a session. */
 export function isPublicWorkspacePath(path: string): boolean {
-  return path === SIGN_IN;
+  // The sign-in page and its form relays (password, code) run before any session exists.
+  return path === SIGN_IN || path.startsWith(`${SIGN_IN}/`);
 }
 
 /** Headers on every workspace response (R19). */
@@ -48,7 +49,7 @@ export function safeReturnPath(candidate: string | null | undefined): string {
     return WORKSPACE;
   }
   if (url.origin !== 'http://workspace.invalid') return WORKSPACE;
-  if (!isWorkspacePath(url.pathname) || url.pathname === SIGN_IN) return WORKSPACE;
+  if (!isWorkspacePath(url.pathname) || isPublicWorkspacePath(url.pathname)) return WORKSPACE;
   return url.pathname + url.search;
 }
 

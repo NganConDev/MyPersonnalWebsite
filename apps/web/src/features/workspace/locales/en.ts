@@ -53,4 +53,8 @@ export const en = {
   signedOut: 'You signed out.',
   signedInSince: 'Signed in since',
   sessionEnds: 'Session ends',
+  copyKey: 'Copy setup key',
+  copyCodes: 'Copy codes',
+  authenticatorReady: 'Your authenticator is set up.',
+  showKey: 'Show my setup key',
 } as const;

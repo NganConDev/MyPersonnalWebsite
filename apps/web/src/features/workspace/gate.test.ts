@@ -32,6 +32,13 @@ test('missing cookie redirects workspace pages to sign-in, keeping a safe next',
   assert.equal(missingCookieRedirect('/workspace', '', false), '/workspace/sign-in');
   assert.equal(missingCookieRedirect('/workspace/settings', '', true), null);
   assert.equal(missingCookieRedirect('/workspace/sign-in', '', false), null);
+  // The form relays run before a session exists.
+  assert.equal(missingCookieRedirect('/workspace/sign-in/password', '', false), null);
+  assert.equal(missingCookieRedirect('/workspace/sign-in/code', '', false), null);
+  assert.equal(
+    missingCookieRedirect('/workspace/sign-inx', '', false),
+    '/workspace/sign-in?next=%2Fworkspace%2Fsign-inx',
+  );
   assert.equal(missingCookieRedirect('/en', '', false), null);
 });
 

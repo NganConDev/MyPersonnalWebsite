@@ -25,6 +25,16 @@ export function incomingFrom(h: Pick<Headers, 'get'>): Incoming {
   };
 }
 
+/**
+ * Like `incomingFrom(await headers())`, for Server Components and Actions: the cookie comes from
+ * `cookies()`, which already holds a value set earlier in this request (the rotated session
+ * after enrollment), where the raw request header would still carry the revoked token.
+ */
+export async function incomingNow(): Promise<Incoming> {
+  const jar = (await cookies()).toString();
+  return { ...incomingFrom(await headers()), cookie: jar || null };
+}
+
 export type SessionView = {
   level: 'enrollment' | 'full';
   username: string;
@@ -38,7 +48,7 @@ export type SessionView = {
 /** `GET /auth/session` once per render: the authoritative check (FR-017). */
 export const currentSession = cache(
   async (): Promise<Forwarded & { session: SessionView | null }> => {
-    const r = await forward(apiBase(), 'GET', '/auth/session', incomingFrom(await headers()));
+    const r = await forward(apiBase(), 'GET', '/auth/session', await incomingNow());
     return { ...r, session: r.status === 200 ? (r.body as SessionView) : null };
   },
 );

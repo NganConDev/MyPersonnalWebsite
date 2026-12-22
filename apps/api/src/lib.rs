@@ -9,11 +9,11 @@ use std::time::Duration;
 
 use axum::Router;
 use sqlx::PgPool;
+use sqlx::migrate::Migrator;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
 
-use crate::core::db::MigrationStatus;
+use crate::core::db::MIGRATOR;
 use crate::core::{error, telemetry, timeout};
 
 /// Build version: short git SHA injected at build time, `dev` otherwise.
@@ -28,17 +28,22 @@ pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
-    pub migrations: MigrationStatus,
+    /// The migrations this binary expects; readiness compares them with the database (R17).
+    pub migrator: &'static Migrator,
 }
 
 impl AppState {
-    /// State with migrations still `pending`.
     pub fn new(pool: PgPool) -> Self {
-        Self::with_migrations(pool, MigrationStatus::new())
+        Self {
+            pool,
+            migrator: &MIGRATOR,
+        }
     }
 
-    pub fn with_migrations(pool: PgPool, migrations: MigrationStatus) -> Self {
-        Self { pool, migrations }
+    /// Readiness against another migration set (tests use fixture migrations).
+    pub fn with_migrator(mut self, migrator: &'static Migrator) -> Self {
+        self.migrator = migrator;
+        self
     }
 }
 
@@ -57,13 +62,13 @@ pub fn build_app(state: AppState) -> Router {
         .layer(axum::middleware::from_fn(telemetry::request_id))
 }
 
-/// Serves until `shutdown` flips to true, then (research R15): drains in-flight requests,
-/// waits for the migrator task to stop, and closes the pool. Callers bound this with a deadline.
+/// Serves until `shutdown` flips to true, then (research R15): drains in-flight requests and
+/// closes the pool. Callers bound this with a deadline. Migrations are not run here: the
+/// one-shot `api migrate` step owns them (Feature 004 R17).
 pub async fn run(
     listener: TcpListener,
     app: Router,
     pool: PgPool,
-    migrator: JoinHandle<()>,
     shutdown: watch::Receiver<bool>,
 ) -> std::io::Result<()> {
     let mut signal = shutdown.clone();
@@ -72,9 +77,6 @@ pub async fn run(
             let _ = signal.wait_for(|stop| *stop).await;
         })
         .await;
-    if let Err(err) = migrator.await {
-        tracing::error!(error = %err, "migrator task ended abnormally");
-    }
     pool.close().await;
     served
 }

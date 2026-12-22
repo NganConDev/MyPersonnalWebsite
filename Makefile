@@ -26,8 +26,10 @@ help: ## List targets
 env: ## Create .env, or add any missing generated value (never changes existing values)
 	@scripts/env.sh
 
-db-roles: .env ## Create or update the app role on an existing db volume (fresh volumes do it at init)
-	$(COMPOSE) exec -T db bash /docker-entrypoint-initdb.d/10-app-role.sh
+db-roles: .env ## Create or upgrade the database roles on an existing volume (idempotent; fresh volumes do it at init)
+	set -a && . ./.env && set +a && $(COMPOSE) exec -T \
+	  -e APP_DB_USER -e APP_DB_PASSWORD -e MIGRATION_DB_USER -e MIGRATION_DB_PASSWORD \
+	  -e RETENTION_DB_USER -e RETENTION_DB_PASSWORD db bash /docker-entrypoint-initdb.d/10-app-role.sh
 
 up-deps: .env ## Start db only, on 127.0.0.1:5432 (native loop and tests)
 	$(call require_free_port,$${DB_PORT:-5432})
@@ -54,8 +56,9 @@ contract: ## Regenerate openapi.json (from Rust) and schema.d.ts (from openapi.j
 contract-check: contract ## Fail if the committed contract or client is stale
 	@git diff --exit-code -- packages/api-client || { echo "Contract drift: run 'make contract' and commit the result."; exit 1; }
 
-dev-api: .env ## Run the API natively against make up-deps (http://127.0.0.1:8080)
-	$(API) set -a && . ../../.env && set +a && API_BIND_ADDR=127.0.0.1:8080 LOG_FORMAT=pretty cargo run
+dev-api: .env ## Apply migrations, then run the API natively against make up-deps (http://127.0.0.1:8080)
+	$(API) set -a && . ../../.env && set +a && export LOG_FORMAT=pretty && \
+	  cargo run -q -- migrate && API_BIND_ADDR=127.0.0.1:8080 cargo run
 
 # Native web gets only web variables (Principle II, audit H01): .env is never sourced, and
 # database variables inherited from the caller's shell are removed.

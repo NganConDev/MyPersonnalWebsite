@@ -1,10 +1,10 @@
-//! AT-22: graceful shutdown drains in-flight requests, stops the migrator, closes the pool.
+//! AT-22 (amended by Feature 004 R17): graceful shutdown drains in-flight requests and closes
+//! the pool. Migrations run in the separate `api migrate` step, so there is no task to stop.
 mod common;
 
 use std::time::{Duration, Instant};
 
 use api::AppState;
-use api::core::db::{MigrationStatus, spawn_migrator};
 use axum::routing::get;
 use common::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -21,14 +21,11 @@ async fn raw_get(addr: std::net::SocketAddr, path: &str) -> String {
 }
 
 #[tokio::test]
-async fn shutdown_drains_requests_stops_migrator_and_closes_pool() {
-    // The migrator is stuck retrying against an unreachable database.
+async fn shutdown_drains_requests_and_closes_pool() {
     let pool = unreachable_pool();
-    let status = MigrationStatus::new();
     let (tx, rx) = watch::channel(false);
-    let migrator = spawn_migrator(pool.clone(), status.clone(), rx.clone());
 
-    let app = api::build_app(AppState::with_migrations(pool.clone(), status)).route(
+    let app = api::build_app(AppState::new(pool.clone())).route(
         "/slow",
         get(|| async {
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -37,7 +34,7 @@ async fn shutdown_drains_requests_stops_migrator_and_closes_pool() {
     );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    let server = tokio::spawn(api::run(listener, app, pool.clone(), migrator, rx));
+    let server = tokio::spawn(api::run(listener, app, pool.clone(), rx));
 
     let in_flight = tokio::spawn(raw_get(addr, "/slow"));
     tokio::time::sleep(Duration::from_millis(100)).await;

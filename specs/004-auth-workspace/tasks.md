@@ -46,32 +46,32 @@ implementing task cites every field it creates or enforces.
 
 ### 2a. Configuration, failing closed in every environment (FR-014, R18)
 
-- [ ] T006 Test (neg) `[V:D]`: in `apps/api/src/config.rs`, startup is refused in **every**
+- [X] T006 Test (neg) `[V:D]`: in `apps/api/src/config.rs`, startup is refused in **every**
   environment when `TOTP_ENCRYPTION_KEY` is missing, is not base64 or is not 32 bytes, or when
   `TOTP_KEY_ID` is empty. In production it is also refused when `SITE_ORIGIN` or
   `TRUSTED_PROXY_CIDRS` is empty. Errors never print the key.
-- [ ] T007 Impl: the new `Config` fields in `apps/api/src/config.rs`, with the key held in `Secret`.
+- [X] T007 Impl: the new `Config` fields in `apps/api/src/config.rs`, with the key held in `Secret`.
 
 ### 2b. Migration lifecycle (R17)
 
-- [ ] T008 Test (neg) `[V:B]`: in `apps/api/tests/migrations.rs`, `api migrate` applies migrations
+- [X] T008 Test (neg) `[V:B]`: in `apps/api/tests/migrations.rs`, `api migrate` applies migrations
   once and in order, and exits 6 with "run make db-roles" on an un-upgraded volume (contracts/cli.md).
-- [ ] T009 Test (neg) `[V:B]`: in `apps/api/tests/health_ready.rs`, readiness returns 200 only for a
+- [X] T009 Test (neg) `[V:B]`: in `apps/api/tests/health_ready.rs`, readiness returns 200 only for a
   compatible schema. It returns 503 with `migrations: pending`, `failed` (a row with
   `success = false`) or `incompatible` (a changed checksum, or an unknown newer version). Liveness
   stays 200 in every case.
-- [ ] T010 Impl: the `migrate` subcommand in `apps/api/src/main.rs`. Remove the in-process migrator
+- [X] T010 Impl: the `migrate` subcommand in `apps/api/src/main.rs`. Remove the in-process migrator
   from `serve` (`apps/api/src/core/db.rs`, `apps/api/src/lib.rs`). Readiness compares
   `_sqlx_migrations` with the embedded set and maps the result to the four states. Add
   `incompatible` to the readiness enum in `apps/api/src/features/health/`.
-- [ ] T011 Update `apps/api/tests/shutdown.rs` (no migrator task, AT-22). Move the retry-policy unit
+- [X] T011 Update `apps/api/tests/shutdown.rs` (no migrator task, AT-22). Move the retry-policy unit
   tests to `migrate`'s connection retry in `apps/api/src/core/db.rs`.
-- [ ] T012 Add the one-shot `migrate` service to `infra/compose.yaml`, with `api` depending on it
+- [X] T012 Add the one-shot `migrate` service to `infra/compose.yaml`, with `api` depending on it
   through `service_completed_successfully`. `make up` stays the single command. Make `make dev-api`
   run `api migrate` first, in `Makefile`.
-- [ ] T013 In the api job of `.github/workflows/ci.yml`: run the role-init script, then
+- [X] T013 In the api job of `.github/workflows/ci.yml`: run the role-init script, then
   `api migrate`, then `cargo test`, then `cargo sqlx prepare --check -- --all-targets`.
-- [ ] T014 Regenerate `packages/api-client/openapi.json` and `src/schema.d.ts` (`make contract`) for
+- [X] T014 Regenerate `packages/api-client/openapi.json` and `src/schema.d.ts` (`make contract`) for
   the readiness enum. Commit them with T010.
 
 ### 2c. Database roles and the foundational schema (US8 foundation, R10)

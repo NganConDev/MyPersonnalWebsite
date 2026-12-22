@@ -55,10 +55,10 @@ export interface components {
     /** @enum {string} */
     LivenessStatus: 'alive';
     /**
-     * @description State of the startup migrator.
+     * @description Schema compatibility reported by readiness (research R17).
      * @enum {string}
      */
-    MigrationState: 'pending' | 'ok' | 'failed';
+    MigrationState: 'pending' | 'ok' | 'failed' | 'incompatible';
     /** @description RFC 9457 Problem Details, returned as `application/problem+json` for every error. */
     Problem: {
       /** @description Stable machine-readable snake_case code. */

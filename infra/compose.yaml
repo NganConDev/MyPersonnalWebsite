@@ -11,6 +11,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make env}
       APP_DB_USER: ${APP_DB_USER:?run make env}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run make env}
+      MIGRATION_DB_USER: ${MIGRATION_DB_USER:?run make env}
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?run make env}
+      RETENTION_DB_USER: ${RETENTION_DB_USER:?run make env}
+      RETENTION_DB_PASSWORD: ${RETENTION_DB_PASSWORD:?run make env}
     volumes:
       - db-data:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
@@ -22,6 +26,26 @@ services:
     stop_grace_period: 15s
     networks: [data]
 
+  # One-shot schema step (Feature 004 R17): applies migrations as the migrator group role, then
+  # exits. `api` starts only after it succeeds, so `make up` stays one command. Exit 6 means the
+  # volume predates the roles: run `make db-roles` once.
+  migrate:
+    build:
+      context: ../apps/api
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: platform-api:${GIT_SHA:-dev}
+    command: ['migrate']
+    environment:
+      MIGRATION_DATABASE_URL: postgres://${MIGRATION_DB_USER}:${MIGRATION_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      RUST_LOG: ${RUST_LOG:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+    networks: [data]
+
   api:
     build:
       context: ../apps/api
@@ -30,15 +54,23 @@ services:
     image: platform-api:${GIT_SHA:-dev}
     environment:
       APP_ENV: ${APP_ENV:-development}
-      # Least-privilege application role, never the bootstrap superuser (audit H04).
+      # Runtime role: data access only, no DDL (audit H04, Feature 004 R10).
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Purge-only role for security-event retention (R10, R11).
+      RETENTION_DATABASE_URL: postgres://${RETENTION_DB_USER}:${RETENTION_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?run make env}
+      TOTP_KEY_ID: ${TOTP_KEY_ID:?run make env}
+      SITE_ORIGIN: ${SITE_ORIGIN:-http://localhost:8080}
+      # Only peers on the edge network (caddy) may set X-Forwarded-For (R6).
+      TRUSTED_PROXY_CIDRS: ${EDGE_SUBNET:-172.31.240.0/24}
       API_BIND_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
-    # Started, not healthy: the API must tolerate a database that is not up yet.
+    # The schema must be compatible before the API serves (R17); the API still tolerates a
+    # database that goes away later.
     depends_on:
-      db:
-        condition: service_started
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ['CMD', '/usr/local/bin/api', 'healthcheck', '--ready']
       interval: 2s
@@ -97,7 +129,10 @@ services:
 
 # Segmentation (Principle IV): db is reachable only from api; caddy and web never see it.
 networks:
-  edge: {}
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.31.240.0/24}
   data: {}
 
 volumes:

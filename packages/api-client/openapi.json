@@ -148,8 +148,8 @@
       },
       "MigrationState": {
         "type": "string",
-        "description": "State of the startup migrator.",
-        "enum": ["pending", "ok", "failed"]
+        "description": "Schema compatibility reported by readiness (research R17).",
+        "enum": ["pending", "ok", "failed", "incompatible"]
       },
       "Problem": {
         "type": "object",

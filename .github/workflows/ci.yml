@@ -97,6 +97,26 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         env:
           SQLX_OFFLINE: 'true'
+      # Feature 004 R10/R17: the same role-init script as compose, then the one-shot migrate step,
+      # so tests and the SQLx check see the production role layout and the real schema.
+      - name: Database roles
+        working-directory: .
+        env:
+          PGHOST: localhost
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          APP_DB_USER: platform_app
+          MIGRATION_DB_USER: platform_migrator
+          RETENTION_DB_USER: platform_retention
+        run: |
+          # Throwaway passwords for an ephemeral, trust-auth database; never stored.
+          export APP_DB_PASSWORD="$(openssl rand -hex 16)" MIGRATION_DB_PASSWORD="$(openssl rand -hex 16)" \
+            RETENTION_DB_PASSWORD="$(openssl rand -hex 16)"
+          bash infra/db/init/10-app-role.sh
+      - run: cargo run -q -- migrate
+        env:
+          SQLX_OFFLINE: 'true'
+          MIGRATION_DATABASE_URL: postgres://platform_migrator@localhost:5432/postgres
       - run: cargo test
       - run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
       - run: cargo sqlx prepare --check -- --all-targets

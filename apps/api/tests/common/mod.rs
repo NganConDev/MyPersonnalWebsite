@@ -32,3 +32,31 @@ pub async fn body_text(res: Response<Body>) -> String {
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
     String::from_utf8(bytes.to_vec()).unwrap()
 }
+
+/// Makes a test database look like production (research R10): the `app_migrator` group role owns
+/// it, and therefore the `public` schema. The cluster-level roles come from
+/// `infra/db/init/10-app-role.sh` (`make db-roles` locally, the role-init step in CI).
+pub async fn own_by_migrator(pool: &PgPool) {
+    let roles = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM pg_roles
+           WHERE rolname IN ('app_migrator', 'app_runtime', 'app_retention')"#
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        roles, 3,
+        "group roles missing: run `make db-roles` (CI: the role-init step)"
+    );
+    let db = sqlx::query_scalar!(r#"SELECT current_database() AS "db!""#)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    // DDL cannot be parameterized; the name comes from the server, not from input.
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        r#"ALTER DATABASE "{db}" OWNER TO app_migrator"#
+    )))
+    .execute(pool)
+    .await
+    .unwrap();
+}

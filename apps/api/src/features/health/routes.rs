@@ -10,7 +10,7 @@ use super::model::{
     DatabaseCheck, Liveness, LivenessStatus, Readiness, ReadinessChecks, ReadinessStatus,
 };
 use crate::AppState;
-use crate::core::db::MigrationState;
+use crate::core::db::{self, MigrationState};
 
 const DB_CHECK_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -71,7 +71,12 @@ async fn ready(State(state): State<AppState>) -> (StatusCode, Json<Readiness>) {
             DatabaseCheck::Unavailable
         }
     };
-    let migrations = state.migrations.get();
+    let migrations = if database == DatabaseCheck::Ok {
+        db::schema_state(&state.pool, state.migrator).await
+    } else {
+        // Unknown while the database is down; readiness already fails on `database`.
+        MigrationState::Pending
+    };
     let ready = database == DatabaseCheck::Ok && migrations == MigrationState::Ok;
     let (code, status) = if ready {
         (StatusCode::OK, ReadinessStatus::Ready)

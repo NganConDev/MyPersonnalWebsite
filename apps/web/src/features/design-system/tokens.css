@@ -264,8 +264,6 @@
 .ds .masthead,
 .ds .index,
 .ds nav,
-.ds .languages,
-.ds .appearance,
 .ds .end {
   display: flex;
   align-items: center;
@@ -292,13 +290,6 @@
   margin-inline: auto;
   gap: var(--ds-space-24);
 }
-.ds .languages {
-  gap: var(--ds-space-12);
-}
-.ds .appearance {
-  gap: 0;
-}
-.ds .appearance label,
 .ds .index a,
 .ds .menu,
 .ds footer a {
@@ -308,26 +299,112 @@
   gap: var(--ds-space-8);
   align-items: center;
 }
-.ds .appearance label {
+/* Language and appearance dropdowns (DESIGN.md: Masthead; 003A FR-016 to FR-018). */
+.ds .preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-8);
+}
+.ds .dropdown {
+  position: relative;
+}
+.ds .dropdown-button {
+  min-height: var(--ds-target);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  padding-inline: var(--ds-space-8);
+  border: 0;
+  border-radius: var(--ds-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ds .dropdown-button:hover,
+.ds .dropdown-button[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 var(--ds-edge) var(--ds-border);
+}
+.ds .dropdown-expand {
+  display: inline-flex;
+  transition: transform var(--ds-duration) ease-out;
+}
+.ds .dropdown-button[aria-expanded='true'] .dropdown-expand {
+  transform: rotate(180deg);
+}
+.ds .dropdown-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--ds-space-4));
+  inset-inline-end: 0;
+  z-index: 2;
+  min-inline-size: min(11rem, calc(100vw - 2 * var(--ds-space-16)));
+  padding: var(--ds-space-4);
+  border: var(--ds-edge) solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface);
+}
+.ds fieldset.options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ds .options :is(a, label) {
+  min-height: var(--ds-target);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
   padding-inline: var(--ds-space-8);
   border-radius: var(--ds-radius);
+  white-space: nowrap;
 }
-.ds .appearance label:has(:checked) {
+.ds .options label {
+  cursor: pointer;
+}
+.ds .options :is(a[aria-current], label:has(:checked)) {
   background: var(--ds-accent-surface);
   color: var(--ds-accent);
+  text-decoration: none;
 }
-.ds .appearance input {
+.ds .options input {
   accent-color: var(--ds-accent);
   width: 1rem;
   height: 1rem;
+  margin: 0;
   cursor: pointer;
 }
-.ds .appearance label:has(:focus-visible) {
+.ds .options label:has(:focus-visible) {
   outline: var(--ds-outline);
-  outline-offset: var(--ds-offset);
+  outline-offset: calc(-1 * var(--ds-offset));
 }
-.ds .appearance small {
+.ds .options small {
   font: var(--ds-font-caption);
+}
+.ds .appearance.inline .options {
+  display: flex;
+  flex-wrap: wrap;
+}
+@media (scripting: enabled) {
+  .ds .dropdown:not([data-open]) > .dropdown-panel {
+    display: none;
+  }
+}
+/* Without JavaScript the button cannot open its panel: show the options inline instead. */
+@media (scripting: none) {
+  .ds .dropdown-button {
+    display: none;
+  }
+  .ds .dropdown-panel {
+    position: static;
+    border: 0;
+    padding: 0;
+    background: none;
+  }
+  .ds .languages {
+    display: flex;
+    gap: var(--ds-space-12);
+  }
 }
 .ds .index [aria-current] {
   text-decoration: underline 2px;
@@ -393,17 +470,6 @@
 .ds :is(#main, #top):focus-visible {
   outline-offset: -3px;
 }
-/* 1,200–1,439 px: keep the masthead on one row with the owner's full name. Tighter gaps, and the
-   language group drops its decorative icon; its text stays visible. */
-@media (75rem <= width < 90rem) {
-  .ds .index,
-  .ds nav {
-    gap: var(--ds-space-16);
-  }
-  .ds .languages .icon {
-    display: none;
-  }
-}
 @media (width < 75rem) {
   .ds .masthead {
     gap: var(--ds-space-8);
@@ -426,13 +492,14 @@
     margin: 0;
     gap: var(--ds-space-8) var(--ds-space-16);
   }
-  .ds .languages {
-    border-block: var(--ds-edge) solid var(--ds-rule);
-    width: 100%;
-    padding-block: var(--ds-space-8);
+  /* In the compact menu the preferences share one row below a rule; panels open from the start. */
+  .ds .preferences {
+    align-self: stretch;
+    border-block-start: var(--ds-edge) solid var(--ds-rule);
+    padding-block-start: var(--ds-space-8);
   }
-  .ds .appearance {
-    row-gap: var(--ds-space-8);
+  .ds .dropdown-panel {
+    inset-inline: 0 auto;
   }
 }
 @media (width < 75rem) and (scripting: enabled) {
@@ -794,8 +861,7 @@
 .ds .has-tip > .tip:hover {
   display: block;
 }
-.ds .has-tip[data-tip-off] > .tip,
-.ds [data-tip-off] > .has-tip > .tip {
+.ds .has-tip[data-tip-off] > .tip {
   display: none;
 }
 .ds .action[data-icon-only] {
@@ -834,24 +900,10 @@
   }
 }
 
-/* Wide masthead: the appearance options are icons with tooltips; the compact menu keeps text. */
 @media (width >= 75rem) {
   /* Horizontal nav links read clearly as text; their icons appear in the compact menu list. */
   .ds nav .icon {
     display: none;
-  }
-  .ds .appearance .mode-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-@media (width < 75rem) {
-  .ds .appearance .tip {
-    display: none !important;
   }
 }
 

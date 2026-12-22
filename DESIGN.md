@@ -34,8 +34,9 @@ labels; a fine rule and the heading mark each one. Leave the far margin empty.
 Use this copy only in the development specimen. The masthead names the document.
 The current section has a persistent underline. A change of language keeps the
 reader at the equivalent section, even when the heading gains a line. Show the
-current language by its own name and the selected appearance in the active
-language. New visitors start in English and follow their device's appearance.
+current language as its code (EN, VI) on a compact dropdown that lists each
+language by its own name, and the selected appearance, in the active language, on
+a second dropdown. New visitors start in English and follow their device's appearance.
 
 ## Type
 
@@ -114,7 +115,7 @@ panels out of the shell.
 | ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
 | Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                         |
 | Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state |
-| Appearance choice                   | Text with border                  | Accent emphasis and border            | Check mark and selected name in accent                       |
+| Language and appearance dropdown    | Icon, value and chevron           | 1 px inset ring in the border colour  | Open: ring stays, chevron turns; current option tinted accent |
 | Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                           |
 | Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                          |
 | Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                            |
@@ -133,9 +134,18 @@ forced-color cues. Use text or shape alongside color for every state.
 - **Measure** — Keep the shell within 1,152 px. Allow 16–48 px side gutters and
   aim for 64 characters per line of body text where space permits. Yield the
   margin column before narrowing the reading column.
-- **Masthead** — Align identity left, navigation across the middle and language
-  and appearance at the end. When that row no longer fits, keep identity and a
-  labeled menu button. Expand links and preferences in the document flow.
+- **Masthead** — Align identity left, navigation across the middle and the
+  language and appearance dropdowns at the end. When that row no longer fits,
+  keep identity and a labeled menu button. Expand links and preferences in the
+  document flow; the two dropdowns share one row below a rule.
+- **Dropdowns** — A button names its purpose and current value ("Language:
+  English, EN"; "Appearance: Light") and states whether it is expanded. Its panel
+  sits on the surface colour with a 1 px border and the 4 px radius, and no shadow.
+  Enter or Space opens it; Escape closes it and returns focus to the button; a
+  press outside or focus moving out closes it, so only one is open at a time. A
+  pointer choice closes the panel; keyboard choices keep it open. Without
+  JavaScript the options show inline. The palette specimen keeps its appearance
+  options inline, because they belong to the content there.
   Long labels may wrap. Keep the header and footer in normal reading order.
 - **Controls** — Use a 1 px edge where needed, a 4 px corner radius and at least
   44 × 44 px for standalone targets. Show a 2 px focus outline with 3 px of
@@ -213,11 +223,10 @@ check the wide layout for heading wrap and line length.
   - never holds the only copy of information.
 
 - **Placement** — Primary navigation links show text only in the wide masthead, which keeps
-  it on one row. The compact menu list shows their icons. The Contact action, the language
-  group and the menu button keep their icons at every width.
-  - With "Nguyễn Nam Khánh" in the masthead, the row fits from 1,200 px. Between 1,200 and
-    1,439 px the masthead gaps tighten to 16 px and the language group drops its decorative icon;
-    its text stays visible.
+  it on one row. The compact menu list shows their icons. The Contact action, both dropdowns
+  and the menu button keep their icons at every width.
+  - With "Nguyễn Nam Khánh" in the masthead, the row fits from 1,200 px with standard gaps:
+    the two dropdowns take a fraction of the inline rows' width.
   - The full lockup is served at `/brand/lockup.png` and `/brand/lockup-dark.png`, which the
     preview page uses as its specimen.
 
@@ -226,7 +235,8 @@ check the wide layout for heading wrap and line length.
 | Where                        | Before (en / vi)                                                        | After                                                                                                                       |
 | ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                              | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
-| Wide masthead                | "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối" beside each radio | Monitor, sun and moon icons. The text stays as each radio's name and tooltip; the compact menu shows it                     |
+| Masthead language            | Links "English" and "Tiếng Việt" side by side                           | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                               |
+| Masthead appearance           | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối"      | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
 | Project and experience lists | "Technologies: …" / "Công nghệ: …"                                      | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
 
 ### Icon inventory
@@ -242,9 +252,10 @@ check the wide layout for heading wrap and line length.
 | `Menu`           | `menu`                     | visible   | `ds.menu`                 |
 | `Close`          | `x`                        | visible   | `ds.menu`                 |
 | `Language`       | `languages`                | visible   | `ds.language`             |
-| `ThemeLight`     | `sun`                      | icon-only | `ds.light`                |
-| `ThemeDark`      | `moon`                     | icon-only | `ds.dark`                 |
-| `ThemeSystem`    | `monitor`                  | icon-only | `ds.system`               |
+| `Expand`         | `chevron-down`             | visible   | `ds.mode`                 |
+| `ThemeLight`     | `sun`                      | visible   | `ds.light`                |
+| `ThemeDark`      | `moon`                     | visible   | `ds.dark`                 |
+| `ThemeSystem`    | `monitor`                  | visible   | `ds.system`               |
 | `ResumeView`     | `eye`                      | visible   | `portfolio.view`          |
 | `ResumeDownload` | `download`                 | visible   | `portfolio.download`      |
 | `Copy`           | `copy`                     | icon-only | `portfolio.copy`          |

@@ -15,8 +15,10 @@ test('navigation, controls and the contact action carry their icons', async ({ p
     await expect(icon(header.getByRole('link', { name, exact: true }).first())).toHaveCount(1);
   // Wide nav links show text only; the compact menu list shows their icons.
   await expect(header.locator('nav svg.icon:visible')).toHaveCount(0);
-  await expect(icon(header.locator('.languages'))).toHaveCount(1);
-  await expect(icon(header.locator('.appearance'))).toHaveCount(3);
+  // Each dropdown button: its icon and the chevron; the appearance panel: one icon per mode.
+  await expect(icon(header.locator('.dropdown.language > .dropdown-button'))).toHaveCount(2);
+  await expect(icon(header.locator('.dropdown.appearance > .dropdown-button'))).toHaveCount(2);
+  await expect(icon(header.locator('.dropdown.appearance .options'))).toHaveCount(3);
   for (const svg of await page.locator('svg.icon').all()) {
     await expect(svg).toHaveAttribute('aria-hidden', 'true');
     await expect(svg).toHaveAttribute('focusable', 'false');
@@ -97,29 +99,77 @@ test('the not-found page marks its status and the way home', async ({ page }) =>
   await expect(icon(page.getByRole('link', { name: 'Go to the home page' }))).toHaveCount(1);
 });
 
+// US4 (FR-016 to FR-018): compact language and appearance dropdowns.
 for (const lang of ['en', 'vi'])
-  test(`the wide masthead stays on one row, with named theme icons (${lang})`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/${lang}/about`);
-    const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
-    const header = page.locator('header');
-    const nav = await box('header nav');
-    const appearance = await box('header .appearance');
-    expect(appearance.y).toBeLessThan(nav.y + nav.height);
-    expect(nav.y).toBeLessThan(appearance.y + appearance.height);
-    const light = header.getByRole('radio', {
-      name: lang === 'en' ? 'Light' : 'Sáng',
-      exact: true,
+  for (const width of [390, 1440])
+    test(`language and appearance dropdowns at ${width} px (${lang})`, async ({ page }) => {
+      const t =
+        lang === 'en'
+          ? {
+              language: 'Language',
+              mode: 'Appearance',
+              other: 'Tiếng Việt',
+              dark: 'Dark',
+              code: 'EN',
+            }
+          : { language: 'Ngôn ngữ', mode: 'Giao diện', other: 'English', dark: 'Tối', code: 'VI' };
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/${lang}/about`);
+      const header = page.locator('header');
+      const menu = header.locator('button.menu');
+      if (await menu.isVisible()) await menu.click();
+      const language = header.getByRole('button', { name: new RegExp('^' + t.language) });
+      const appearance = header.getByRole('button', { name: new RegExp('^' + t.mode) });
+      // Named with purpose and current value, collapsed until opened.
+      await expect(language).toHaveAccessibleName(new RegExp(`^${t.language}: .+, ${t.code}$`));
+      await expect(language).toHaveAttribute('aria-expanded', 'false');
+      await expect(appearance).toHaveAccessibleName(new RegExp(`^${t.mode}: `));
+
+      // Keyboard: Enter opens, Tab reaches the options, Escape closes and restores focus.
+      await language.focus();
+      await page.keyboard.press('Enter');
+      await expect(language).toHaveAttribute('aria-expanded', 'true');
+      await expect(header.getByRole('link', { name: t.other })).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(header.locator('.languages a').first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(language).toHaveAttribute('aria-expanded', 'false');
+      await expect(language).toBeFocused();
+      if (width < 1200) await expect(menu).toHaveAttribute('aria-expanded', 'true');
+
+      // One open at a time; a pointer press outside closes.
+      await language.click();
+      await appearance.click();
+      await expect(language).toHaveAttribute('aria-expanded', 'false');
+      await expect(appearance).toHaveAttribute('aria-expanded', 'true');
+      await page.mouse.click(5, 880);
+      await expect(appearance).toHaveAttribute('aria-expanded', 'false');
+
+      // Keyboard choice keeps the panel open; a pointer choice closes it and returns focus.
+      await appearance.click();
+      await header.getByRole('radio', { name: t.dark, exact: true }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+      await expect(appearance).toHaveAttribute('aria-expanded', 'false');
+      await expect(appearance).toBeFocused();
+      await expect(appearance).toContainText(t.dark);
+      // Focus moving out closes it.
+      await appearance.click();
+      await page.keyboard.press('Shift+Tab');
+      await expect(appearance).toHaveAttribute('aria-expanded', 'false');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+      await checkAxe(page);
     });
-    await expect(light).toBeVisible();
-    const tip = header.locator('.appearance .has-tip').nth(1).locator('.tip');
-    await expect(tip).toBeHidden();
-    await light.hover();
-    await expect(tip).toBeVisible();
-    await light.focus();
-    await page.keyboard.press('Escape');
-    await expect(tip).toBeHidden();
-  });
+
+test('language links work without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/en/about');
+  const link = page.locator('header').getByRole('link', { name: 'Tiếng Việt' });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/vi\/about$/);
+  await context.close();
+});
 
 for (const lang of ['en', 'vi'])
   for (const width of [1200, 1280, 1439])
@@ -139,7 +189,7 @@ for (const lang of ['en', 'vi'])
         );
       expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(12);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
-      await expect(
-        page.getByRole('group', { name: lang === 'en' ? 'Language' : 'Ngôn ngữ' }),
-      ).toContainText(lang === 'en' ? 'English' : 'Tiếng Việt');
+      await expect(page.locator('header .dropdown.language > .dropdown-button')).toContainText(
+        lang.toUpperCase(),
+      );
     });

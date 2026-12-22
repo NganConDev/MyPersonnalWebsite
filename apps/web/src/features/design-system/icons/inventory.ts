@@ -10,10 +10,9 @@ export type Concept = {
 };
 
 /**
- * FR-008: the only concepts that may appear without visible text. Theme options are icon-only
- * in the wide masthead; the compact menu shows their text.
+ * FR-008: the only concepts that may appear without visible text.
  */
-export const iconOnly: string[] = ['Copy', 'ThemeLight', 'ThemeDark', 'ThemeSystem'];
+export const iconOnly: string[] = ['Copy'];
 
 export const inventory = {
   Home: { lucide: 'house', label: 'visible', labelKey: 'portfolio.homeTitle' },
@@ -25,9 +24,10 @@ export const inventory = {
   Menu: { lucide: 'menu', label: 'visible', labelKey: 'ds.menu' },
   Close: { lucide: 'x', label: 'visible', labelKey: 'ds.menu' },
   Language: { lucide: 'languages', label: 'visible', labelKey: 'ds.language' },
-  ThemeLight: { lucide: 'sun', label: 'icon-only', labelKey: 'ds.light' },
-  ThemeDark: { lucide: 'moon', label: 'icon-only', labelKey: 'ds.dark' },
-  ThemeSystem: { lucide: 'monitor', label: 'icon-only', labelKey: 'ds.system' },
+  Expand: { lucide: 'chevron-down', label: 'visible', labelKey: 'ds.mode' },
+  ThemeLight: { lucide: 'sun', label: 'visible', labelKey: 'ds.light' },
+  ThemeDark: { lucide: 'moon', label: 'visible', labelKey: 'ds.dark' },
+  ThemeSystem: { lucide: 'monitor', label: 'visible', labelKey: 'ds.system' },
   ResumeView: { lucide: 'eye', label: 'visible', labelKey: 'portfolio.view' },
   ResumeDownload: { lucide: 'download', label: 'visible', labelKey: 'portfolio.download' },
   Copy: { lucide: 'copy', label: 'icon-only', labelKey: 'portfolio.copy' },

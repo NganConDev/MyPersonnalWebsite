@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { isProd } from './support.ts';
+import { isProd, openDropdown } from './support.ts';
 const paths = ['/dev/design-system', '/en/dev/design-system', '/vi/dev/design-system'];
 test('preview eligibility and prefetch gates', async ({ request, baseURL }) => {
   const dev = !isProd(baseURL) && (process.env.APP_ENV ?? 'development') === 'development';
@@ -143,6 +143,7 @@ test('preference cookies are validated, scoped and renewed', async ({ page, cont
     (await context.cookies()).find((c) => c.name === name && c.value !== 'evil');
   const year = 365 * 24 * 3600;
   const header = page.locator('header');
+  await openDropdown(header, 'appearance');
   await header.getByRole('radio', { name: 'Dark', exact: true }).check();
   await expect.poll(async () => (await read('ds_appearance'))?.value).toBe('dark');
   const first = (await read('ds_appearance'))!;
@@ -150,10 +151,12 @@ test('preference cookies are validated, scoped and renewed', async ({ page, cont
   expect(first.expires - Date.now() / 1000).toBeGreaterThan(year - 60);
   expect(first.expires - Date.now() / 1000).toBeLessThanOrEqual(year + 1);
   await page.waitForTimeout(1100);
+  await openDropdown(header, 'appearance');
   await header.getByRole('radio', { name: 'Light', exact: true }).check();
   await expect.poll(async () => (await read('ds_appearance'))?.value).toBe('light');
   expect((await read('ds_appearance'))!.expires).toBeGreaterThan(first.expires);
 
+  await openDropdown(header, 'language');
   await header.getByRole('link', { name: 'Tiếng Việt' }).click();
   await expect(page).toHaveURL(/\/vi\/dev\/design-system/);
   const language = (await read('ds_language'))!;

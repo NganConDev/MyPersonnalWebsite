@@ -29,16 +29,24 @@ async fn unknown_user_and_wrong_password_take_comparable_time(admin: PgPool) {
         let kind = i % 2;
         // A fresh source each time and no account gap: only the credential path is measured.
         sqlx::query!("UPDATE owner SET failed_attempts = 0, next_attempt_at = NULL")
-            .execute(&admin).await.unwrap();
+            .execute(&admin)
+            .await
+            .unwrap();
         let mut b = Browser::new(pool.clone(), &format!("10.{}.{}.1:5000", i / 250, i % 250));
         let token = b.csrf().await;
         let username = if kind == 0 { "nobody.here" } else { USERNAME };
         let body = serde_json::json!({ "username": username, "password": "wrong-password-123" });
         let before = VERIFICATIONS.load(Ordering::SeqCst);
         let start = Instant::now();
-        let r = b.request("POST", "/auth/sign-in", Some(body), Some(&token)).await;
+        let r = b
+            .request("POST", "/auth/sign-in", Some(body), Some(&token))
+            .await;
         timings[kind].push(start.elapsed());
-        assert_eq!(VERIFICATIONS.load(Ordering::SeqCst) - before, 1, "exactly one Argon2 verification");
+        assert_eq!(
+            VERIFICATIONS.load(Ordering::SeqCst) - before,
+            1,
+            "exactly one Argon2 verification"
+        );
         assert_eq!(r.status, StatusCode::UNAUTHORIZED);
         let generic = r.generic().to_string();
         match &bodies[kind] {
@@ -46,11 +54,21 @@ async fn unknown_user_and_wrong_password_take_comparable_time(admin: PgPool) {
             Some(first) => assert_eq!(first, &generic),
         }
     }
-    assert_eq!(bodies[0], bodies[1], "byte-identical bodies (without the request id)");
+    assert_eq!(
+        bodies[0], bodies[1],
+        "byte-identical bodies (without the request id)"
+    );
     let unknown = median(std::mem::take(&mut timings[0]));
     let wrong = median(std::mem::take(&mut timings[1]));
-    let (lo, hi) = if unknown < wrong { (unknown, wrong) } else { (wrong, unknown) };
+    let (lo, hi) = if unknown < wrong {
+        (unknown, wrong)
+    } else {
+        (wrong, unknown)
+    };
     let ratio = hi.as_secs_f64() / lo.as_secs_f64();
     eprintln!("median unknown user {unknown:?}, wrong password {wrong:?}, ratio {ratio:.3}");
-    assert!(ratio <= 1.20, "medians differ by more than 20%: {unknown:?} vs {wrong:?}");
+    assert!(
+        ratio <= 1.20,
+        "medians differ by more than 20%: {unknown:?} vs {wrong:?}"
+    );
 }

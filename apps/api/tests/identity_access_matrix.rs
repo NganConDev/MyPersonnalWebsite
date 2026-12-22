@@ -20,7 +20,13 @@ enum Cred {
     Full,
     Recent,
 }
-const ALL: [Cred; 5] = [Cred::None, Cred::Challenge, Cred::Enrollment, Cred::Full, Cred::Recent];
+const ALL: [Cred; 5] = [
+    Cred::None,
+    Cred::Challenge,
+    Cred::Enrollment,
+    Cred::Full,
+    Cred::Recent,
+];
 
 /// contracts/auth-api.md § Endpoints: which credentials each route accepts.
 fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
@@ -41,7 +47,10 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("post", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
         // Allowed means "not refused": with no pending secret it answers 404, never a denial.
         (("get", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
-        (("post", "/auth/totp/enrollment/verify"), &[Enrollment, Recent][..]),
+        (
+            ("post", "/auth/totp/enrollment/verify"),
+            &[Enrollment, Recent][..],
+        ),
         (("get", "/owner/sessions"), full),
         // Allowed means "not refused": an unknown id answers 404, never a denial.
         (("delete", "/owner/sessions/{id}"), full),
@@ -58,7 +67,13 @@ fn body_for(path: &str) -> Option<Value> {
 }
 
 /// A browser holding exactly one credential, and the CSRF token that goes with it.
-async fn holder(pool: &PgPool, admin: &PgPool, cred: Cred, owner: uuid::Uuid, n: usize) -> (Browser, Option<String>) {
+async fn holder(
+    pool: &PgPool,
+    admin: &PgPool,
+    cred: Cred,
+    owner: uuid::Uuid,
+    n: usize,
+) -> (Browser, Option<String>) {
     let mut b = Browser::new(pool.clone(), &format!("192.0.2.{}:4000", 10 + n));
     let csrf = match cred {
         Cred::None => None,
@@ -69,13 +84,25 @@ async fn holder(pool: &PgPool, admin: &PgPool, cred: Cred, owner: uuid::Uuid, n:
             Some(r.json()["csrfToken"].as_str().unwrap().to_owned())
         }
         Cred::Enrollment | Cred::Full | Cred::Recent => {
-            let level = if cred == Cred::Enrollment { Level::Enrollment } else { Level::Full };
-            let s = sessions::create(pool, owner, level, "192.0.2.1", "Test").await.unwrap();
+            let level = if cred == Cred::Enrollment {
+                Level::Enrollment
+            } else {
+                Level::Full
+            };
+            let s = sessions::create(pool, owner, level, "192.0.2.1", "Test")
+                .await
+                .unwrap();
             if cred == Cred::Recent {
-                sqlx::query!("UPDATE sessions SET reauthenticated_at = now() WHERE id = $1", s.id)
-                    .execute(admin).await.unwrap();
+                sqlx::query!(
+                    "UPDATE sessions SET reauthenticated_at = now() WHERE id = $1",
+                    s.id
+                )
+                .execute(admin)
+                .await
+                .unwrap();
             }
-            b.jar.insert("nnk_session".into(), s.token.expose().to_owned());
+            b.jar
+                .insert("nnk_session".into(), s.token.expose().to_owned());
             Some(sessions::csrf_token(s.token.expose()))
         }
     };
@@ -102,7 +129,10 @@ async fn every_route_is_allowed_only_at_its_contract_level(admin: PgPool) {
     }
     let contract = contract();
     for (m, p) in &documented {
-        assert!(contract.contains_key(&(m.as_str(), p.as_str())), "no contract level for {m} {p}");
+        assert!(
+            contract.contains_key(&(m.as_str(), p.as_str())),
+            "no contract level for {m} {p}"
+        );
     }
 
     let mut n = 0;
@@ -110,19 +140,44 @@ async fn every_route_is_allowed_only_at_its_contract_level(admin: PgPool) {
         for cred in ALL {
             n += 1;
             // Keep throttles out of the way: this test is about access levels only.
-            sqlx::query!("UPDATE owner SET failed_attempts = 0, next_attempt_at = NULL").execute(&admin).await.unwrap();
-            sqlx::query!("DELETE FROM auth_throttle").execute(&admin).await.unwrap();
+            sqlx::query!("UPDATE owner SET failed_attempts = 0, next_attempt_at = NULL")
+                .execute(&admin)
+                .await
+                .unwrap();
+            sqlx::query!("DELETE FROM auth_throttle")
+                .execute(&admin)
+                .await
+                .unwrap();
             let (mut b, csrf) = holder(&pool, &admin, cred, owner, n).await;
-            let csrf = if *path == "/auth/sign-in" { Some(b.csrf().await) } else { csrf };
-            let before = sqlx::query_scalar!(r#"SELECT COALESCE(sum(attempts), 0)::int AS "n!" FROM auth_challenges"#)
-                .fetch_one(&admin).await.unwrap();
+            let csrf = if *path == "/auth/sign-in" {
+                Some(b.csrf().await)
+            } else {
+                csrf
+            };
+            let before = sqlx::query_scalar!(
+                r#"SELECT COALESCE(sum(attempts), 0)::int AS "n!" FROM auth_challenges"#
+            )
+            .fetch_one(&admin)
+            .await
+            .unwrap();
             let target = path.replace("{id}", &uuid::Uuid::new_v4().to_string());
-            let r = b.request(&method.to_uppercase(), &target, body_for(path), csrf.as_deref()).await;
+            let r = b
+                .request(
+                    &method.to_uppercase(),
+                    &target,
+                    body_for(path),
+                    csrf.as_deref(),
+                )
+                .await;
             let kind = r.json()["type"].as_str().unwrap_or("").to_owned();
             let granted = if *path == "/auth/second-factor" {
                 // Refusals are deliberately identical here; access shows as a spent attempt.
-                let after = sqlx::query_scalar!(r#"SELECT COALESCE(sum(attempts), 0)::int AS "n!" FROM auth_challenges"#)
-                    .fetch_one(&admin).await.unwrap();
+                let after = sqlx::query_scalar!(
+                    r#"SELECT COALESCE(sum(attempts), 0)::int AS "n!" FROM auth_challenges"#
+                )
+                .fetch_one(&admin)
+                .await
+                .unwrap();
                 after > before
             } else {
                 !DENIALS.contains(&kind.as_str()) && r.status != StatusCode::METHOD_NOT_ALLOWED

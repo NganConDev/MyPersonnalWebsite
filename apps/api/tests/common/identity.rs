@@ -113,7 +113,9 @@ impl Browser {
         body: Option<Value>,
         csrf: Option<&str>,
     ) -> Reply {
-        let mut b = Request::builder().method(method).uri(format!("/api/v1{path}"));
+        let mut b = Request::builder()
+            .method(method)
+            .uri(format!("/api/v1{path}"));
         if !self.jar.is_empty() {
             let cookie = self
                 .jar
@@ -167,12 +169,14 @@ impl Browser {
     pub async fn sign_in(&mut self, username: &str, password: &str) -> Reply {
         let token = self.csrf().await;
         let body = serde_json::json!({ "username": username, "password": password });
-        self.request("POST", "/auth/sign-in", Some(body), Some(&token)).await
+        self.request("POST", "/auth/sign-in", Some(body), Some(&token))
+            .await
     }
 
     pub async fn second_factor(&mut self, code: &str, csrf: &str) -> Reply {
         let body = serde_json::json!({ "code": code });
-        self.request("POST", "/auth/second-factor", Some(body), Some(csrf)).await
+        self.request("POST", "/auth/second-factor", Some(body), Some(csrf))
+            .await
     }
 
     /// Password then code; returns the session's CSRF token.

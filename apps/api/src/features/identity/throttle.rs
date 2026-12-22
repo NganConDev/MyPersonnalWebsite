@@ -58,7 +58,10 @@ fn micros(d: Duration) -> sqlx::postgres::types::PgInterval {
 pub enum Source {
     Allowed,
     /// Over the limit; `first` is the first refusal in this window (one event per window).
-    Limited { retry_after: Duration, first: bool },
+    Limited {
+        retry_after: Duration,
+        first: bool,
+    },
 }
 
 /// Reserves one attempt for `key` (`src:<address>`) in one upsert, before anything else is

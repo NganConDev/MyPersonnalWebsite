@@ -84,7 +84,11 @@ async fn serve() -> ExitCode {
     ));
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
-    let retention = match config.retention_database_url.as_ref().map(|u| u.expose().parse()) {
+    let retention = match config
+        .retention_database_url
+        .as_ref()
+        .map(|u| u.expose().parse())
+    {
         None => None,
         Some(Ok(options)) => Some(options),
         Some(Err(_)) => {
@@ -92,7 +96,8 @@ async fn serve() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let cleanup = api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
+    let cleanup =
+        api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;

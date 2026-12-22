@@ -317,10 +317,7 @@ pub async fn store_pending<'e>(
 
 /// Promotes the pending secret: the old verified one is deleted and the pending one verified,
 /// in the caller's transaction. False if no pending secret is left.
-pub async fn promote(
-    tx: &mut sqlx::PgConnection,
-    owner_id: Uuid,
-) -> Result<bool, sqlx::Error> {
+pub async fn promote(tx: &mut sqlx::PgConnection, owner_id: Uuid) -> Result<bool, sqlx::Error> {
     sqlx::query!(
         "DELETE FROM owner_totp WHERE owner_id = $1 AND state = 'verified'",
         owner_id

@@ -87,9 +87,7 @@ fn csrf_raw(raw_token: &str) -> [u8; 32] {
 }
 
 /// DM `sessions.level`.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, sqlx::Type, utoipa::ToSchema,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, sqlx::Type, utoipa::ToSchema)]
 #[sqlx(type_name = "session_level", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum Level {
@@ -276,10 +274,7 @@ pub struct Summary {
 
 /// The owner's live sessions: not revoked and within both expiries, `current` first, then the
 /// most recently seen. Rotation keeps `created_at`, so it is when the owner signed in.
-pub async fn list(
-    pool: &sqlx::PgPool,
-    current: uuid::Uuid,
-) -> Result<Vec<Summary>, sqlx::Error> {
+pub async fn list(pool: &sqlx::PgPool, current: uuid::Uuid) -> Result<Vec<Summary>, sqlx::Error> {
     sqlx::query_as!(
         Summary,
         r#"SELECT id, browser, source, created_at, last_seen_at
@@ -449,9 +444,15 @@ mod tests {
         assert_eq!(csrf, csrf_token(t.expose()));
         assert_ne!(csrf, t.expose());
         assert!(matches(&csrf_hash(t.expose()), &csrf));
-        assert!(!matches(&csrf_hash(t.expose()), t.expose()), "the cookie token is not the CSRF token");
+        assert!(
+            !matches(&csrf_hash(t.expose()), t.expose()),
+            "the cookie token is not the CSRF token"
+        );
         let other = NewToken::generate().unwrap();
-        assert!(!matches(&csrf_hash(t.expose()), &csrf_token(other.expose())));
+        assert!(!matches(
+            &csrf_hash(t.expose()),
+            &csrf_token(other.expose())
+        ));
     }
 
     #[test]

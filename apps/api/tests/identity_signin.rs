@@ -33,17 +33,25 @@ async fn every_failure_returns_the_same_401(admin: PgPool) {
         let admin = admin2.clone();
         async move {
             sqlx::query!("UPDATE owner SET failed_attempts = 0, next_attempt_at = NULL")
-                .execute(&admin).await.unwrap();
+                .execute(&admin)
+                .await
+                .unwrap();
         }
     };
 
     refusals.push(("unknown user", b.sign_in("nobody", PASSWORD).await));
     reset().await;
-    refusals.push(("wrong password", b.sign_in(USERNAME, "wrong-password-123").await));
+    refusals.push((
+        "wrong password",
+        b.sign_in(USERNAME, "wrong-password-123").await,
+    ));
     reset().await;
     refusals.push(("malformed user", b.sign_in("NO SPACES!", PASSWORD).await));
     reset().await;
-    refusals.push(("over-long password", b.sign_in(USERNAME, &"p".repeat(200)).await));
+    refusals.push((
+        "over-long password",
+        b.sign_in(USERNAME, &"p".repeat(200)).await,
+    ));
     reset().await;
 
     let csrf = challenge(&mut b).await;
@@ -56,7 +64,10 @@ async fn every_failure_returns_the_same_401(admin: PgPool) {
     let mut b2 = Browser::new(pool.clone(), "203.0.113.10:4000");
     let csrf2 = challenge(&mut b2).await;
     let now_code = code(0);
-    assert_eq!(b2.second_factor(&now_code, &csrf2).await.status, StatusCode::OK);
+    assert_eq!(
+        b2.second_factor(&now_code, &csrf2).await.status,
+        StatusCode::OK
+    );
     let mut b3 = Browser::new(pool.clone(), "203.0.113.11:4000");
     let csrf3 = challenge(&mut b3).await;
     refusals.push(("reused code", b3.second_factor(&now_code, &csrf3).await));
@@ -65,7 +76,10 @@ async fn every_failure_returns_the_same_401(admin: PgPool) {
     let csrf4 = challenge(&mut b3).await;
     sqlx::query!("UPDATE auth_challenges SET expires_at = now() - interval '1 second' WHERE consumed_at IS NULL")
         .execute(&admin).await.unwrap();
-    refusals.push(("expired challenge", b3.second_factor(&code(0), &csrf4).await));
+    refusals.push((
+        "expired challenge",
+        b3.second_factor(&code(0), &csrf4).await,
+    ));
 
     let expected = json!({
         "type": "about:blank#auth-failed", "title": "Authentication failed", "status": 401,
@@ -74,7 +88,10 @@ async fn every_failure_returns_the_same_401(admin: PgPool) {
     for (what, r) in refusals {
         assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{what}: {}", r.text);
         assert_eq!(r.generic(), expected, "{what}");
-        assert!(r.set_cookies().iter().all(|c| !c.contains("nnk_session=")), "{what}: no session");
+        assert!(
+            r.set_cookies().iter().all(|c| !c.contains("nnk_session=")),
+            "{what}: no session"
+        );
     }
 }
 
@@ -87,7 +104,10 @@ async fn password_and_code_give_a_full_session_and_consume_the_challenge(admin: 
     let r = b.second_factor(&code(0), &csrf).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
     assert_eq!(r.json(), json!({ "next": "workspace" }));
-    assert!(!b.jar.contains_key("nnk_challenge"), "the challenge cookie is cleared");
+    assert!(
+        !b.jar.contains_key("nnk_challenge"),
+        "the challenge cookie is cleared"
+    );
     let token = b.jar["nnk_session"].clone();
     assert_ne!(token, challenge_cookie, "a new token, not the challenge's");
 
@@ -96,13 +116,19 @@ async fn password_and_code_give_a_full_session_and_consume_the_challenge(admin: 
     assert_eq!(s.json()["level"], "full");
     assert_eq!(s.json()["username"], USERNAME);
 
-    let consumed = sqlx::query_scalar!(r#"SELECT consumed_at IS NOT NULL AS "c!" FROM auth_challenges"#)
-        .fetch_one(&admin).await.unwrap();
+    let consumed =
+        sqlx::query_scalar!(r#"SELECT consumed_at IS NOT NULL AS "c!" FROM auth_challenges"#)
+            .fetch_one(&admin)
+            .await
+            .unwrap();
     assert!(consumed);
 
     // The consumed challenge cannot be used again.
     b.jar.insert("nnk_challenge".into(), challenge_cookie);
-    assert_eq!(b.second_factor(&code(1), &csrf).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        b.second_factor(&code(1), &csrf).await.status,
+        StatusCode::UNAUTHORIZED
+    );
 
     let events = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM security_events WHERE event_type = 'sign_in_succeeded' AND source = '203.0.113.9'"#
@@ -116,15 +142,29 @@ async fn a_sixth_attempt_on_a_challenge_is_refused(admin: PgPool) {
     let csrf = challenge(&mut b).await;
     let wrong = wrong_code();
     for _ in 0..5 {
-        assert_eq!(b.second_factor(&wrong, &csrf).await.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            b.second_factor(&wrong, &csrf).await.status,
+            StatusCode::UNAUTHORIZED
+        );
         // Keep the account gap out of the way: this test is about the challenge.
-        sqlx::query!("UPDATE owner SET next_attempt_at = NULL").execute(&admin).await.unwrap();
+        sqlx::query!("UPDATE owner SET next_attempt_at = NULL")
+            .execute(&admin)
+            .await
+            .unwrap();
     }
     let r = b.second_factor(&code(0), &csrf).await;
-    assert_eq!(r.status, StatusCode::UNAUTHORIZED, "burned after 5: {}", r.text);
+    assert_eq!(
+        r.status,
+        StatusCode::UNAUTHORIZED,
+        "burned after 5: {}",
+        r.text
+    );
     let exhausted = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM security_events WHERE event_type = 'challenge_exhausted'"#
-    ).fetch_one(&admin).await.unwrap();
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
     assert_eq!(exhausted, 1);
 }
 
@@ -163,23 +203,41 @@ async fn concurrent_submissions_of_one_code_succeed_at_most_once(admin: PgPool) 
     let csrf_a = challenge(&mut a).await;
     let csrf_c = challenge(&mut c).await;
     let shared = code(0);
-    let (ra, rc) = tokio::join!(a.second_factor(&shared, &csrf_a), c.second_factor(&shared, &csrf_c));
-    let ok = [ra.status, rc.status].iter().filter(|s| **s == StatusCode::OK).count();
+    let (ra, rc) = tokio::join!(
+        a.second_factor(&shared, &csrf_a),
+        c.second_factor(&shared, &csrf_c)
+    );
+    let ok = [ra.status, rc.status]
+        .iter()
+        .filter(|s| **s == StatusCode::OK)
+        .count();
     assert_eq!(ok, 1, "{} / {}", ra.text, rc.text);
-    let step = sqlx::query_scalar!("SELECT last_used_step FROM owner_totp WHERE state = 'verified'")
-        .fetch_one(&admin).await.unwrap();
+    let step =
+        sqlx::query_scalar!("SELECT last_used_step FROM owner_totp WHERE state = 'verified'")
+            .fetch_one(&admin)
+            .await
+            .unwrap();
     assert!(step.is_some());
 }
 
 #[sqlx::test(migrations = false)]
 async fn the_challenge_view_gives_its_token_only_while_usable(admin: PgPool) {
     let (_pool, mut b) = browser(&admin, true).await;
-    assert_eq!(b.request("GET", "/auth/challenge", None, None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        b.request("GET", "/auth/challenge", None, None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
     let csrf = challenge(&mut b).await;
     let r = b.request("GET", "/auth/challenge", None, None).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json(), json!({ "csrfToken": csrf }));
     assert_eq!(r.headers["cache-control"], "no-store");
-    sqlx::query!("UPDATE auth_challenges SET attempts = 5").execute(&admin).await.unwrap();
-    assert_eq!(b.request("GET", "/auth/challenge", None, None).await.status, StatusCode::UNAUTHORIZED);
+    sqlx::query!("UPDATE auth_challenges SET attempts = 5")
+        .execute(&admin)
+        .await
+        .unwrap();
+    assert_eq!(
+        b.request("GET", "/auth/challenge", None, None).await.status,
+        StatusCode::UNAUTHORIZED
+    );
 }

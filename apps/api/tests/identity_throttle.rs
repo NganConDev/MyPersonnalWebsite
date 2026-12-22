@@ -23,11 +23,14 @@ async fn count_events(admin: &PgPool, kind: &str) -> i64 {
 async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
-    let before = api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
+    let before =
+        api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
     let mut tasks = Vec::new();
     for _ in 0..50 {
         let mut b = Browser::new(pool.clone(), "198.51.100.7:5000");
-        tasks.push(tokio::spawn(async move { b.sign_in("nobody", "wrong-password-123").await }));
+        tasks.push(tokio::spawn(async move {
+            b.sign_in("nobody", "wrong-password-123").await
+        }));
     }
     let mut limited = 0;
     for t in tasks {
@@ -40,20 +43,38 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
         }
     }
     assert!(limited >= 40, "at least 40 refused, got {limited}");
-    let attempts = sqlx::query_scalar!("SELECT attempts FROM auth_throttle WHERE scope_key = 'src:198.51.100.7'")
-        .fetch_one(&admin).await.unwrap();
+    let attempts = sqlx::query_scalar!(
+        "SELECT attempts FROM auth_throttle WHERE scope_key = 'src:198.51.100.7'"
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
     assert_eq!(attempts, 50, "every attempt was reserved first");
-    let after = api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
+    let after =
+        api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
     // Other tests in this binary may hash concurrently, so this is an upper bound only.
-    assert!(after - before <= 10 + 8, "at most 10 evaluated here: {}", after - before);
-    assert_eq!(count_events(&admin, "rate_limited").await, 1, "one event per window");
+    assert!(
+        after - before <= 10 + 8,
+        "at most 10 evaluated here: {}",
+        after - before
+    );
+    assert_eq!(
+        count_events(&admin, "rate_limited").await,
+        1,
+        "one event per window"
+    );
 
     // Another source is still evaluated once the account gap (which the failures above raised,
     // as documented) has passed; the source block itself does not reach it.
     let gap = sqlx::query_scalar!(r#"SELECT next_attempt_at > now() AS "g!" FROM owner"#)
-        .fetch_one(&admin).await.unwrap();
+        .fetch_one(&admin)
+        .await
+        .unwrap();
     assert!(gap, "the failures raised the account gap");
-    sqlx::query!("UPDATE owner SET next_attempt_at = now()").execute(&admin).await.unwrap();
+    sqlx::query!("UPDATE owner SET next_attempt_at = now()")
+        .execute(&admin)
+        .await
+        .unwrap();
     let mut other = Browser::new(pool.clone(), "198.51.100.8:5000");
     let r = other.sign_in(USERNAME, PASSWORD).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
@@ -63,43 +84,74 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
 async fn the_account_gap_is_reserved_atomically_and_returns_retry_after(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
-    sqlx::query!("UPDATE owner SET failed_attempts = 8").execute(&admin).await.unwrap();
+    sqlx::query!("UPDATE owner SET failed_attempts = 8")
+        .execute(&admin)
+        .await
+        .unwrap();
     // Gap after 8 failures: 8 s. Concurrent attempts from different sources: one goes ahead.
     let mut tasks = Vec::new();
     for i in 0..5 {
         let mut b = Browser::new(pool.clone(), &format!("198.51.100.{}:5000", 20 + i));
-        tasks.push(tokio::spawn(async move { b.sign_in(USERNAME, "wrong-password-123").await }));
+        tasks.push(tokio::spawn(async move {
+            b.sign_in(USERNAME, "wrong-password-123").await
+        }));
     }
     let mut statuses = Vec::new();
     for t in tasks {
         statuses.push(t.await.unwrap());
     }
-    let evaluated = statuses.iter().filter(|r| r.status == StatusCode::UNAUTHORIZED).count();
-    assert_eq!(evaluated, 1, "{:?}", statuses.iter().map(|r| r.status).collect::<Vec<_>>());
-    for r in statuses.iter().filter(|r| r.status == StatusCode::TOO_MANY_REQUESTS) {
+    let evaluated = statuses
+        .iter()
+        .filter(|r| r.status == StatusCode::UNAUTHORIZED)
+        .count();
+    assert_eq!(
+        evaluated,
+        1,
+        "{:?}",
+        statuses.iter().map(|r| r.status).collect::<Vec<_>>()
+    );
+    for r in statuses
+        .iter()
+        .filter(|r| r.status == StatusCode::TOO_MANY_REQUESTS)
+    {
         let secs: u64 = r.headers["retry-after"].to_str().unwrap().parse().unwrap();
         assert!((1..=60).contains(&secs), "{secs}");
     }
     // A delay is still possible for the owner, from any network: documented, not prevented.
     let mut owner = Browser::new(pool.clone(), "192.0.2.1:5000");
-    assert_eq!(owner.sign_in(USERNAME, PASSWORD).await.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        owner.sign_in(USERNAME, PASSWORD).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
 }
 
 #[sqlx::test(migrations = false)]
 async fn the_ceiling_triggers_at_100_failures_and_is_recorded(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
-    sqlx::query!("UPDATE owner SET failed_attempts = 99").execute(&admin).await.unwrap();
+    sqlx::query!("UPDATE owner SET failed_attempts = 99")
+        .execute(&admin)
+        .await
+        .unwrap();
     let mut b = Browser::new(pool.clone(), "198.51.100.30:5000");
-    assert_eq!(b.sign_in(USERNAME, "wrong-password-123").await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        b.sign_in(USERNAME, "wrong-password-123").await.status,
+        StatusCode::UNAUTHORIZED
+    );
     let row = sqlx::query!(
         r#"SELECT failed_attempts, ceiling_until > now() + interval '14 minutes' AS "paused!" FROM owner"#
     ).fetch_one(&admin).await.unwrap();
     assert!(row.paused);
-    assert_eq!(row.failed_attempts, api::features::identity::throttle::AFTER_CEILING);
+    assert_eq!(
+        row.failed_attempts,
+        api::features::identity::throttle::AFTER_CEILING
+    );
     assert_eq!(count_events(&admin, "rate_limited").await, 1);
     // During the pause even the right password is not evaluated.
-    sqlx::query!("UPDATE owner SET next_attempt_at = NULL").execute(&admin).await.unwrap();
+    sqlx::query!("UPDATE owner SET next_attempt_at = NULL")
+        .execute(&admin)
+        .await
+        .unwrap();
     let mut b = Browser::new(pool.clone(), "198.51.100.31:5000");
     let r = b.sign_in(USERNAME, PASSWORD).await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
@@ -113,7 +165,10 @@ async fn a_completed_sign_in_clears_its_source(admin: PgPool) {
     provision(&pool, true).await;
     let mut b = Browser::new(pool.clone(), "198.51.100.40:5000");
     b.sign_in_fully().await;
-    let left = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM auth_throttle"#).fetch_one(&admin).await.unwrap();
+    let left = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM auth_throttle"#)
+        .fetch_one(&admin)
+        .await
+        .unwrap();
     assert_eq!(left, 0);
 }
 
@@ -124,7 +179,14 @@ async fn hashing_never_holds_a_connection(admin: PgPool) {
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
         .acquire_timeout(Duration::from_secs(2))
-        .after_connect(|c, _| Box::pin(async move { sqlx::raw_sql("SET ROLE app_runtime").execute(c).await.map(|_| ()) }))
+        .after_connect(|c, _| {
+            Box::pin(async move {
+                sqlx::raw_sql("SET ROLE app_runtime")
+                    .execute(c)
+                    .await
+                    .map(|_| ())
+            })
+        })
         .connect_with(admin.connect_options().as_ref().clone())
         .await
         .unwrap();
@@ -146,12 +208,25 @@ async fn a_saturated_hasher_returns_503_with_retry_after(admin: PgPool) {
     let mut settings = identity();
     settings.hasher = api::features::identity::password::Hasher::new(1, Duration::from_millis(50));
     let hasher = settings.hasher.clone();
-    let app = with_peer(api::build_app(api::AppState::new(pool.clone(), settings)), "198.51.100.60:5000");
+    let app = with_peer(
+        api::build_app(api::AppState::new(pool.clone(), settings)),
+        "198.51.100.60:5000",
+    );
     // Hold the only permit.
     let (tx, rx) = std::sync::mpsc::channel::<()>();
-    let held = tokio::spawn(async move { hasher.run(move || { let _ = rx.recv(); }).await });
+    let held = tokio::spawn(async move {
+        hasher
+            .run(move || {
+                let _ = rx.recv();
+            })
+            .await
+    });
     tokio::time::sleep(Duration::from_millis(20)).await;
-    let mut b = Browser { app, jar: Default::default(), origin: Some(ORIGIN.into()) };
+    let mut b = Browser {
+        app,
+        jar: Default::default(),
+        origin: Some(ORIGIN.into()),
+    };
     let r = b.sign_in(USERNAME, PASSWORD).await;
     assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text);
     assert!(r.headers.contains_key("retry-after"));
@@ -165,14 +240,20 @@ async fn oversized_bodies_are_413_and_long_passwords_are_not_hashed(admin: PgPoo
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     let mut b = Browser::new(pool.clone(), "198.51.100.70:5000");
-    let before = api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
+    let before =
+        api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
     let token = b.csrf().await;
     let body = serde_json::json!({ "username": USERNAME, "password": "p".repeat(5 * 1024) });
-    let r = b.request("POST", "/auth/sign-in", Some(body), Some(&token)).await;
+    let r = b
+        .request("POST", "/auth/sign-in", Some(body), Some(&token))
+        .await;
     assert_eq!(r.status, StatusCode::PAYLOAD_TOO_LARGE);
     let body = serde_json::json!({ "username": USERNAME, "password": "p".repeat(10_000) });
-    let r = b.request("POST", "/auth/sign-in", Some(body), Some(&token)).await;
+    let r = b
+        .request("POST", "/auth/sign-in", Some(body), Some(&token))
+        .await;
     assert_eq!(r.status, StatusCode::PAYLOAD_TOO_LARGE);
-    let after = api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
+    let after =
+        api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
     assert_eq!(after, before, "nothing was hashed");
 }

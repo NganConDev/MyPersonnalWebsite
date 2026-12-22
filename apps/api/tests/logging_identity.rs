@@ -31,25 +31,40 @@ async fn a_full_sign_in_flow_logs_no_secret(admin: PgPool) {
     provision(&pool, true).await;
     let capture = Capture::default();
     let writer = capture.clone();
-    let subscriber = api::core::telemetry::subscriber(LogFormat::Json, "debug", move || writer.clone());
+    let subscriber =
+        api::core::telemetry::subscriber(LogFormat::Json, "debug", move || writer.clone());
     let _guard = tracing::subscriber::set_default(subscriber);
 
     let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
     let pre = b.csrf().await;
     let wrong = b.sign_in(USERNAME, "wrong-password-xyz").await;
     assert_eq!(wrong.status, StatusCode::UNAUTHORIZED);
-    sqlx::query!("UPDATE owner SET next_attempt_at = NULL").execute(&admin).await.unwrap();
+    sqlx::query!("UPDATE owner SET next_attempt_at = NULL")
+        .execute(&admin)
+        .await
+        .unwrap();
     let r = b.sign_in(USERNAME, PASSWORD).await;
     let challenge_csrf = r.json()["csrfToken"].as_str().unwrap().to_owned();
     let challenge_cookie = b.jar["nnk_challenge"].clone();
     let used_code = code(0);
-    assert_eq!(b.second_factor(&used_code, &challenge_csrf).await.status, StatusCode::OK);
+    assert_eq!(
+        b.second_factor(&used_code, &challenge_csrf).await.status,
+        StatusCode::OK
+    );
     let session_cookie = b.jar["nnk_session"].clone();
     let csrf = b.session_csrf().await;
-    assert_eq!(b.request("POST", "/auth/sign-out", None, Some(&csrf)).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        b.request("POST", "/auth/sign-out", None, Some(&csrf))
+            .await
+            .status,
+        StatusCode::NO_CONTENT
+    );
 
     let logs = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();
-    assert!(logs.contains("/api/v1/auth/sign-in"), "requests are logged: {logs}");
+    assert!(
+        logs.contains("/api/v1/auth/sign-in"),
+        "requests are logged: {logs}"
+    );
     for (what, secret) in [
         ("password", PASSWORD),
         ("wrong password", "wrong-password-xyz"),
@@ -63,6 +78,9 @@ async fn a_full_sign_in_flow_logs_no_secret(admin: PgPool) {
         assert!(!logs.contains(secret), "logs leaked the {what}");
     }
     for header in ["set-cookie", "x-csrf-token", "\"cookie\""] {
-        assert!(!logs.to_lowercase().contains(header), "logs mention {header}");
+        assert!(
+            !logs.to_lowercase().contains(header),
+            "logs mention {header}"
+        );
     }
 }

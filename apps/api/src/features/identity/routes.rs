@@ -6,10 +6,10 @@
 //! challenge) reservation, then hashing off the runtime with no connection held, then one short
 //! statement or transaction to record the result.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{AppendHeaders, IntoResponse, Response};
-use axum::Json;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -103,7 +103,10 @@ async fn reserve_account(
     state: &AppState,
     client: &Client,
 ) -> Result<Option<owner::Credentials>, ApiError> {
-    match owner::reserve(&state.pool).await.map_err(internal("account throttle"))? {
+    match owner::reserve(&state.pool)
+        .await
+        .map_err(internal("account throttle"))?
+    {
         owner::Reservation::Go(c) => Ok(c),
         owner::Reservation::Wait(wait) => {
             let retry_after_secs = throttle::retry_after_secs(wait);
@@ -117,7 +120,9 @@ async fn busy(state: &AppState, client: &Client) -> ApiError {
     let event = Event::new(EventType::HashCapacityExceeded, Outcome::Failure)
         .client(&client.source, &client.browser);
     events::record_or_log(&state.pool, &event).await;
-    ApiError::Busy { retry_after_secs: 2 }
+    ApiError::Busy {
+        retry_after_secs: 2,
+    }
 }
 
 /// A failed credential step: the account counters, the event, and the generic `401`.
@@ -162,7 +167,11 @@ async fn fail(state: &AppState, client: &Client, kind: EventType, step: Step) ->
 )]
 async fn csrf(State(state): State<AppState>) -> Result<Response, ApiError> {
     let token = NewToken::generate().map_err(|e| ApiError::internal("csrf token", e))?;
-    let cookie = sessions::set_cookie(CookieKind::Csrf, state.identity.secure_cookies, token.expose());
+    let cookie = sessions::set_cookie(
+        CookieKind::Csrf,
+        state.identity.secure_cookies,
+        token.expose(),
+    );
     let mut res = (StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response();
     res.headers_mut().insert(
         extract::X_CSRF_TOKEN,
@@ -242,7 +251,12 @@ async fn sign_in(
     let matched = account.filter(|a| wanted.as_deref() == Some(a.username.as_str()));
     let stored = matched.as_ref().map(|a| a.password_hash.clone());
     let candidate = body.password;
-    let verdict = match state.identity.hasher.verify(candidate.clone(), stored).await {
+    let verdict = match state
+        .identity
+        .hasher
+        .verify(candidate.clone(), stored)
+        .await
+    {
         Ok(v) => v,
         Err(password::Saturated) => return Err(busy(&state, &client).await),
     };
@@ -268,10 +282,18 @@ async fn sign_in(
     if !verified {
         // FR-002: no authenticator yet, so the password opens a 10-minute enrollment session.
         let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-        let issued = sessions::create(&mut *tx, owner.id, Level::Enrollment, &client.source, &client.browser)
+        let issued = sessions::create(
+            &mut *tx,
+            owner.id,
+            Level::Enrollment,
+            &client.source,
+            &client.browser,
+        )
+        .await
+        .map_err(|e| ApiError::internal("session create", e))?;
+        owner::record_success(&mut *tx)
             .await
-            .map_err(|e| ApiError::internal("session create", e))?;
-        owner::record_success(&mut *tx).await.map_err(internal("account success"))?;
+            .map_err(internal("account success"))?;
         throttle::clear_source(&mut *tx, &extract::source_key(client.ip))
             .await
             .map_err(internal("source clear"))?;
@@ -282,7 +304,9 @@ async fn sign_in(
                 step: Some(Step::SignIn),
                 ..Details::default()
             });
-        events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+        events::record(&mut *tx, &event)
+            .await
+            .map_err(internal("event"))?;
         tx.commit().await.map_err(internal("commit"))?;
         let cookie = sessions::set_cookie(CookieKind::Session, secure, issued.token.expose());
         let body = SignInResponse {
@@ -332,7 +356,10 @@ async fn challenge_view(
     let name = sessions::cookie_name(CookieKind::Challenge, state.identity.secure_cookies);
     let raw = sessions::read_cookie(&headers, name).ok_or(ApiError::Unauthenticated)?;
     let hash = sessions::hash_presented(raw).ok_or(ApiError::Unauthenticated)?;
-    match challenge::find(&state.pool, &hash).await.map_err(internal("challenge lookup"))? {
+    match challenge::find(&state.pool, &hash)
+        .await
+        .map_err(internal("challenge lookup"))?
+    {
         Some(found) if found.usable => Ok(Json(ChallengeView {
             csrf_token: sessions::csrf_token(raw),
         })),
@@ -391,8 +418,11 @@ async fn second_factor(
     JsonBody(body): JsonBody<SecondFactorRequest>,
 ) -> Result<Response, ApiError> {
     let secure = state.identity.secure_cookies;
-    let raw = sessions::read_cookie(&headers, sessions::cookie_name(CookieKind::Challenge, secure))
-        .ok_or(ApiError::AuthFailed)?;
+    let raw = sessions::read_cookie(
+        &headers,
+        sessions::cookie_name(CookieKind::Challenge, secure),
+    )
+    .ok_or(ApiError::AuthFailed)?;
     let hash = sessions::hash_presented(raw).ok_or(ApiError::AuthFailed)?;
     let Some(found) = challenge::find(&state.pool, &hash)
         .await
@@ -456,9 +486,19 @@ async fn second_factor(
             .map_err(internal("totp step"))?,
         None => false,
     };
-    if !fresh || !challenge::consume(&mut *tx, found.id).await.map_err(internal("challenge consume"))? {
+    if !fresh
+        || !challenge::consume(&mut *tx, found.id)
+            .await
+            .map_err(internal("challenge consume"))?
+    {
         tx.rollback().await.map_err(internal("rollback"))?;
-        let err = fail(&state, &client, EventType::PasswordVerifiedCodeFailed, Step::SecondFactor).await;
+        let err = fail(
+            &state,
+            &client,
+            EventType::PasswordVerifiedCodeFailed,
+            Step::SecondFactor,
+        )
+        .await;
         if attempt >= throttle::CHALLENGE_ATTEMPTS {
             let event = Event::new(EventType::ChallengeExhausted, Outcome::Failure)
                 .client(&client.source, &client.browser);
@@ -466,10 +506,18 @@ async fn second_factor(
         }
         return Err(err);
     }
-    let issued = sessions::create(&mut *tx, owner.id, Level::Full, &client.source, &client.browser)
+    let issued = sessions::create(
+        &mut *tx,
+        owner.id,
+        Level::Full,
+        &client.source,
+        &client.browser,
+    )
+    .await
+    .map_err(|e| ApiError::internal("session create", e))?;
+    owner::record_success(&mut *tx)
         .await
-        .map_err(|e| ApiError::internal("session create", e))?;
-    owner::record_success(&mut *tx).await.map_err(internal("account success"))?;
+        .map_err(internal("account success"))?;
     throttle::clear_source(&mut *tx, &extract::source_key(client.ip))
         .await
         .map_err(internal("source clear"))?;
@@ -480,11 +528,17 @@ async fn second_factor(
             step: Some(Step::SecondFactor),
             ..Details::default()
         });
-    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
 
     let cookies = AppendHeaders([
-        set_cookie(sessions::set_cookie(CookieKind::Session, secure, issued.token.expose())),
+        set_cookie(sessions::set_cookie(
+            CookieKind::Session,
+            secure,
+            issued.token.expose(),
+        )),
         set_cookie(sessions::clear_cookie(CookieKind::Challenge, secure)),
     ]);
     let body = SecondFactorResponse {
@@ -520,7 +574,9 @@ async fn sign_out(
     let event = Event::new(EventType::SignedOut, Outcome::Success)
         .session(session.live.id)
         .client(&session.client.source, &session.client.browser);
-    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
     let cookie = sessions::clear_cookie(CookieKind::Session, state.identity.secure_cookies);
     Ok((StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response())
@@ -543,7 +599,10 @@ pub struct SessionView {
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     pub absolute_expires_at: time::OffsetDateTime,
-    #[serde(with = "time::serde::rfc3339::option", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub reauthenticated_at: Option<time::OffsetDateTime>,
     /// For the page's forms (R7). Secret-bearing: only in this `no-store` body.
@@ -615,7 +674,10 @@ async fn enrollment_owner(
         .await
         .map_err(internal("totp lookup"))?;
     if verified && session.live.level == Level::Full {
-        <level::Recent as extract::Requirement>::check(&session.live, time::OffsetDateTime::now_utc())?;
+        <level::Recent as extract::Requirement>::check(
+            &session.live,
+            time::OffsetDateTime::now_utc(),
+        )?;
     }
     Ok((owner_id, verified))
 }
@@ -821,7 +883,11 @@ async fn enrollment_verify(
     let fresh = totp::use_step(&mut *tx, owner_id, totp::State::Pending, step)
         .await
         .map_err(internal("totp step"))?;
-    if !fresh || !totp::promote(&mut tx, owner_id).await.map_err(internal("totp promote"))? {
+    if !fresh
+        || !totp::promote(&mut tx, owner_id)
+            .await
+            .map_err(internal("totp promote"))?
+    {
         tx.rollback().await.map_err(internal("rollback"))?;
         return Err(ApiError::AuthFailed);
     }
@@ -864,10 +930,16 @@ async fn enrollment_verify(
             recovery_codes_remaining: Some(i64::try_from(codes.len()).unwrap_or(10)),
             ..Details::default()
         });
-    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
 
-    let cookie = sessions::set_cookie(CookieKind::Session, state.identity.secure_cookies, issued.token.expose());
+    let cookie = sessions::set_cookie(
+        CookieKind::Session,
+        state.identity.secure_cookies,
+        issued.token.expose(),
+    );
     let body = RecoveryCodes {
         recovery_codes: codes.iter().map(recovery::NewCode::display).collect(),
     };
@@ -988,7 +1060,9 @@ async fn revoke_session(
     let event = Event::new(EventType::SessionRevoked, Outcome::Success)
         .session(session.live.id)
         .client(&session.client.source, &session.client.browser);
-    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
     if id == session.live.id {
         let cookie = sessions::clear_cookie(CookieKind::Session, state.identity.secure_cookies);
@@ -1034,7 +1108,11 @@ async fn revoke_other_sessions(
             count: Some(i64::try_from(n).unwrap_or(i64::MAX)),
             ..Details::default()
         });
-    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    events::record(&mut *tx, &event)
+        .await
+        .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
-    Ok(Json(RevokedSessions { revoked_sessions: n }))
+    Ok(Json(RevokedSessions {
+        revoked_sessions: n,
+    }))
 }

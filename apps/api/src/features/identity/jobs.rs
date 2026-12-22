@@ -43,9 +43,12 @@ pub async fn run_once(
     retention: Option<&PgConnectOptions>,
 ) -> Result<Run, sqlx::Error> {
     let mut tx = runtime.begin().await?;
-    let locked = sqlx::query_scalar!(r#"SELECT pg_try_advisory_xact_lock($1) AS "locked!""#, LOCK_KEY)
-        .fetch_one(&mut *tx)
-        .await?;
+    let locked = sqlx::query_scalar!(
+        r#"SELECT pg_try_advisory_xact_lock($1) AS "locked!""#,
+        LOCK_KEY
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     if !locked {
         tx.rollback().await?;
         return Ok(Run::Skipped);
@@ -133,8 +136,13 @@ pub fn spawn(
                 _ = shutdown.wait_for(|stop| *stop) => return,
             }
             match run_once(&runtime, retention.as_ref()).await {
-                Ok(Run::Skipped) => tracing::info!("identity cleanup skipped: another instance runs it"),
-                Ok(Run::Done { sessions_deleted, events_purged }) => tracing::info!(
+                Ok(Run::Skipped) => {
+                    tracing::info!("identity cleanup skipped: another instance runs it")
+                }
+                Ok(Run::Done {
+                    sessions_deleted,
+                    events_purged,
+                }) => tracing::info!(
                     sessions_deleted,
                     events_purged = events_purged.unwrap_or(-1),
                     "identity cleanup done"

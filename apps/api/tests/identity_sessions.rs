@@ -49,16 +49,26 @@ async fn status(app: &Router, r: Request<Body>) -> (StatusCode, String) {
 
 /// The owner, provisioned on first use.
 async fn owner_id(pool: &PgPool) -> uuid::Uuid {
-    match sqlx::query_scalar!("SELECT id FROM owner").fetch_optional(pool).await.unwrap() {
+    match sqlx::query_scalar!("SELECT id FROM owner")
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+    {
         Some(id) => id,
         None => common::identity::provision(pool, false).await,
     }
 }
 
 async fn issue(pool: &PgPool, level: Level) -> sessions::Issued {
-    sessions::create(pool, owner_id(pool).await, level, "203.0.113.9", "Firefox on Windows")
-        .await
-        .unwrap()
+    sessions::create(
+        pool,
+        owner_id(pool).await,
+        level,
+        "203.0.113.9",
+        "Firefox on Windows",
+    )
+    .await
+    .unwrap()
 }
 
 #[sqlx::test(migrations = false)]
@@ -67,7 +77,13 @@ async fn missing_malformed_or_unknown_cookies_are_unauthenticated(admin: PgPool)
     let app = app(pool.clone());
     let unknown = sessions::NewToken::generate().unwrap();
     for cookie in [None, Some("garbage"), Some(unknown.expose())] {
-        let (s, body) = status(&app, req("GET", "/enrollment", cookie).body(Body::empty()).unwrap()).await;
+        let (s, body) = status(
+            &app,
+            req("GET", "/enrollment", cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
         assert_eq!(s, StatusCode::UNAUTHORIZED, "{cookie:?}");
         assert!(body.contains("about:blank#unauthenticated"), "{body}");
     }
@@ -79,9 +95,16 @@ async fn levels_are_enforced(admin: PgPool) {
     let app = app(pool.clone());
     let enroll = issue(&pool, Level::Enrollment).await;
     let full = issue(&pool, Level::Full).await;
-    let get = |uri, t: &sessions::Issued| req("GET", uri, Some(t.token.expose())).body(Body::empty()).unwrap();
+    let get = |uri, t: &sessions::Issued| {
+        req("GET", uri, Some(t.token.expose()))
+            .body(Body::empty())
+            .unwrap()
+    };
 
-    assert_eq!(status(&app, get("/enrollment", &enroll)).await.0, StatusCode::OK);
+    assert_eq!(
+        status(&app, get("/enrollment", &enroll)).await.0,
+        StatusCode::OK
+    );
     let (s, body) = status(&app, get("/full", &enroll)).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     assert!(body.contains("#enrollment-required"), "{body}");
@@ -91,24 +114,53 @@ async fn levels_are_enforced(admin: PgPool) {
     assert_eq!(s, StatusCode::FORBIDDEN);
     assert!(body.contains("#reauthentication-required"), "{body}");
 
-    sqlx::query!("UPDATE sessions SET reauthenticated_at = now() - interval '4 minutes' WHERE id = $1", full.id)
-        .execute(&admin).await.unwrap();
+    sqlx::query!(
+        "UPDATE sessions SET reauthenticated_at = now() - interval '4 minutes' WHERE id = $1",
+        full.id
+    )
+    .execute(&admin)
+    .await
+    .unwrap();
     assert_eq!(status(&app, get("/recent", &full)).await.0, StatusCode::OK);
-    sqlx::query!("UPDATE sessions SET reauthenticated_at = now() - interval '6 minutes' WHERE id = $1", full.id)
-        .execute(&admin).await.unwrap();
-    assert_eq!(status(&app, get("/recent", &full)).await.0, StatusCode::FORBIDDEN);
+    sqlx::query!(
+        "UPDATE sessions SET reauthenticated_at = now() - interval '6 minutes' WHERE id = $1",
+        full.id
+    )
+    .execute(&admin)
+    .await
+    .unwrap();
+    assert_eq!(
+        status(&app, get("/recent", &full)).await.0,
+        StatusCode::FORBIDDEN
+    );
 }
 
 #[sqlx::test(migrations = false)]
 async fn revoked_idle_and_absolute_expired_sessions_are_refused_and_not_revived(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
     let app = app(pool.clone());
-    let get = |t: &sessions::Issued| req("GET", "/full", Some(t.token.expose())).body(Body::empty()).unwrap();
+    let get = |t: &sessions::Issued| {
+        req("GET", "/full", Some(t.token.expose()))
+            .body(Body::empty())
+            .unwrap()
+    };
 
     let revoked = issue(&pool, Level::Full).await;
-    assert!(sessions::revoke(&pool, revoked.id, EndReason::SignOut).await.unwrap());
-    assert!(!sessions::revoke(&pool, revoked.id, EndReason::Revoked).await.unwrap(), "revoked once");
-    assert_eq!(status(&app, get(&revoked)).await.0, StatusCode::UNAUTHORIZED);
+    assert!(
+        sessions::revoke(&pool, revoked.id, EndReason::SignOut)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !sessions::revoke(&pool, revoked.id, EndReason::Revoked)
+            .await
+            .unwrap(),
+        "revoked once"
+    );
+    assert_eq!(
+        status(&app, get(&revoked)).await.0,
+        StatusCode::UNAUTHORIZED
+    );
 
     let idle = issue(&pool, Level::Full).await;
     sqlx::query!("UPDATE sessions SET last_seen_at = now() - interval '61 minutes', idle_expires_at = now() - interval '1 minute' WHERE id = $1", idle.id)
@@ -123,9 +175,17 @@ async fn revoked_idle_and_absolute_expired_sessions_are_refused_and_not_revived(
     let row = sqlx::query!(r#"SELECT revoked_at IS NOT NULL AS "revoked!", idle_expires_at < now() AS "idle_past!" FROM sessions WHERE id = $1"#, revoked.id)
         .fetch_one(&admin).await.unwrap();
     assert!(row.revoked, "a refused request never clears revoked_at");
-    let row = sqlx::query!(r#"SELECT idle_expires_at < now() AS "past!" FROM sessions WHERE id = $1"#, idle.id)
-        .fetch_one(&admin).await.unwrap();
-    assert!(row.past, "a refused request never extends an expired session");
+    let row = sqlx::query!(
+        r#"SELECT idle_expires_at < now() AS "past!" FROM sessions WHERE id = $1"#,
+        idle.id
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert!(
+        row.past,
+        "a refused request never extends an expired session"
+    );
 }
 
 #[sqlx::test(migrations = false)]
@@ -133,7 +193,11 @@ async fn touch_moves_the_idle_expiry_at_most_once_a_minute_and_never_past_absolu
     let pool = runtime_pool(&admin).await;
     let app = app(pool.clone());
     let s = issue(&pool, Level::Full).await;
-    let get = || req("GET", "/full", Some(s.token.expose())).body(Body::empty()).unwrap();
+    let get = || {
+        req("GET", "/full", Some(s.token.expose()))
+            .body(Body::empty())
+            .unwrap()
+    };
 
     sqlx::query!("UPDATE sessions SET last_seen_at = now() - interval '30 seconds', idle_expires_at = now() + interval '30 minutes' WHERE id = $1", s.id)
         .execute(&admin).await.unwrap();
@@ -168,9 +232,15 @@ async fn unsafe_methods_need_origin_and_the_sessions_own_csrf_token(admin: PgPoo
     let my_csrf = sessions::csrf_token(mine.token.expose());
     let post = |origin: Option<&str>, csrf: Option<&str>, site: Option<&str>| {
         let mut b = req("POST", "/full", Some(mine.token.expose()));
-        if let Some(o) = origin { b = b.header("origin", o); }
-        if let Some(c) = csrf { b = b.header("x-csrf-token", c); }
-        if let Some(s) = site { b = b.header("sec-fetch-site", s); }
+        if let Some(o) = origin {
+            b = b.header("origin", o);
+        }
+        if let Some(c) = csrf {
+            b = b.header("x-csrf-token", c);
+        }
+        if let Some(s) = site {
+            b = b.header("sec-fetch-site", s);
+        }
         b.body(Body::empty()).unwrap()
     };
     let other_csrf = sessions::csrf_token(other.token.expose());
@@ -194,8 +264,21 @@ async fn unsafe_methods_need_origin_and_the_sessions_own_csrf_token(admin: PgPoo
         .fetch_one(&admin).await.unwrap();
     assert_eq!(events, n);
 
-    assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), Some("same-origin"))).await.0, StatusCode::OK);
-    assert_eq!(status(&app, post(Some(ORIGIN), Some(&my_csrf), None)).await.0, StatusCode::OK);
+    assert_eq!(
+        status(
+            &app,
+            post(Some(ORIGIN), Some(&my_csrf), Some("same-origin"))
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        status(&app, post(Some(ORIGIN), Some(&my_csrf), None))
+            .await
+            .0,
+        StatusCode::OK
+    );
 }
 
 // --- T042 through the routes --------------------------------------------------------------------
@@ -216,14 +299,20 @@ mod flows {
 
         let r = b.request("POST", "/auth/sign-out", None, Some(&csrf)).await;
         assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
-        assert!(r.set_cookies().iter().any(|c| c.starts_with("nnk_session=;") && c.contains("Max-Age=0")));
+        assert!(
+            r.set_cookies()
+                .iter()
+                .any(|c| c.starts_with("nnk_session=;") && c.contains("Max-Age=0"))
+        );
 
         // The old cookie, replayed, is refused: the row is revoked, not just the cookie cleared.
         b.jar.insert("nnk_session".into(), old);
         let r = b.request("GET", "/auth/session", None, None).await;
         assert_eq!(r.status, StatusCode::UNAUTHORIZED);
         let reason = sqlx::query_scalar!(r#"SELECT revoked_reason::text AS "r!" FROM sessions"#)
-            .fetch_one(&admin).await.unwrap();
+            .fetch_one(&admin)
+            .await
+            .unwrap();
         assert_eq!(reason, "sign_out");
     }
 
@@ -235,7 +324,10 @@ mod flows {
         let pre = b.csrf().await;
         // Fixation: a value the attacker chose (the pre-sign-in token) is never a session.
         b.jar.insert("nnk_session".into(), pre.clone());
-        assert_eq!(b.request("GET", "/auth/session", None, None).await.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            b.request("GET", "/auth/session", None, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
         // After signing in, the session token is new.
         b.jar.remove("nnk_session");
         b.sign_in_fully().await;
@@ -251,7 +343,9 @@ mod flows {
         let mut readers = Vec::new();
         for _ in 0..10 {
             let mut c = b.clone();
-            readers.push(tokio::spawn(async move { c.request("GET", "/auth/session", None, None).await.status }));
+            readers.push(tokio::spawn(async move {
+                c.request("GET", "/auth/session", None, None).await.status
+            }));
         }
         let out = b.request("POST", "/auth/sign-out", None, Some(&csrf)).await;
         assert_eq!(out.status, StatusCode::NO_CONTENT);
@@ -260,7 +354,9 @@ mod flows {
             assert!(s == StatusCode::OK || s == StatusCode::UNAUTHORIZED, "{s}");
         }
         let revoked = sqlx::query_scalar!(r#"SELECT revoked_at IS NOT NULL AS "r!" FROM sessions"#)
-            .fetch_one(&admin).await.unwrap();
+            .fetch_one(&admin)
+            .await
+            .unwrap();
         assert!(revoked, "still revoked after every racing read");
     }
 }
@@ -275,20 +371,28 @@ mod owner_routes {
     use sqlx::PgPool;
 
     /// A second full session of the owner, in another browser; returns it and its CSRF token.
-    async fn another(pool: &PgPool, owner: uuid::Uuid, peer: &str) -> (Browser, String, uuid::Uuid) {
+    async fn another(
+        pool: &PgPool,
+        owner: uuid::Uuid,
+        peer: &str,
+    ) -> (Browser, String, uuid::Uuid) {
         let s = sessions::create(pool, owner, Level::Full, "198.51.100.7", "Firefox on Linux")
             .await
             .unwrap();
         let mut b = Browser::new(pool.clone(), peer);
-        b.jar.insert("nnk_session".into(), s.token.expose().to_owned());
+        b.jar
+            .insert("nnk_session".into(), s.token.expose().to_owned());
         (b, sessions::csrf_token(s.token.expose()), s.id)
     }
 
     async fn reason(admin: &PgPool, id: uuid::Uuid) -> Option<String> {
-        sqlx::query_scalar!(r#"SELECT revoked_reason::text AS "r" FROM sessions WHERE id = $1"#, id)
-            .fetch_one(admin)
-            .await
-            .unwrap()
+        sqlx::query_scalar!(
+            r#"SELECT revoked_reason::text AS "r" FROM sessions WHERE id = $1"#,
+            id
+        )
+        .fetch_one(admin)
+        .await
+        .unwrap()
     }
 
     #[sqlx::test(migrations = false)]
@@ -310,7 +414,17 @@ mod owner_routes {
         assert_eq!(list[1]["browser"], "Firefox on Linux");
         for s in list {
             let keys: Vec<_> = s.as_object().unwrap().keys().cloned().collect();
-            assert_eq!(keys, ["browser", "createdAt", "current", "id", "lastSeenAt", "source"]);
+            assert_eq!(
+                keys,
+                [
+                    "browser",
+                    "createdAt",
+                    "current",
+                    "id",
+                    "lastSeenAt",
+                    "source"
+                ]
+            );
         }
         assert_eq!(r.headers["cache-control"], "no-store");
     }
@@ -323,14 +437,34 @@ mod owner_routes {
         let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
         let csrf = b.sign_in_fully().await;
 
-        let r = b.request("DELETE", &format!("/owner/sessions/{other_id}"), None, Some(&csrf)).await;
+        let r = b
+            .request(
+                "DELETE",
+                &format!("/owner/sessions/{other_id}"),
+                None,
+                Some(&csrf),
+            )
+            .await;
         assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
         // The revoker keeps its cookie; only the current session's revocation clears it.
         assert!(r.set_cookies().is_empty());
-        assert_eq!(other.request("GET", "/auth/session", None, None).await.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            other
+                .request("GET", "/auth/session", None, None)
+                .await
+                .status,
+            StatusCode::UNAUTHORIZED
+        );
         assert_eq!(reason(&admin, other_id).await.as_deref(), Some("revoked"));
         // Already ended: 404, and nothing changes.
-        let again = b.request("DELETE", &format!("/owner/sessions/{other_id}"), None, Some(&csrf)).await;
+        let again = b
+            .request(
+                "DELETE",
+                &format!("/owner/sessions/{other_id}"),
+                None,
+                Some(&csrf),
+            )
+            .await;
         assert_eq!(again.status, StatusCode::NOT_FOUND);
     }
 
@@ -344,10 +478,24 @@ mod owner_routes {
             .as_str()
             .unwrap()
             .to_owned();
-        let r = b.request("DELETE", &format!("/owner/sessions/{me}"), None, Some(&csrf)).await;
+        let r = b
+            .request(
+                "DELETE",
+                &format!("/owner/sessions/{me}"),
+                None,
+                Some(&csrf),
+            )
+            .await;
         assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
-        assert!(r.set_cookies().iter().any(|c| c.starts_with("nnk_session=;") && c.contains("Max-Age=0")));
-        assert_eq!(b.request("GET", "/auth/session", None, None).await.status, StatusCode::UNAUTHORIZED);
+        assert!(
+            r.set_cookies()
+                .iter()
+                .any(|c| c.starts_with("nnk_session=;") && c.contains("Max-Age=0"))
+        );
+        assert_eq!(
+            b.request("GET", "/auth/session", None, None).await.status,
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[sqlx::test(migrations = false)]
@@ -359,7 +507,9 @@ mod owner_routes {
         let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
         let csrf = b.sign_in_fully().await;
 
-        let r = b.request("POST", "/owner/sessions/revoke-others", None, Some(&csrf)).await;
+        let r = b
+            .request("POST", "/owner/sessions/revoke-others", None, Some(&csrf))
+            .await;
         assert_eq!(r.status, StatusCode::OK, "{}", r.text);
         assert_eq!(r.json()["revokedSessions"], 2);
         let list = b.request("GET", "/owner/sessions", None, None).await.json();
@@ -384,7 +534,14 @@ mod owner_routes {
         let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
         let csrf = b.sign_in_fully().await;
         for id in [uuid::Uuid::new_v4().to_string(), "not-a-uuid".to_owned()] {
-            let r = b.request("DELETE", &format!("/owner/sessions/{id}"), None, Some(&csrf)).await;
+            let r = b
+                .request(
+                    "DELETE",
+                    &format!("/owner/sessions/{id}"),
+                    None,
+                    Some(&csrf),
+                )
+                .await;
             assert_eq!(r.status, StatusCode::NOT_FOUND, "{id}: {}", r.text);
         }
     }
@@ -399,13 +556,21 @@ mod owner_routes {
         let del = format!("/owner/sessions/{other_id}");
 
         for token in [None, Some("forged")] {
-            assert_eq!(b.request("DELETE", &del, None, token).await.status, StatusCode::FORBIDDEN);
-            let r = b.request("POST", "/owner/sessions/revoke-others", None, token).await;
+            assert_eq!(
+                b.request("DELETE", &del, None, token).await.status,
+                StatusCode::FORBIDDEN
+            );
+            let r = b
+                .request("POST", "/owner/sessions/revoke-others", None, token)
+                .await;
             assert_eq!(r.status, StatusCode::FORBIDDEN);
         }
         // A right token from a foreign Origin is refused too.
         b.origin = Some("https://evil.example".into());
-        assert_eq!(b.request("DELETE", &del, None, Some(&csrf)).await.status, StatusCode::FORBIDDEN);
+        assert_eq!(
+            b.request("DELETE", &del, None, Some(&csrf)).await.status,
+            StatusCode::FORBIDDEN
+        );
         assert_eq!(reason(&admin, other_id).await, None, "nothing was revoked");
     }
 }

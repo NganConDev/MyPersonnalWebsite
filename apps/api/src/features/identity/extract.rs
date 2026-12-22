@@ -225,8 +225,10 @@ impl FromRequestParts<AppState> for Client {
                 .await
                 .map_err(|_| ApiError::internal("client address", NoPeer))?;
         let peer = peer.ip();
-        let ip = client_address(peer, &parts.headers, |ip| state.identity.is_trusted_proxy(ip))
-            .map_err(|_| ApiError::BadRequest)?;
+        let ip = client_address(peer, &parts.headers, |ip| {
+            state.identity.is_trusted_proxy(ip)
+        })
+        .map_err(|_| ApiError::BadRequest)?;
         Ok(Self {
             ip,
             source: canonical(ip).to_string(),
@@ -311,10 +313,8 @@ impl<R: Requirement> FromRequestParts<AppState> for Session<R> {
         state: &AppState,
     ) -> Result<Self, ApiError> {
         let client = Client::from_request_parts(parts, state).await?;
-        let name = sessions::cookie_name(
-            sessions::CookieKind::Session,
-            state.identity.secure_cookies,
-        );
+        let name =
+            sessions::cookie_name(sessions::CookieKind::Session, state.identity.secure_cookies);
         let raw = sessions::read_cookie(&parts.headers, name).ok_or(ApiError::Unauthenticated)?;
         let hash = sessions::hash_presented(raw).ok_or(ApiError::Unauthenticated)?;
         let live = sessions::validate_and_touch(&state.pool, &hash)
@@ -322,7 +322,8 @@ impl<R: Requirement> FromRequestParts<AppState> for Session<R> {
             .map_err(|e| ApiError::internal("session lookup", e))?
             .ok_or(ApiError::Unauthenticated)?;
         if !parts.method.is_safe()
-            && let Err(why) = check_csrf(&parts.headers, &state.identity.site_origin, &live.csrf_hash)
+            && let Err(why) =
+                check_csrf(&parts.headers, &state.identity.site_origin, &live.csrf_hash)
         {
             let event = Event::new(EventType::CsrfRejected, Outcome::Failure)
                 .session(live.id)

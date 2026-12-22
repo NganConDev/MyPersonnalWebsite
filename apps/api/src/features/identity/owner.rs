@@ -14,9 +14,9 @@ use super::throttle;
 pub fn normalize_username(input: &str) -> Option<String> {
     let folded = input.trim().to_lowercase();
     let ok = (3..=32).contains(&folded.chars().count())
-        && folded
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'));
+        && folded.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
+        });
     ok.then_some(folded)
 }
 
@@ -59,7 +59,11 @@ pub async fn create(pool: &PgPool, username: &str, password: &str) -> Result<Uui
     if created.is_none() {
         return Err(CreateError::Exists);
     }
-    events::record(&mut *tx, &Event::new(EventType::OwnerProvisioned, Outcome::Info)).await?;
+    events::record(
+        &mut *tx,
+        &Event::new(EventType::OwnerProvisioned, Outcome::Info),
+    )
+    .await?;
     tx.commit().await?;
     Ok(id)
 }
@@ -74,7 +78,9 @@ pub struct Credentials {
 
 impl std::fmt::Debug for Credentials {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Credentials").field("id", &self.id).finish_non_exhaustive()
+        f.debug_struct("Credentials")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
     }
 }
 
@@ -162,18 +168,26 @@ pub async fn record_success<'e>(executor: impl sqlx::PgExecutor<'e>) -> Result<(
 
 /// Stores a hash made with the current parameters (R2).
 pub async fn update_hash(pool: &PgPool, id: Uuid, hash: &str) -> Result<(), sqlx::Error> {
-    sqlx::query!("UPDATE owner SET password_hash = $2 WHERE id = $1", id, hash)
-        .execute(pool)
-        .await?;
+    sqlx::query!(
+        "UPDATE owner SET password_hash = $2 WHERE id = $1",
+        id,
+        hash
+    )
+    .execute(pool)
+    .await?;
     Ok(())
 }
 
 pub async fn id(pool: &PgPool) -> Result<Option<Uuid>, sqlx::Error> {
-    sqlx::query_scalar!("SELECT id FROM owner").fetch_optional(pool).await
+    sqlx::query_scalar!("SELECT id FROM owner")
+        .fetch_optional(pool)
+        .await
 }
 
 pub async fn username(pool: &PgPool) -> Result<Option<String>, sqlx::Error> {
-    sqlx::query_scalar!("SELECT username FROM owner").fetch_optional(pool).await
+    sqlx::query_scalar!("SELECT username FROM owner")
+        .fetch_optional(pool)
+        .await
 }
 
 #[cfg(test)]

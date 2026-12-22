@@ -48,25 +48,42 @@ fn code(o: &Output) -> i32 {
 }
 
 fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
 }
 
 async fn owners(admin: &PgPool) -> i64 {
-    sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM owner"#).fetch_one(admin).await.unwrap()
+    sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM owner"#)
+        .fetch_one(admin)
+        .await
+        .unwrap()
 }
 
 #[sqlx::test(migrations = false)]
 async fn create_makes_one_owner_without_totp_and_a_second_run_exits_3(admin: PgPool) {
     common::roles::migrated(&admin).await;
-    let o = run(&admin, &["create", "--username", "NNK"], Some(&format!("{GOOD}\n")));
+    let o = run(
+        &admin,
+        &["create", "--username", "NNK"],
+        Some(&format!("{GOOD}\n")),
+    );
     assert_eq!(code(&o), 0, "{}", text(&o));
     assert_eq!(String::from_utf8_lossy(&o.stdout), "owner created: nnk\n");
     assert!(!text(&o).contains(GOOD));
-    let totp = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM owner_totp"#).fetch_one(&admin).await.unwrap();
+    let totp = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM owner_totp"#)
+        .fetch_one(&admin)
+        .await
+        .unwrap();
     assert_eq!((owners(&admin).await, totp), (1, 0));
     let provisioned = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM security_events WHERE event_type = 'owner_provisioned'"#
-    ).fetch_one(&admin).await.unwrap();
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
     assert_eq!(provisioned, 1);
 
     let again = run(&admin, &["create", "--username", "other"], Some(GOOD));
@@ -80,8 +97,16 @@ async fn concurrent_runs_create_one_owner(admin: PgPool) {
     let a = admin.clone();
     let b = admin.clone();
     let (x, y) = tokio::join!(
-        tokio::task::spawn_blocking(move || run(&a, &["create", "--username", "first"], Some(GOOD))),
-        tokio::task::spawn_blocking(move || run(&b, &["create", "--username", "second"], Some(GOOD))),
+        tokio::task::spawn_blocking(move || run(
+            &a,
+            &["create", "--username", "first"],
+            Some(GOOD)
+        )),
+        tokio::task::spawn_blocking(move || run(
+            &b,
+            &["create", "--username", "second"],
+            Some(GOOD)
+        )),
     );
     let mut codes = [code(&x.unwrap()), code(&y.unwrap())];
     codes.sort();
@@ -92,10 +117,18 @@ async fn concurrent_runs_create_one_owner(admin: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn invalid_usernames_and_weak_passwords_exit_4_and_change_nothing(admin: PgPool) {
     common::roles::migrated(&admin).await;
-    for (user, pass) in [("ab", GOOD), ("has space", GOOD), ("nnk", "Xq7!zz"), ("nnk", "password1234")] {
+    for (user, pass) in [
+        ("ab", GOOD),
+        ("has space", GOOD),
+        ("nnk", "Xq7!zz"),
+        ("nnk", "password1234"),
+    ] {
         let o = run(&admin, &["create", "--username", user], Some(pass));
         assert_eq!(code(&o), 4, "{user}: {}", text(&o));
-        assert!(!text(&o).contains(pass) || pass == GOOD, "never echoes the password");
+        assert!(
+            !text(&o).contains(pass) || pass == GOOD,
+            "never echoes the password"
+        );
     }
     assert_eq!(owners(&admin).await, 0);
 }
@@ -109,13 +142,21 @@ async fn the_password_file_must_be_0600(admin: PgPool) {
     std::fs::write(&file, format!("{GOOD}\n")).unwrap();
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
     let path = file.to_str().unwrap();
-    let o = run(&admin, &["create", "--username", "nnk", "--password-file", path], None);
+    let o = run(
+        &admin,
+        &["create", "--username", "nnk", "--password-file", path],
+        None,
+    );
     assert_eq!(code(&o), 1, "{}", text(&o));
     assert!(text(&o).contains("0600"));
     assert_eq!(owners(&admin).await, 0);
 
     std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
-    let o = run(&admin, &["create", "--username", "nnk", "--password-file", path], None);
+    let o = run(
+        &admin,
+        &["create", "--username", "nnk", "--password-file", path],
+        None,
+    );
     assert_eq!(code(&o), 0, "{}", text(&o));
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -124,9 +165,15 @@ async fn the_password_file_must_be_0600(admin: PgPool) {
 async fn a_failure_partway_through_rolls_back(admin: PgPool) {
     common::roles::migrated(&admin).await;
     // Make the event insert (after the owner insert, same transaction) fail.
-    sqlx::query!("REVOKE INSERT ON security_events FROM app_runtime").execute(&admin).await.unwrap();
+    sqlx::query!("REVOKE INSERT ON security_events FROM app_runtime")
+        .execute(&admin)
+        .await
+        .unwrap();
     let o = run(&admin, &["create", "--username", "nnk"], Some(GOOD));
-    sqlx::query!("GRANT INSERT ON security_events TO app_runtime").execute(&admin).await.unwrap();
+    sqlx::query!("GRANT INSERT ON security_events TO app_runtime")
+        .execute(&admin)
+        .await
+        .unwrap();
     assert_eq!(code(&o), 1, "{}", text(&o));
     assert_eq!(owners(&admin).await, 0, "the owner insert rolled back");
 }

@@ -85,7 +85,10 @@ async fn logs_keep_correlation_but_never_bodies_credentials_paths_or_causes() {
             "/set",
             routing::get(|| async {
                 (
-                    [("set-cookie", "nnk_session=set-cookie-secret-value; Path=/; HttpOnly")],
+                    [(
+                        "set-cookie",
+                        "nnk_session=set-cookie-secret-value; Path=/; HttpOnly",
+                    )],
                     "ok",
                 )
             }),
@@ -98,7 +101,9 @@ async fn logs_keep_correlation_but_never_bodies_credentials_paths_or_causes() {
         .header("cookie", "nnk_session=cookie-secret-value")
         .header("x-csrf-token", "csrf-secret-value")
         .header("origin", "http://localhost:8080")
-        .body(Body::from(r#"{"password":"password-secret-value","code":"492039"}"#))
+        .body(Body::from(
+            r#"{"password":"password-secret-value","code":"492039"}"#,
+        ))
         .unwrap();
     let res = send(identity.clone(), req).await;
     assert!(res.status().is_client_error() || res.status().is_server_error());

@@ -61,7 +61,9 @@ pub fn build_app(state: AppState) -> Router {
         .fallback(error::not_found)
         .method_not_allowed_fallback(error::method_not_allowed)
         .with_state(state)
-        .layer(axum::middleware::from_fn(features::identity::routes::no_store))
+        .layer(axum::middleware::from_fn(
+            features::identity::routes::no_store,
+        ))
         .layer(axum::middleware::from_fn(timeout::timeout))
         .layer(telemetry::trace_layer())
         .layer(axum::middleware::from_fn(telemetry::request_id))
@@ -82,10 +84,10 @@ pub async fn run(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-        .with_graceful_shutdown(async move {
-            let _ = signal.wait_for(|stop| *stop).await;
-        })
-        .await;
+    .with_graceful_shutdown(async move {
+        let _ = signal.wait_for(|stop| *stop).await;
+    })
+    .await;
     pool.close().await;
     served
 }

@@ -79,8 +79,10 @@ pub fn read_password(file: Option<&str>) -> Result<String, PasswordSourceError> 
             .map_err(|_| PasswordSourceError::Stdin)?;
         s
     } else {
-        let first = rpassword::prompt_password("Owner password: ").map_err(|_| PasswordSourceError::Stdin)?;
-        let second = rpassword::prompt_password("Repeat password: ").map_err(|_| PasswordSourceError::Stdin)?;
+        let first = rpassword::prompt_password("Owner password: ")
+            .map_err(|_| PasswordSourceError::Stdin)?;
+        let second = rpassword::prompt_password("Repeat password: ")
+            .map_err(|_| PasswordSourceError::Stdin)?;
         if first != second {
             return Err(PasswordSourceError::Mismatch);
         }
@@ -205,6 +207,9 @@ mod tests {
         assert!(parse_create(&s(&["--username", "nnk", "--password", "x"])).is_none());
         assert!(parse_create(&s(&["--username"])).is_none());
         let a = parse_create(&s(&["--username", "nnk", "--password-file", "/p"])).unwrap();
-        assert_eq!((a.username.as_str(), a.password_file.as_deref()), ("nnk", Some("/p")));
+        assert_eq!(
+            (a.username.as_str(), a.password_file.as_deref()),
+            ("nnk", Some("/p"))
+        );
     }
 }

@@ -84,7 +84,10 @@ pub async fn reserve(pool: &PgPool, id: Uuid) -> Result<Option<i16>, sqlx::Error
 }
 
 /// Single use: true only for the first caller.
-pub async fn consume<'e>(executor: impl sqlx::PgExecutor<'e>, id: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn consume<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+) -> Result<bool, sqlx::Error> {
     let done = sqlx::query!(
         "UPDATE auth_challenges SET consumed_at = now()
          WHERE id = $1 AND consumed_at IS NULL AND expires_at > now()",

@@ -47,10 +47,13 @@ async fn dead_session(admin: &PgPool, how: &str, hours_ago: i32) -> uuid::Uuid {
 }
 
 async fn exists(admin: &PgPool, id: uuid::Uuid) -> bool {
-    sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1) AS "e!""#, id)
-        .fetch_one(admin)
-        .await
-        .unwrap()
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1) AS "e!""#,
+        id
+    )
+    .fetch_one(admin)
+    .await
+    .unwrap()
 }
 
 #[sqlx::test(migrations = false)]
@@ -99,10 +102,12 @@ async fn purge_runs_through_the_retention_login_and_is_recorded(admin: PgPool) {
     .execute(&admin)
     .await
     .unwrap();
-    sqlx::query!("INSERT INTO security_events (event_type, outcome) VALUES ('signed_out', 'success')")
-        .execute(&admin)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "INSERT INTO security_events (event_type, outcome) VALUES ('signed_out', 'success')"
+    )
+    .execute(&admin)
+    .await
+    .unwrap();
 
     let options = retention_options(&admin, &retention_password());
     let run = jobs::run_once(&pool, Some(&options)).await.unwrap();
@@ -120,9 +125,16 @@ async fn purge_runs_through_the_retention_login_and_is_recorded(admin: PgPool) {
     .fetch_all(&admin)
     .await
     .unwrap();
-    assert_eq!(rows.len(), 2, "the recent event stays and the purge is recorded");
+    assert_eq!(
+        rows.len(),
+        2,
+        "the recent event stays and the purge is recorded"
+    );
     let last = rows.last().unwrap();
-    assert_eq!((last.t.as_str(), last.o.as_str(), last.c.as_deref()), ("retention_purge", "success", Some("3")));
+    assert_eq!(
+        (last.t.as_str(), last.o.as_str(), last.c.as_deref()),
+        ("retention_purge", "success", Some("3"))
+    );
 }
 
 #[sqlx::test(migrations = false)]
@@ -162,5 +174,11 @@ async fn the_advisory_lock_blocks_a_second_concurrent_run(admin: PgPool) {
     assert_eq!(jobs::run_once(&pool, None).await.unwrap(), Run::Skipped);
     assert!(exists(&admin, gone).await);
     other.rollback().await.unwrap();
-    assert!(matches!(jobs::run_once(&pool, None).await.unwrap(), Run::Done { sessions_deleted: 1, .. }));
+    assert!(matches!(
+        jobs::run_once(&pool, None).await.unwrap(),
+        Run::Done {
+            sessions_deleted: 1,
+            ..
+        }
+    ));
 }

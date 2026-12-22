@@ -18,7 +18,7 @@ use utoipa_axum::routes;
 use super::events::{self, Details, Event, EventType, Outcome, Step, ThrottleScope};
 use super::extract::{self, Client, JsonBody, Session, level};
 use super::sessions::{self, CookieKind, EndReason, Level, NewToken};
-use super::{challenge, owner, password, throttle, totp};
+use super::{challenge, owner, password, recovery, throttle, totp};
 use crate::AppState;
 use crate::core::error::{ApiError, Problem};
 
@@ -33,6 +33,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(second_factor))
         .routes(routes!(sign_out))
         .routes(routes!(session))
+        .routes(routes!(enrollment_start))
+        .routes(routes!(enrollment_verify))
 }
 
 /// `Cache-Control: no-store` and `Pragma: no-cache` on every `/auth` and `/owner` response,
@@ -576,4 +578,251 @@ async fn session(
         reauthenticated_at: session.live.reauthenticated_at,
         csrf_token: session.csrf_token,
     }))
+}
+
+// --- POST /auth/totp/enrollment ---------------------------------------------------------------------
+
+/// A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TotpEnrollment {
+    /// Base32, grouped in fours, for manual entry.
+    pub setup_key: String,
+    pub otpauth_uri: String,
+    pub qr: totp::Qr,
+    #[serde(with = "time::serde::rfc3339")]
+    #[schema(value_type = String, format = DateTime)]
+    pub expires_at: time::OffsetDateTime,
+}
+
+impl std::fmt::Debug for TotpEnrollment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TotpEnrollment(***)")
+    }
+}
+
+/// Enrollment access (contracts § Endpoints): an enrollment session; or, once an authenticator
+/// is verified, a full session reauthenticated in the last 5 minutes (replacing it, US5).
+async fn enrollment_owner(
+    state: &AppState,
+    session: &Session<level::Enrollment>,
+) -> Result<(uuid::Uuid, bool), ApiError> {
+    let owner_id = owner::id(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    let verified = totp::has_verified(&state.pool, owner_id)
+        .await
+        .map_err(internal("totp lookup"))?;
+    if verified && session.live.level == Level::Full {
+        <level::Recent as extract::Requirement>::check(&session.live, time::OffsetDateTime::now_utc())?;
+    }
+    Ok((owner_id, verified))
+}
+
+/// Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes.
+#[utoipa::path(
+    post,
+    path = "/totp/enrollment",
+    operation_id = "startTotpEnrollment",
+    tag = "auth",
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 201, description = "A pending authenticator", body = TotpEnrollment),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn enrollment_start(
+    State(state): State<AppState>,
+    session: Session<level::Enrollment>,
+) -> Result<Response, ApiError> {
+    let (owner_id, _) = enrollment_owner(&state, &session).await?;
+    let username = owner::username(&state.pool)
+        .await
+        .map_err(internal("owner lookup"))?
+        .ok_or(ApiError::Unauthenticated)?;
+    let secret = totp::new_secret().map_err(|e| ApiError::internal("totp secret", e))?;
+    let sealed = totp::seal(&state.identity.totp_key, owner_id, &secret)
+        .map_err(|e| ApiError::internal("totp seal", e))?;
+    let expires_at = totp::store_pending(&state.pool, owner_id, &sealed)
+        .await
+        .map_err(internal("totp store"))?;
+    let uri = totp::otpauth_uri(&secret, &username);
+    let qr = totp::qr(&uri).ok_or_else(|| ApiError::internal("totp qr", NoQr))?;
+    let event = Event::new(EventType::EnrollmentStarted, Outcome::Info)
+        .session(session.live.id)
+        .client(&session.client.source, &session.client.browser);
+    events::record_or_log(&state.pool, &event).await;
+    let body = TotpEnrollment {
+        setup_key: totp::setup_key(&secret),
+        otpauth_uri: uri,
+        qr,
+        expires_at,
+    };
+    Ok((StatusCode::CREATED, Json(body)).into_response())
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("the otpauth URI does not fit a QR code")]
+struct NoQr;
+
+// --- POST /auth/totp/enrollment/verify --------------------------------------------------------------
+
+#[derive(Deserialize, ToSchema)]
+pub struct VerifyRequest {
+    pub code: String,
+}
+
+impl std::fmt::Debug for VerifyRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("VerifyRequest(***)")
+    }
+}
+
+/// Ten single-use codes, shown once (R8). Secret-bearing: `no-store` body only.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RecoveryCodes {
+    pub recovery_codes: Vec<String>,
+}
+
+impl std::fmt::Debug for RecoveryCodes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RecoveryCodes(***)")
+    }
+}
+
+/// Verifies the pending authenticator. In one transaction: the code's step is used, the secret
+/// promoted (an older one deleted), a new recovery batch issued, other sessions ended when an
+/// authenticator is replaced (FR-027), and this session rotated to `full`.
+#[utoipa::path(
+    post,
+    path = "/totp/enrollment/verify",
+    operation_id = "verifyTotpEnrollment",
+    tag = "auth",
+    request_body = VerifyRequest,
+    params(("x-csrf-token" = String, Header, description = "The session's token")),
+    responses(
+        (status = 200, description = "Verified; the session is rotated to full", body = RecoveryCodes),
+        (status = 401, description = "Wrong code, expired key or no valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
+        (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn enrollment_verify(
+    State(state): State<AppState>,
+    session: Session<level::Enrollment>,
+    JsonBody(body): JsonBody<VerifyRequest>,
+) -> Result<Response, ApiError> {
+    let (owner_id, replacing) = enrollment_owner(&state, &session).await?;
+    let client = session.client.clone();
+    reserve_source(&state, &client).await?;
+    let Some(stored) = totp::stored(&state.pool, owner_id, totp::State::Pending)
+        .await
+        .map_err(internal("totp lookup"))?
+    else {
+        return Err(ApiError::AuthFailed);
+    };
+    let secret = totp::open(
+        &state.identity.totp_key,
+        owner_id,
+        &stored.secret_ciphertext,
+        &stored.nonce,
+        &stored.key_id,
+    )
+    .map_err(|_| ApiError::AuthFailed)?;
+    let now = time::OffsetDateTime::now_utc().unix_timestamp().max(0) as u64;
+    let Some(step) = totp::check(&secret, &body.code, now) else {
+        let event = Event::new(EventType::CodeFailed, Outcome::Failure)
+            .session(session.live.id)
+            .client(&client.source, &client.browser)
+            .details(Details {
+                step: Some(Step::Enrollment),
+                ..Details::default()
+            });
+        events::record_or_log(&state.pool, &event).await;
+        return Err(ApiError::AuthFailed);
+    };
+
+    // Hash the new batch before the transaction: no connection is held while Argon2 runs.
+    let codes = recovery::generate_batch().map_err(|e| ApiError::internal("recovery codes", e))?;
+    let secrets: Vec<(String, String)> = codes
+        .iter()
+        .map(|c| (c.lookup.clone(), c.secret().to_owned()))
+        .collect();
+    let hashed = match state
+        .identity
+        .hasher
+        .run(move || {
+            secrets
+                .into_iter()
+                .map(|(lookup, secret)| password::hash(&secret).map(|h| (lookup, h)))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .await
+    {
+        Ok(Ok(h)) => h,
+        Ok(Err(e)) => return Err(ApiError::internal("recovery hash", e)),
+        Err(password::Saturated) => return Err(busy(&state, &client).await),
+    };
+
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let fresh = totp::use_step(&mut *tx, owner_id, totp::State::Pending, step)
+        .await
+        .map_err(internal("totp step"))?;
+    if !fresh || !totp::promote(&mut tx, owner_id).await.map_err(internal("totp promote"))? {
+        tx.rollback().await.map_err(internal("rollback"))?;
+        return Err(ApiError::AuthFailed);
+    }
+    recovery::replace_batch(&mut tx, owner_id, &hashed)
+        .await
+        .map_err(internal("recovery batch"))?;
+    if replacing {
+        sessions::revoke_others(&mut *tx, session.live.id, EndReason::AuthenticatorReplaced)
+            .await
+            .map_err(internal("revoke others"))?;
+    }
+    let issued = match sessions::rotate(
+        &mut tx,
+        &session.live,
+        owner_id,
+        Level::Full,
+        session.live.level == Level::Full,
+        &client.source,
+        &client.browser,
+    )
+    .await
+    {
+        Ok(i) => i,
+        Err(sessions::CreateError::Database(sqlx::Error::RowNotFound)) => {
+            // A concurrent rotation or revocation won: this session no longer exists.
+            tx.rollback().await.map_err(internal("rollback"))?;
+            return Err(ApiError::Unauthenticated);
+        }
+        Err(e) => return Err(ApiError::internal("session rotate", e)),
+    };
+    let kind = if replacing {
+        EventType::AuthenticatorReplaced
+    } else {
+        EventType::EnrollmentCompleted
+    };
+    let event = Event::new(kind, Outcome::Success)
+        .session(issued.id)
+        .client(&client.source, &client.browser)
+        .details(Details {
+            recovery_codes_remaining: Some(i64::try_from(codes.len()).unwrap_or(10)),
+            ..Details::default()
+        });
+    events::record(&mut *tx, &event).await.map_err(internal("event"))?;
+    tx.commit().await.map_err(internal("commit"))?;
+
+    let cookie = sessions::set_cookie(CookieKind::Session, state.identity.secure_cookies, issued.token.expose());
+    let body = RecoveryCodes {
+        recovery_codes: codes.iter().map(recovery::NewCode::display).collect(),
+    };
+    Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response())
 }

@@ -199,6 +199,71 @@ pub async fn create<'e>(
     Ok(Issued { id, token })
 }
 
+/// Rotates a session's token (R3), in the caller's transaction: a new row copies `created_at`,
+/// and the old one is revoked as `rotated` only if still live. If that revoke changes no row the
+/// rotation fails, so two concurrent rotations can never fork one session into two.
+/// `keep_absolute`: keep the old absolute expiry (reauthentication); otherwise the new level's
+/// limit runs from the original `created_at` (enrollment completed: 12 hours from sign-in).
+pub async fn rotate(
+    tx: &mut sqlx::PgConnection,
+    old: &Live,
+    owner_id: uuid::Uuid,
+    level: Level,
+    keep_absolute: bool,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
+    let revoked = revoke(&mut *tx, old.id, EndReason::Rotated).await?;
+    if !revoked {
+        return Err(CreateError::Database(sqlx::Error::RowNotFound));
+    }
+    let token = NewToken::generate()?;
+    let id = uuid::Uuid::new_v4();
+    let absolute = if keep_absolute {
+        old.absolute_expires_at
+    } else {
+        old.created_at + ABSOLUTE
+    };
+    sqlx::query!(
+        r#"INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,
+                                 idle_expires_at, absolute_expires_at, reauthenticated_at,
+                                 rotated_from, browser, source, owner_id)
+           VALUES ($1, $2, $3, $4, $5, now(), LEAST(now() + $6, $7), $7, $8, $9, $10, $11, $12)"#,
+        id,
+        &token.hash[..],
+        &csrf_hash(token.expose())[..],
+        level as Level,
+        old.created_at,
+        interval(IDLE),
+        absolute,
+        old.reauthenticated_at,
+        old.id,
+        truncate(browser),
+        truncate(source),
+        owner_id,
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(Issued { id, token })
+}
+
+/// Ends every other live session of the owner (FR-027). Returns how many.
+pub async fn revoke_others<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    keep: uuid::Uuid,
+    reason: EndReason,
+) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query!(
+        r#"UPDATE sessions SET revoked_at = now(), revoked_reason = $2
+           WHERE id <> $1 AND revoked_at IS NULL"#,
+        keep,
+        reason as EndReason,
+    )
+    .execute(executor)
+    .await?;
+    Ok(done.rows_affected())
+}
+
 /// Ends one live session. Returns whether a row changed.
 pub async fn revoke<'e>(
     executor: impl sqlx::PgExecutor<'e>,

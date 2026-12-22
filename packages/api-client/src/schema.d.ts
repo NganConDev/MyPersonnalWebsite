@@ -108,6 +108,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/totp/enrollment': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes. */
+    post: operations['startTotpEnrollment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/totp/enrollment/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Verifies the pending authenticator. In one transaction: the code's step is used, the secret
+     *     promoted (an older one deleted), a new recovery batch issued, other sessions ended when an
+     *     authenticator is replaced (FR-027), and this session rotated to `full`.
+     */
+    post: operations['verifyTotpEnrollment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/health/live': {
     parameters: {
       query?: never;
@@ -186,6 +224,15 @@ export interface components {
       /** @description `about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md). */
       type: string;
     };
+    /**
+     * @description A QR code as a row-major string of `0` (light) and `1` (dark) modules (R5); the web draws it
+     *     as an inline SVG path, so the secret is never in a URL.
+     */
+    Qr: {
+      modules: string;
+      /** Format: int32 */
+      size: number;
+    };
     /** @description Readiness to serve traffic. */
     Readiness: {
       checks: components['schemas']['ReadinessChecks'];
@@ -198,6 +245,10 @@ export interface components {
     };
     /** @enum {string} */
     ReadinessStatus: 'ready' | 'not_ready';
+    /** @description Ten single-use codes, shown once (R8). Secret-bearing: `no-store` body only. */
+    RecoveryCodes: {
+      recoveryCodes: string[];
+    };
     /** @enum {string} */
     SecondFactorNext: 'workspace';
     SecondFactorRequest: {
@@ -232,6 +283,18 @@ export interface components {
       /** @description The challenge's CSRF token for the code step (R7). Present with `second_factor`. */
       csrfToken?: string | null;
       next: components['schemas']['SignInNext'];
+    };
+    /** @description A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only. */
+    TotpEnrollment: {
+      /** Format: date-time */
+      expiresAt: string;
+      otpauthUri: string;
+      qr: components['schemas']['Qr'];
+      /** @description Base32, grouped in fours, for manual entry. */
+      setupKey: string;
+    };
+    VerifyRequest: {
+      code: string;
     };
   };
   responses: never;
@@ -530,6 +593,128 @@ export interface operations {
       };
       /** @description CSRF or Origin check failed */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  startTotpEnrollment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A pending authenticator */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TotpEnrollment'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, or reauthentication required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  verifyTotpEnrollment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerifyRequest'];
+      };
+    };
+    responses: {
+      /** @description Verified; the session is rotated to full */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecoveryCodes'];
+        };
+      };
+      /** @description Wrong code, expired key or no valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, or reauthentication required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Rate limited; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Hashing capacity saturated; see Retry-After */
+      503: {
         headers: {
           [name: string]: unknown;
         };

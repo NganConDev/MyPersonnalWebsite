@@ -239,7 +239,7 @@ Tests first:
 - [X] T041 [US1] Test (neg) `[V:B]`: replay in `apps/api/tests/identity_signin.rs`. Two concurrent
   submissions of one code give at most one success, and an earlier step is refused (DM
   `owner_totp.last_used_step`).
-- [ ] T042 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_sessions.rs`:
+- [X] T042 [US1] Test (neg) `[V:B]`: in `apps/api/tests/identity_sessions.rs`:
   - idle and absolute expiry, using controlled time, take effect immediately;
   - sign-out ends the session server-side, and the old cookie gets 401;
   - a pre-sign-in identifier is refused;
@@ -319,16 +319,16 @@ Then implementation:
 
 ## Phase 5: US2 — First sign-in requires TOTP enrollment (P1)
 
-- [ ] T055 [P] [US2] Test (neg) `[V:B]`: in `apps/api/tests/identity_access_matrix.rs`, every
+- [X] T055 [P] [US2] Test (neg) `[V:B]`: in `apps/api/tests/identity_access_matrix.rs`, every
   OpenAPI route at the levels none, challenge, enrollment, full and recent is allowed only at its
   contract level. Only the four FR-016 endpoints accept an enrollment-only session (SC-002).
-- [ ] T056 [US2] Test (neg) `[V:B]`: in `apps/api/tests/identity_enroll.rs`:
+- [X] T056 [US2] Test (neg) `[V:B]`: in `apps/api/tests/identity_enroll.rs`:
   - a pending secret expires after 10 minutes (DM `owner_totp.created_at`, `owner_totp.state`);
   - a wrong code does not verify;
   - verifying rotates the session to full (DM `sessions.level`) and issues 10 codes;
   - the setup key appears only in the `no-store` body;
   - an enrollment session expires after 10 minutes.
-- [ ] T057 [US2] Impl: `POST /auth/totp/enrollment` and `…/verify`, with the QR matrix, in
+- [X] T057 [US2] Impl: `POST /auth/totp/enrollment` and `…/verify`, with the QR matrix, in
   `apps/api/src/features/identity/{routes.rs,totp.rs}`. Promote DM `owner_totp.state` and set DM
   `owner_totp.verified_at`. Regenerate the contract.
 - [ ] T058 [US2] Impl: `apps/web/src/app/workspace/enroll/page.tsx`, with `Enrollment`: an inline

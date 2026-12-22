@@ -168,6 +168,10 @@ pub async fn update_hash(pool: &PgPool, id: Uuid, hash: &str) -> Result<(), sqlx
     Ok(())
 }
 
+pub async fn id(pool: &PgPool) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar!("SELECT id FROM owner").fetch_optional(pool).await
+}
+
 pub async fn username(pool: &PgPool) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar!("SELECT username FROM owner").fetch_optional(pool).await
 }

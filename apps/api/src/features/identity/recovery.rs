@@ -103,6 +103,33 @@ pub fn generate_batch() -> Result<Vec<NewCode>, RandomError> {
     Ok(codes)
 }
 
+/// Replaces the owner's whole batch (R8) in the caller's transaction: the earlier codes are
+/// deleted and the new ones inserted with their Argon2id hashes.
+pub async fn replace_batch(
+    tx: &mut sqlx::PgConnection,
+    owner_id: uuid::Uuid,
+    hashed: &[(String, String)],
+) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM recovery_codes WHERE owner_id = $1", owner_id)
+        .execute(&mut *tx)
+        .await?;
+    let batch = uuid::Uuid::new_v4();
+    for (lookup, hash) in hashed {
+        sqlx::query!(
+            r#"INSERT INTO recovery_codes (id, owner_id, lookup, secret_hash, batch_id, created_at)
+               VALUES ($1, $2, $3, $4, $5, now())"#,
+            uuid::Uuid::new_v4(),
+            owner_id,
+            lookup,
+            hash,
+            batch,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -364,6 +364,156 @@
         }
       }
     },
+    "/auth/totp/enrollment": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes.",
+        "operationId": "startTotpEnrollment",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "A pending authenticator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnrollment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/totp/enrollment/verify": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Verifies the pending authenticator. In one transaction: the code's step is used, the secret\npromoted (an older one deleted), a new recovery batch issued, other sessions ended when an\nauthenticator is replaced (FR-027), and this session rotated to `full`.",
+        "operationId": "verifyTotpEnrollment",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified; the session is rotated to full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong code, expired key or no valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": ["health"],
@@ -547,6 +697,21 @@
           }
         }
       },
+      "Qr": {
+        "type": "object",
+        "description": "A QR code as a row-major string of `0` (light) and `1` (dark) modules (R5); the web draws it\nas an inline SVG path, so the secret is never in a URL.",
+        "required": ["size", "modules"],
+        "properties": {
+          "modules": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Readiness": {
         "type": "object",
         "description": "Readiness to serve traffic.",
@@ -578,6 +743,19 @@
       "ReadinessStatus": {
         "type": "string",
         "enum": ["ready", "not_ready"]
+      },
+      "RecoveryCodes": {
+        "type": "object",
+        "description": "Ten single-use codes, shown once (R8). Secret-bearing: `no-store` body only.",
+        "required": ["recoveryCodes"],
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "SecondFactorNext": {
         "type": "string",
@@ -668,6 +846,36 @@
           },
           "next": {
             "$ref": "#/components/schemas/SignInNext"
+          }
+        }
+      },
+      "TotpEnrollment": {
+        "type": "object",
+        "description": "A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.",
+        "required": ["setupKey", "otpauthUri", "qr", "expiresAt"],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "otpauthUri": {
+            "type": "string"
+          },
+          "qr": {
+            "$ref": "#/components/schemas/Qr"
+          },
+          "setupKey": {
+            "type": "string",
+            "description": "Base32, grouped in fours, for manual entry."
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string"
           }
         }
       }

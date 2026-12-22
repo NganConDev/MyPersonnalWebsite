@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET revoked_at = now(), revoked_reason = $2\n           WHERE id <> $1 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "session_end_reason",
+            "kind": {
+              "Enum": [
+                "sign_out",
+                "revoked",
+                "revoke_others",
+                "password_changed",
+                "authenticator_replaced",
+                "recovery_used",
+                "operator_reset",
+                "rotated"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9be90e37929cf50688058c746bb1036442de7973a28c45e78ae3bcdd6c46aa50"
+}

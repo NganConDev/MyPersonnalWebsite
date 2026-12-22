@@ -94,10 +94,11 @@ function Problem({ state, t }: { state: VerifyState; t: Copy }) {
   );
 }
 
-function Head({ title, intro }: { title: string; intro?: string }) {
+function Head({ title, intro, nested }: { title: string; intro?: string; nested?: boolean }) {
+  const H = nested ? 'h3' : 'h1';
   return (
     <div className="ws-authhead">
-      <h1>{title}</h1>
+      <H>{title}</H>
       {intro && <p className="ws-sub">{intro}</p>}
     </div>
   );
@@ -114,7 +115,16 @@ export function EnrollFlow({
   unavailable,
   t,
   icons,
+  start = startEnrollment,
+  doneHref = '/workspace',
+  nested = false,
 }: {
+  /** Starts (or restarts) the pending key: enrollment, or replacement from Account. */
+  start?: () => Promise<void>;
+  /** Where Continue goes once the codes are saved. */
+  doneHref?: string;
+  /** Inside a page that already has its heading (Account): h3 headings. */
+  nested?: boolean;
   pending: Pending | null;
   /** "Key expires at 14:12 GMT+7", zoned on the server. */
   expires: string | null;
@@ -131,7 +141,7 @@ export function EnrollFlow({
     return (
       <>
         <Stepper t={t} at={2} />
-        <Head title={t.recoveryTitle} />
+        <Head title={t.recoveryTitle} nested={nested} />
         <Alert kind="info" live={false}>
           {t.recoveryIntro}
         </Alert>
@@ -159,7 +169,11 @@ export function EnrollFlow({
             {t.download}
           </a>
         </div>
-        <form className="ws-form" method="get" action="/workspace">
+        <form className="ws-form" method="get" action={doneHref.split('?')[0]}>
+          {doneHref.includes('?') &&
+            [...new URLSearchParams(doneHref.split('?')[1])].map(([k, v]) => (
+              <input key={k} type="hidden" name={k} value={v} />
+            ))}
           <label className="ws-check">
             <input type="checkbox" required />
             <span>{t.savedCodes}</span>
@@ -188,9 +202,9 @@ export function EnrollFlow({
     return (
       <>
         <Stepper t={t} at={1} />
-        <Head title={t.enrollTitle} intro={t.enrollIntro} />
+        <Head title={t.enrollTitle} intro={t.enrollIntro} nested={nested} />
         <Problem state={unavailable ? { status: 'unavailable' } : state} t={t} />
-        <form className="ws-form" action={startEnrollment}>
+        <form className="ws-form" action={start}>
           <SubmitButton label={t.showKey} pending={t.verifying} loader={icons.loader} />
         </form>
       </>
@@ -200,7 +214,7 @@ export function EnrollFlow({
   return (
     <>
       <Stepper t={t} at={1} />
-      <Head title={t.enrollTitle} intro={t.enrollIntro} />
+      <Head title={t.enrollTitle} intro={t.enrollIntro} nested={nested} />
       <div className="ws-scan">
         <div className="ws-qrframe">
           <Qr size={pending.qr.size} modules={pending.qr.modules} />

@@ -7,14 +7,16 @@ export function ZonedTime({
   lang,
   seconds,
   timeOnly,
+  dateOnly,
 }: {
   value: string | Date;
   zone: string;
   lang: 'en' | 'vi';
   seconds?: boolean;
   timeOnly?: boolean;
+  dateOnly?: boolean;
 }) {
-  const z = zoned(value, zone, lang, { seconds, timeOnly });
+  const z = zoned(value, zone, lang, { seconds, timeOnly, dateOnly });
   if (!z) return null;
   return (
     <time dateTime={z.iso} title={z.iso} className="ws-time">

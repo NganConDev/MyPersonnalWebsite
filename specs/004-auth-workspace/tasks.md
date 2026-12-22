@@ -445,9 +445,9 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   `POST /owner/account/recovery-codes`, each with its FR-027 effects in one transaction, in
   `apps/api/src/features/identity/routes.rs`. Set DM `sessions.reauthenticated_at`,
   `sessions.rotated_from` and `owner.password_changed_at`. Regenerate the contract.
-- [ ] T072 [US5] Impl: `apps/web/src/app/workspace/(shell)/settings/account/page.tsx`, with
+- [X] T072 [US5] Impl: `apps/web/src/app/workspace/(shell)/settings/account/page.tsx`, with
   `ReauthPanel` (design-proposal §5.1b and §5.3).
-- [ ] T073 [US5] Test `[V:H]`: in `e2e/tests/workspace-account.spec.ts`, change the password with
+- [X] T073 [US5] Test `[V:H]`: in `e2e/tests/workspace-account.spec.ts`, change the password with
   reauthentication; a second context is signed out; the old password fails.
 
 ---

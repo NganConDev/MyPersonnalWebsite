@@ -53,6 +53,13 @@ export async function verifyEnrollment(_prev: VerifyState, form: FormData): Prom
       : { status: 'unavailable' };
   }
   if (r.status === 429) return { status: 'rate', wait: waitMinutes(r.retryAfter) };
+  // Replacing from Account: the 5-minute window lapsed, so confirm again (never "wrong code").
+  if (
+    r.status === 403 &&
+    (r.body as { type?: unknown } | null)?.type === 'about:blank#reauthentication-required'
+  ) {
+    redirect('/workspace/settings/account?action=authenticator&m=reauth#account-authenticator');
+  }
   if (r.unavailable || r.status >= 500) {
     return { status: r.status === 503 && !r.unavailable ? 'busy' : 'unavailable' };
   }

@@ -129,7 +129,7 @@ test('navigation lists exactly the working modules at 320, 768 and 1,280 px', as
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/workspace');
     // The modules whose page and API work (nav.ts); update as each story ships.
-    const modules = ['Overview', 'Sessions', 'Security activity'];
+    const modules = ['Overview', 'Account', 'Sessions', 'Security activity'];
     const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
     // Three working modules: the labelled bottom bar appears on phones only (W5).
     const bottom = page.getByRole('navigation', { name: 'Quick navigation' });

@@ -384,7 +384,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   (which gains a `workspace` scope for `ws_language`); `AccountMenu` is a native disclosure, so
   the signed-in name and Sign out work without JavaScript; collapsed items keep accessible names
   and tooltips (FR-042, FR-044, W3, W4).
-- [ ] T063 [US3] Test infrastructure (test-only, isolated): `e2e/support/health-proxy.ts` forwards
+- [X] T063 [US3] Test infrastructure (test-only, isolated): `e2e/support/health-proxy.ts` forwards
   every request to the real API except `GET /health/*`, which it answers with the scripted state:
   - live and ready (healthy);
   - each not-ready reason;
@@ -394,11 +394,12 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
   Wire it through `e2e/compose.states.yaml`, which points web's `API_INTERNAL_URL` at the proxy.
   Authentication is never stubbed, and nothing is added under `apps/`.
-- [ ] T064 [US3] Test `[V:H]`: in `e2e/tests/workspace-overview.spec.ts`:
-  - **isolated stack** (its own compose project and database volume): healthy, then degraded after
-    `docker compose stop db`, then unavailable with the database unknown after stopping `api`;
-  - **through the T063 proxy**: unknown, loading, and degraded for pending, failed and
-    incompatible;
+- [X] T064 [US3] Test `[V:H]`: in `e2e/tests/workspace-overview.spec.ts`:
+  - **isolated stack** (its own compose project and database volume): healthy; after
+    `docker compose stop db`, and again after stopping `api`, only the outage message (the session
+    check needs both, so no workspace content renders);
+  - **through the T063 proxy**: unknown, loading, no answer (API not responding, database
+    unknown), and degraded for pending, failed and incompatible;
   - navigation shows exactly the working modules at 320, 768 and 1,280 px (sheet or bottom bar on
     phones, collapsed and expanded sidebar), with no horizontal scroll (SC-008, SC-010).
 

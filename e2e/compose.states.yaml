@@ -1,0 +1,26 @@
+# T063, test-only: run web through the scripted health proxy. Use only with an isolated compose
+# project (its own database volume), never the owner's stack:
+#   COMPOSE_PROJECT_NAME=personal004t docker compose --env-file .env \
+#     -f infra/compose.yaml -f e2e/compose.states.yaml up -d --no-build --wait
+services:
+  health-proxy:
+    image: node:24.24.0-bookworm-slim
+    command: ['node', '/proxy/health-proxy.ts']
+    environment:
+      UPSTREAM: http://api:8080
+      PORT: '8099'
+    volumes:
+      # Relative to infra/, the first compose file.
+      - ../e2e/support/health-proxy.ts:/proxy/health-proxy.ts:ro
+    ports:
+      - '127.0.0.1:${STATES_PORT:-8099}:8099'
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+  web:
+    environment:
+      API_INTERNAL_URL: http://health-proxy:8099
+    depends_on:
+      health-proxy:
+        condition: service_started

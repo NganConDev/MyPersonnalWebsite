@@ -5,10 +5,11 @@ import paths from './paths.json';
 type IconNode = [string, Record<string, string>][];
 
 /**
- * Lucide path data, copied from the pinned lucide-react by `scripts/icons.mjs` into paths.json
+ * Lucide path data (ISC, and MIT for Feather-derived icons: see LUCIDE-LICENSE), copied from the
+ * pinned lucide-react by `scripts/icons.mjs` into paths.json
  * and drawn on the server: no Lucide module, and so no Lucide runtime, reaches the browser.
  */
-const data = paths as unknown as Record<IconName, IconNode>;
+const data = paths.icons as unknown as Record<IconName, IconNode>;
 
 /** Every concept this module can draw, in inventory order (for the design-system specimen). */
 export const iconNames = Object.keys(data) as IconName[];

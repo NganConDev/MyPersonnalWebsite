@@ -33,7 +33,15 @@ test('no app module imports lucide-react; paths.json holds exactly the inventory
   const source = read('./index.tsx');
   assert.doesNotMatch(source, /from 'lucide-react/);
   const { build } = await import('../../../../scripts/icons.mjs');
-  assert.deepEqual(JSON.parse(read('./paths.json')), await build());
+  const files = await build();
+  // Deterministic: two builds give the same bytes, and they match the committed files.
+  assert.deepEqual(await build(), files);
+  assert.equal(read('./paths.json'), files.paths);
+  assert.equal(read('./LUCIDE-LICENSE'), files.license);
+  const paths = JSON.parse(files.paths);
+  assert.deepEqual(Object.keys(paths.icons), Object.keys(inventory));
+  assert.match(paths.source, /^lucide-react@\d+\.\d+\.\d+$/);
+  assert.match(files.license, /ISC License/);
 });
 
 test('DESIGN.md lists the same inventory', () => {

@@ -191,7 +191,8 @@ check the wide layout for heading wrap and line length.
 
 - **Family** — Lucide only. No app module imports `lucide-react`:
   - `pnpm --filter web icons` copies the inventory icons' path data from the pinned package into
-    `features/design-system/icons/paths.json`, and `make check` fails if that file drifts;
+    `features/design-system/icons/paths.json`, with Lucide's licence beside it in `LUCIDE-LICENSE`
+    (ISC; MIT for the Feather-derived icons). `make check` fails if either file drifts;
   - `<Icon>` draws each icon from that data as a server-rendered SVG;
   - no Lucide runtime ships;
   - lint blocks imports anywhere else.

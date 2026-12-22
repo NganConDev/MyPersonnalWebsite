@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM security_events\n           WHERE event_type = 'retention_purge' AND outcome = 'failure'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "93b45dbe2c6ab573c39cf3d22085d48bae48df84683bd3cd736f0f3ec30cdb34"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO security_events (event_type, outcome) VALUES ('signed_out', 'success')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "014791130262d53a8ac871e73120b1c05b8643a491b7a116e32997eba07c09c9"
+}

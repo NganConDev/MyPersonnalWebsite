@@ -83,12 +83,23 @@ async fn serve() -> ExitCode {
     ));
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
+    let retention = match config.retention_database_url.as_ref().map(|u| u.expose().parse()) {
+        None => None,
+        Some(Ok(options)) => Some(options),
+        Some(Err(_)) => {
+            tracing::error!("invalid RETENTION_DATABASE_URL");
+            return ExitCode::from(2);
+        }
+    };
+    let cleanup = api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;
     tracing::info!("shutdown signal received; draining requests");
     let _ = shutdown_tx.send(true);
 
+    // The cleanup stops at the signal; a run in progress rolls back.
+    cleanup.abort();
     match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");

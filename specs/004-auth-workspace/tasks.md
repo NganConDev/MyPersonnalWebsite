@@ -184,14 +184,14 @@ These tasks create the `sessions` and `security_events` tables before any SQLx q
 **Independent test**: T015–T017 pass on fresh and upgraded databases, and the retention job works
 with its own pool.
 
-- [ ] T034 [US8] Test (neg) `[V:E]`: in `apps/api/tests/identity_jobs.rs`:
+- [X] T034 [US8] Test (neg) `[V:E]`: in `apps/api/tests/identity_jobs.rs`:
   - the daily job deletes only sessions dead for more than 24 hours, so removal takes at most 48
     hours (FR-011). Challenge and throttle rows join when T047 creates their tables, and T047
     extends this test;
   - the purge runs only through the retention pool and records `retention_purge` with the count;
   - a purge failure does not affect readiness;
   - the advisory lock blocks a second concurrent run.
-- [ ] T035 [US8] Impl: `apps/api/src/features/identity/jobs.rs`, with a retention pool of 1
+- [X] T035 [US8] Impl: `apps/api/src/features/identity/jobs.rs`, with a retention pool of 1
   connection and `min_connections = 0`, started from `serve`. Tables added later (T047, T082) join
   its cleanup in their own tasks.
 

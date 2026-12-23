@@ -377,7 +377,7 @@ async fn public_projects(state: &AppState) -> Result<Vec<ProjectRow>, ApiError> 
         r#"SELECT id AS "id!", slug AS "slug!", title_en, title_vi, summary_en, summary_vi,
                   role_en, role_vi, start_month AS "start_month!", end_month, featured,
                   case_study, updated_at AS "updated_at!", omitted_locales AS "omitted_locales!"
-           FROM public_projects ORDER BY position, id"#
+           FROM public_projects ORDER BY position, start_month DESC, slug"#
     )
     .fetch_all(&state.pool)
     .await

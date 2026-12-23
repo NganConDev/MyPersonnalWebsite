@@ -22,18 +22,23 @@ publish_visibility  ENUM private | public
 | version | int | starts 1, +1 per update (R4) |
 | created_at, updated_at | timestamptz | |
 | import_key | text NULL UNIQUE | set only by the import (R10) |
-| omitted_locales | text[] | ⊆ {en, vi}, at most one |
+| omitted_locales | text[] | ⊆ {en, vi}, at most one; not on resumes |
+| attention | jsonb | `[]` or a list of `{field, locale?, code, message}` from a failed schedule or the import (FR-031); cleared on successful publish |
 
 **State transitions** (validated in Rust, `publishing::transition`):
 
 ```text
-draft ──publish──▶ published ──unpublish──▶ draft
-draft ──schedule─▶ scheduled ──(job, time reached)──▶ published
+draft ──publish──▶ published ──unpublish──▶ draft          (visibility kept)
+draft ──schedule─▶ scheduled ──(job, time reached, valid)──▶ published
+                   scheduled ──(job, invalid)──▶ draft + attention (FR-031)
 scheduled ──cancel──▶ draft          published/draft ──archive──▶ archived
 archived ──restore──▶ draft          draft/archived ──delete──▶ (row removed, if unreferenced)
 ```
 Publish and schedule run publish validation (FR-006) first; failure returns all problems.
-Visibility changes freely; only `published ∧ public` is visible.
+Visibility changes freely; only `published ∧ public` is visible. Singletons (profile, contact)
+allow only publish/unpublish. Skills, project links and case studies have no state of their own;
+they follow their skill group or project. Publishing may also publish the draft images the item
+uses (`alsoPublishMedia`, default true), validated the same way.
 
 ## Media (module `media`)
 

@@ -39,12 +39,12 @@ if the asset is in `public_media`.
 
 | Endpoint | Notes |
 |---|---|
-| `GET /owner/portfolio` | overview: counts per type × state, items needing attention |
+| `GET /owner/portfolio` | overview: counts per type × state, next scheduled, items with `attention` (also used by the workspace Overview "Content" panel, design C13) |
 | `GET /owner/{type}` · `POST /owner/{type}` | `type ∈ experiences, education, skill-groups, projects, social-profiles`; POST creates a draft |
 | `GET /owner/{type}/{id}` · `PUT …` (`version` required) · `DELETE …` | DELETE only for draft/archived; `409 in-use` if referenced |
 | `GET /owner/profile` · `PUT /owner/profile` · same for `/owner/contact` | singletons |
 | `PUT /owner/{type}/order` | `{ids: [...]}` full order |
-| `POST /owner/{type}/{id}/publish` · `/unpublish` · `/schedule {at}` · `/cancel-schedule` · `/archive` · `/restore` | state transitions; `422 publish-invalid`; body `version` |
+| `POST /owner/{type}/{id}/publish` · `/unpublish` · `/schedule {at}` · `/cancel-schedule` · `/archive` · `/restore` | state transitions; `422 publish-invalid`; body `{version, visibility?, alsoPublishMedia?}`; singletons (`profile`, `contact`) accept publish/unpublish only |
 | `PUT /owner/{type}/{id}/visibility {visibility, version}` | |
 | `GET /owner/{type}/{id}/preview?locale=` | same shape as public JSON, from base tables; `no-store`, `X-Robots-Tag: noindex` |
 | `GET /owner/resumes` · `PUT /owner/resumes/{locale}` | `{mediaId, filename, updatedOn, version}` |

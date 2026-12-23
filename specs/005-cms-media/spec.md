@@ -37,6 +37,34 @@ The visual and UX layer is in [`design-proposal.md`](design-proposal.md).
 - Q: Does the workspace become bilingual? → A: The workspace UI keeps 004's languages; every
   content field the owner edits has an English and a Vietnamese value side by side.
 
+### Session 2026-12-24 (gaps found by the design review; delegated)
+
+- Unpublish → the item returns to **draft**; its visibility is kept.
+- Visibility is independent of state. **Published + private** hides a published item from the site
+  without losing its published date (a quick "take down"). A scheduled item publishes with the
+  visibility it has at that moment; the publish panel defaults visibility to public.
+- **Singletons** (profile, contact channel) can be published and unpublished only — never archived
+  or deleted.
+- **Units of publication**: profile, contact channel, each social profile, experience, education
+  entry, **skill group** (its skills follow it), **project** (its links and case study follow it),
+  each résumé (one per language, no "omitted language"), and each media asset.
+- **Publishing with draft images**: publishing an item MAY also publish the draft images it uses
+  (offered, on by default); those images pass the same validation.
+- **Replace file** keeps the media item's identity, alt text, caption, rights and usages; the public
+  URL changes (it contains the content hash), so caches never serve the old file.
+- **A scheduled item that fails validation** at its time returns to draft, is flagged "needs
+  attention" with the problems, and the failure is audited; the owner sees it on the Portfolio
+  overview and the workspace Overview.
+- **Import problems** are stored on the item as the same "needs attention" list, cleared by the next
+  successful publish; the operator command prints the summary (no workspace page).
+- **Audit events** store the action, item type, identifier and slug (if any) — never titles or text.
+  The activity view looks up the current title when shown; a deleted item shows as
+  "Deleted <type>" with its slug.
+- **Slugs** are shared by both languages.
+- **Delete** applies to drafts and archived items only, and never to singletons.
+- **Media**: the rights note is required at upload; caption and alt text are bilingual.
+- **Field limits** are listed in [data-model.md](data-model.md); the editor shows remaining characters.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 — Publish safety for every publishable item (Priority: P1)
@@ -169,7 +197,7 @@ the item and the time, and appears in the workspace's security activity view.
 **Why this priority**: Accountability and incident review; uses the existing audit trail.
 
 **Independent Test**: Publish then archive a project; both events appear in the activity view with
-the item's title.
+the item's current title (looked up when shown; events themselves store no titles).
 
 **Acceptance Scenarios**:
 
@@ -224,9 +252,11 @@ the item's title.
 
 **Portfolio management**
 
-- **FR-010**: The owner MUST be able to create, edit, preview, publish, unpublish, archive, restore
-  and delete: profile (single), contact channel (single), social profiles, experience, education,
-  skill groups and skills, projects with case studies, and résumés (one per language).
+- **FR-010**: The owner MUST be able to create, edit, preview, publish, unpublish, schedule,
+  archive, restore and delete social profiles, experience, education, skill groups (with their
+  skills), projects (with links and case studies) and résumés (one per language). Profile and
+  contact channel are singletons: edit, preview, publish and unpublish only. Delete applies only
+  to drafts and archived items.
 - **FR-011**: Every text field MUST have English and Vietnamese values edited side by side; an item
   MAY mark one language as omitted.
 - **FR-012**: The owner MUST be able to set display order for every list and choose up to three
@@ -270,8 +300,12 @@ the item's title.
 
 - **FR-027**: Every CMS and media management action MUST require the owner session, CSRF protection
   and 004's authorization; the public API MUST be read-only.
-- **FR-028**: Publish, unpublish, schedule, archive, restore, delete, upload, replace and import
-  MUST write append-only audit events (action, item type and identifier, time), never content.
+- **FR-028**: Publish, unpublish, schedule, schedule failure, visibility change, archive, restore,
+  delete, upload, replace and import MUST write append-only audit events (action, item type,
+  identifier, slug if any, time), never titles, text or file contents.
+- **FR-031**: A scheduled item that fails publish validation at its time MUST return to draft with
+  a stored "needs attention" problem list, shown on the Portfolio overview and the workspace
+  Overview until the next successful publish. Import problems use the same list.
 - **FR-029**: Refused uploads MUST write a security event with the reason and size.
 - **FR-030**: Uploads MUST be rate-limited per session (default 60 files per 10 minutes).
 

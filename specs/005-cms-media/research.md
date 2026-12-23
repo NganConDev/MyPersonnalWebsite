@@ -35,7 +35,9 @@ with SQLx offline metadata).
 
 **Decision**: An in-process Tokio job every 20 s takes `pg_try_advisory_xact_lock(<publishing>)`
 and runs one `UPDATE … SET state='published', published_at=scheduled_at, scheduled_at=NULL
-WHERE state='scheduled' AND scheduled_at <= now() RETURNING …`, writing one audit event per row.
+WHERE state='scheduled' AND scheduled_at <= now() RETURNING …` for items that pass publish
+validation (checked per row in the same transaction); invalid rows go to `draft` with
+`attention` set and a `content_schedule_failed` event (FR-031). One audit event per row.
 **Rationale**: FR-004 (≤ 1 min, once, multi-instance safe) with the roadmap's "Tokio + PG lock,
 no queue" rule. Worst case latency 20 s + 60 s web cache ≤ 80 s → tightened by R6 (cache 30 s).
 
@@ -129,9 +131,10 @@ Test databases get fixtures via the same command with `--fixtures`, which refuse
 **Decision**: Extend `security_event_type` through an identity-owned migration
 (`<ver>_identity_content_event_types.sql`, `ALTER TYPE … ADD VALUE`) with `content_published`,
 `content_unpublished`, `content_scheduled`, `content_archived`, `content_restored`,
-`content_deleted`, `media_uploaded`, `media_replaced`, `media_deleted`, `media_upload_refused`,
+`content_deleted`, `content_schedule_failed`, `content_visibility_changed`, `media_uploaded`, `media_replaced`, `media_deleted`, `media_upload_refused`,
 `content_imported`. `details` holds `{kind, id, slug?}` only (FR-028). The security activity
-page lists them under a "Content" filter.
+page lists them under a "Content" filter and looks up the current title at display time
+("Deleted <kind>" + slug when the row is gone).
 **Alternatives**: a second audit table (two logs to review; roadmap says one AuditEvent).
 
 ## R12 — Upload rate limit

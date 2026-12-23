@@ -38,10 +38,23 @@ pub enum EventType {
     HashCapacityExceeded,
     ThrottleCleared,
     RetentionPurge,
+    ContentPublished,
+    ContentUnpublished,
+    ContentScheduled,
+    ContentArchived,
+    ContentRestored,
+    ContentDeleted,
+    ContentScheduleFailed,
+    ContentVisibilityChanged,
+    MediaUploaded,
+    MediaReplaced,
+    MediaDeleted,
+    MediaUploadRefused,
+    ContentImported,
 }
 
 impl EventType {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 40] = [
         Self::SignInSucceeded,
         Self::PasswordFailed,
         Self::CodeFailed,
@@ -69,6 +82,19 @@ impl EventType {
         Self::HashCapacityExceeded,
         Self::ThrottleCleared,
         Self::RetentionPurge,
+        Self::ContentPublished,
+        Self::ContentUnpublished,
+        Self::ContentScheduled,
+        Self::ContentArchived,
+        Self::ContentRestored,
+        Self::ContentDeleted,
+        Self::ContentScheduleFailed,
+        Self::ContentVisibilityChanged,
+        Self::MediaUploaded,
+        Self::MediaReplaced,
+        Self::MediaDeleted,
+        Self::MediaUploadRefused,
+        Self::ContentImported,
     ];
 }
 
@@ -89,6 +115,8 @@ pub enum ThrottleScope {
     Source,
     Account,
     Ceiling,
+    /// Feature 005 R12: uploads per session.
+    MediaUpload,
 }
 
 /// Which step an event refers to.

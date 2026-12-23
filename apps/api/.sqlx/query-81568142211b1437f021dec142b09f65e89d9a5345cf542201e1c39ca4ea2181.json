@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - now())::float8\n                    AS \"secs\",\n                  GREATEST(next_attempt_at, ceiling_until) AS \"until\",\n                  COALESCE(ceiling_until > now(), false) AS \"ceiling!\"\n           FROM owner",
+  "query": "SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - clock_timestamp())::float8\n                    AS \"secs\",\n                  GREATEST(next_attempt_at, ceiling_until) AS \"until\",\n                  COALESCE(ceiling_until > clock_timestamp(), false) AS \"ceiling!\"\n           FROM owner",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "e6d2abfc5fb321a24ed0a9b42557a48124e8b342e5218c695b5ffb48d4235b37"
+  "hash": "81568142211b1437f021dec142b09f65e89d9a5345cf542201e1c39ca4ea2181"
 }

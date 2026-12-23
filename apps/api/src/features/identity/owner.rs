@@ -109,15 +109,19 @@ pub struct Wait {
 /// one attempt per gap, none during a ceiling pause. Failures older than 24 hours no longer
 /// count (the ceiling window).
 pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
+    // `clock_timestamp()`, not `now()`: a reservation that waited on another's row lock re-checks
+    // this WHERE against the value that one committed, which is later than this transaction's
+    // start. Against `now()` a zero-gap reservation lost and refused a correct password (qa T091).
     let reserved = sqlx::query_as!(
         Credentials,
         r#"UPDATE owner
-           SET next_attempt_at = now() + make_interval(secs =>
-                 CASE WHEN next_attempt_at < now() - interval '24 hours' OR failed_attempts <= 4
+           SET next_attempt_at = clock_timestamp() + make_interval(secs =>
+                 CASE WHEN next_attempt_at < clock_timestamp() - interval '24 hours'
+                           OR failed_attempts <= 4
                       THEN 0
                       ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)
-           WHERE (next_attempt_at IS NULL OR next_attempt_at <= now())
-             AND (ceiling_until IS NULL OR ceiling_until <= now())
+           WHERE (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp())
+             AND (ceiling_until IS NULL OR ceiling_until <= clock_timestamp())
            RETURNING id, username, password_hash"#
     )
     .fetch_optional(pool)
@@ -126,10 +130,10 @@ pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
         return Ok(Reservation::Go(Some(c)));
     }
     let wait = sqlx::query!(
-        r#"SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - now())::float8
+        r#"SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - clock_timestamp())::float8
                     AS "secs",
                   GREATEST(next_attempt_at, ceiling_until) AS "until",
-                  COALESCE(ceiling_until > now(), false) AS "ceiling!"
+                  COALESCE(ceiling_until > clock_timestamp(), false) AS "ceiling!"
            FROM owner"#
     )
     .fetch_optional(pool)

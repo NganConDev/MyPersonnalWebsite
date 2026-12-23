@@ -33,6 +33,8 @@ pub struct AppState {
     pub migrator: &'static Migrator,
     /// Origin, cookie, proxy and key settings for the identity module (Feature 004).
     pub identity: Arc<features::identity::Settings>,
+    /// Media byte store and ingest limiter (Feature 005 R7, R8).
+    pub media: Arc<features::media::Media>,
 }
 
 impl AppState {
@@ -41,7 +43,14 @@ impl AppState {
             pool,
             migrator: &MIGRATOR,
             identity: Arc::new(identity),
+            media: Arc::new(features::media::Media::on_disk(config::DEFAULT_MEDIA_ROOT)),
         }
+    }
+
+    /// The media store and ingest limit to use (main: from config; tests: a temp directory).
+    pub fn with_media(mut self, media: features::media::Media) -> Self {
+        self.media = Arc::new(media);
+        self
     }
 
     /// Readiness against another migration set (tests use fixture migrations).

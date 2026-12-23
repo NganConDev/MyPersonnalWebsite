@@ -78,10 +78,15 @@ async fn serve() -> ExitCode {
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let app = build_app(AppState::new(
-        pool.clone(),
-        api::features::identity::Settings::from_config(&config),
-    ));
+    let media = api::features::media::Media::from_config(&config);
+    let media_store = media.store.clone();
+    let app = build_app(
+        AppState::new(
+            pool.clone(),
+            api::features::identity::Settings::from_config(&config),
+        )
+        .with_media(media),
+    );
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
     let retention = match config
@@ -98,6 +103,7 @@ async fn serve() -> ExitCode {
     };
     let cleanup =
         api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
+    let sweep = api::features::media::sweep::spawn(pool.clone(), media_store, shutdown_rx.clone());
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;
@@ -106,6 +112,7 @@ async fn serve() -> ExitCode {
 
     // The cleanup stops at the signal; a run in progress rolls back.
     cleanup.abort();
+    sweep.abort();
     match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");

@@ -340,32 +340,3 @@ and 318). Also fix the column alignment of the `VisibilityPrivate` row at `DESIG
 
 All pass. The tile border (Rule on surface, 1.28 / 1.41) is below 3 : 1, but the thumbnail and
 the file name mark out each tile, and the focus ring passes, so this is not a 1.4.11 failure.
-
-## Applied (frontend, 2026-12-24)
-
-Fixes 1–8 and 10–20 are in `apps/web/src/features/admin/**`, with fix 18 also touching the icon
-inventory, its test allow-list and `DESIGN.md`. Checks: web unit tests (115 pass), typecheck, lint
-and prettier on the admin and design-system folders. Nothing has been run in a browser.
-
-| Fix | Status | Notes |
-| --- | --- | --- |
-| 1 | Done | `DropZone` has `bare` (a `<div>`, no `<noscript>` submit); `MediaPicker` uses it and portals its `<dialog>` into the nearest `.ds`, outside the editor form. |
-| 2 | Done | One form: every panel control, the hidden `csrf` and `hidden` fields, and the primary button carry `form={editorFormId}`. The editor form must not render its own `csrf` or the panel's `hidden` fields. `UnsavedGuard` sets `data-dirty` on the form and CSS demotes the panel's primary while it is set. The server saves first, then acts on `intent` (use `resolveIntent`). |
-| 3 | Done | `BilingualField` inputs are uncontrolled and re-count on the form's `reset`; `MediaPicker` dispatches `change` on its hidden input and restores `value` on `reset`. |
-| 4 | Done | Each level has its own message (`counterMessageKey`, new `counterOverLive`), and only rising changes announce. Unit-tested. |
-| 5 | Done | `DataTable` takes `moved` (announces `t.moved`, `autoFocus` on the same-direction button, flipping via `moveFocusTarget` when it is disabled); the grip icon is gone. The move action must redirect to `?moved={id}&dir=up\|down`. |
-| 6 | Done | `idBase` (default from `useId`), `compact` (visibility only) and `headingLevel` on `PublishPanel`. |
-| 7 | Done | The draft button holds both labels and CSS swaps them with the `when` radio; the date and time fields hide for "Now"; both inputs point `aria-describedby` at the zone note. |
-| 8 | Done | `PanelDetails` (client island: open from 64rem, collapsed summary below). Pages put form and panel in `.adm-editor` (the panel shows first below 64rem, DOM order is unchanged). Textarea fields stack until 52rem. |
-| 9 | **Partly deferred** | Only the badge wrap, line height, radius and `ws-time` are done, and `StatusBadge` now requires time, zone and lang when scheduled. `.adm-info` stays; the move into 004's `Pill` waits until 005 is rebased onto the final 004. |
-| 10 | Done | `uploadedCleanPdf` by MIME type, `dropLabelImages` in the picker, the alt link from `u.id`, and a Dismiss button on refused rows. |
-| 11 | Done | Remove focuses the trigger; Cancel announces and focuses the file input; Stay and Escape focus the link that was clicked. |
-| 12 | Done | The leave bar sits inside the action bar as a full-width first row, and carries `name="next"`. The save action must redirect only to `safeReturnPath(next, …)`. |
-| 13 | Done | Shadow on the dialog, `color-mix` on the backdrop. |
-| 14 | Done | Solid border on `.adm-omitted`. |
-| 15 | Done | `emptyFiltered` (default: note plus "Show all" link). |
-| 16 | Done | Container query, flex moved to inner `.adm-cell` divs, stacked order via grid `order`, inline row actions from 48rem (the disclosure only for stacked rows). |
-| 17 | Done except one | Plurals, `counterOver`, `omittedGeneric`, `Hủy`, `Ngay bây giờ`, moved, incomplete, "nothing saved", `Không có gì bị thay đổi`, offline, `Gỡ ảnh`, `Chế độ hiển thị`. **`Hồ sơ năng lực` is left as it is (owner decision).** |
-| 18 | Done | Four icons are `icon-only` in the inventory, the `iconOnly` allow-list and DESIGN.md; the `VisibilityPrivate` row is realigned. |
-| 19 | Done | `lang` on the column headings, "opens in a new tab", a visible `<dt>` with the date alone in the `<dd>`, `aria-required` on the inputs. No visible required marker, since 004's fields have none. |
-| 20 | Done | Two-column picker grid, the polite result count, `aria-describedby` to the "No alt text" pill, and a labelled `role="group"`. |

@@ -191,8 +191,6 @@ The Medium findings are about the PDF path and resource limits:
   - Make `refusalMessage` fall back to `refuseUnknown` for any unknown code.
   - Add a unit test that feeds the exact problem bodies from `error.rs`.
 
-- **Resolution (frontend, 2026-12-24)**: fixed. `refusalFromResponse(status, body, ctx)` maps `media_refused` + `reason` (type, size, dimensions, pdf-unsafe, corrupt), `rate_limited` or 429 (minutes from `Retry-After`), `busy` or 503, and `payload_too_large` or 413. Anything else becomes `unknown`. `refusalMessage` never throws, even for `__proto__`. The code list now matches `core/error.rs`; `svg` stays as a client-only early refusal. The `edge` and `storage` codes are removed, with copy added in EN and VI. Tests feed the real problem bodies.
-
 ### F6 (Low, confirmed by reading): `public_media` exposes `original_name`
 
 - **Where**: `mig/20261224090400…sql:10`.
@@ -233,8 +231,6 @@ The Medium findings are about the PDF path and resource limits:
 
   Add a test that feeds the consumer `//evil`, `/\evil`, `https://evil` and `/workspace/../x`.
 
-- **Resolution (frontend, 2026-12-24)**: `safeReturnPath(r, fallback)` is exported from `admin/table.ts`. It rejects backslashes, all control characters (including tab), `//`, absolute URLs, anything that resolves outside `/workspace/` (including `..`) and strings over 2 KB. `pickerHref` uses it. **Still open for T024:** the media page must call `safeReturnPath(searchParams.return)`, and the editor save action must call `safeReturnPath(formData.next, itsOwnEditorPath)`.
-
 ### F9 (Info): the raw PDF name scan does not decode `#xx` escapes
 
 `media/ingest.rs:237-247` does not catch `/J#53` or `/JavaScr#69pt`. The parsed-object check
@@ -268,8 +264,6 @@ At `admin/components/DropZone.tsx:93-94`, `extra` is applied after `csrf` with `
 `extra.csrf` replaces the token. At `PublishPanel.tsx:110-112`, `hidden` can add a second `csrf`
 input. Both are only reachable through a programming error. Skip or refuse the `csrf` key in
 both places.
-
-- **Resolution (frontend, 2026-12-24)**: fixed. `withoutReserved()` drops any `csrf` key (any case, trimmed) from `DropZone.extra` and `PublishPanel.hidden`; the token is appended last in the XHR `FormData` and rendered last in the forms. Unit-tested.
 
 ### F14 (Info): `public_profile` exposes media ids without checking they are public
 

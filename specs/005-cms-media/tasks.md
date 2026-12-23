@@ -185,3 +185,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 Setup → Foundational → US1 → (US3 ∥ US2 backend) → US2 frontend → US4 → US5 → Polish.
 Parallel lanes once Phase 2 lands: `[BE]` media (T017–T021) ∥ `[FE]` shared components (T022,
 T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
+
+## Integration amendments (orchestrator, 2026-12-24 — from 009 planning)
+
+- C2's phone bottom bar is superseded later by the five-cell bar (Overview · Log activity · New post ·
+  Insights · More) once 008/009 ship; 005 builds its bar so cells are data-driven.

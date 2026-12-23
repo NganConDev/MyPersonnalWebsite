@@ -175,16 +175,26 @@ async fn revoked_idle_and_absolute_expired_sessions_are_refused_and_not_revived(
     let row = sqlx::query!(r#"SELECT revoked_at IS NOT NULL AS "revoked!", idle_expires_at < now() AS "idle_past!" FROM sessions WHERE id = $1"#, revoked.id)
         .fetch_one(&admin).await.unwrap();
     assert!(row.revoked, "a refused request never clears revoked_at");
-    let row = sqlx::query!(
-        r#"SELECT idle_expires_at < now() AS "past!" FROM sessions WHERE id = $1"#,
-        idle.id
-    )
-    .fetch_one(&admin)
-    .await
-    .unwrap();
-    assert!(
-        row.past,
-        "a refused request never extends an expired session"
+    // A refused request never extends an expired session: since security review F4 the first
+    // use after expiry removes it (recording `session_expired`), so it cannot come back.
+    for id in [idle.id, old.id] {
+        let left = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM sessions
+               WHERE id = $1 AND idle_expires_at > now() AND absolute_expires_at > now()"#,
+            id
+        )
+        .fetch_one(&admin)
+        .await
+        .unwrap();
+        assert_eq!(
+            left, 0,
+            "a refused request never extends an expired session"
+        );
+    }
+    assert_eq!(
+        status(&app, get(&idle)).await.0,
+        StatusCode::UNAUTHORIZED,
+        "and it stays refused"
     );
 }
 

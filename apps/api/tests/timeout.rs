@@ -38,3 +38,19 @@ fn telemetry_does_not_depend_on_error() {
         "telemetry imports error (cycle)"
     );
 }
+
+/// Security review F14: a timeout on an `/auth` route still carries `Cache-Control: no-store`.
+#[tokio::test(start_paused = true)]
+async fn auth_timeouts_are_no_store() {
+    let routes = Router::new().route(
+        "/api/v1/auth/slow",
+        routing::get(|| async {
+            tokio::time::sleep(api::REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+            "late"
+        }),
+    );
+    let res = send(api::layers(routes), get("/api/v1/auth/slow")).await;
+    assert_eq!(res.status(), 503);
+    assert_eq!(res.headers()["cache-control"], "no-store");
+    assert_eq!(res.headers()["pragma"], "no-cache");
+}

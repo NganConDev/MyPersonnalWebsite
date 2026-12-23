@@ -64,6 +64,7 @@ export default async function EnrollPage({
         expires={expires}
         finished={finished}
         unavailable={unavailable}
+        csrf={session?.csrfToken ?? ''}
         t={t}
         icons={{
           loader: <Icon name="Loading" />,

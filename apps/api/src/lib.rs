@@ -51,20 +51,28 @@ impl AppState {
     }
 }
 
-/// Assembles the HTTP application. Layer order (outermost first):
-/// request id → trace → timeout → routes.
+/// Assembles the HTTP application: the routes inside [`layers`].
 pub fn build_app(state: AppState) -> Router {
     let (api, _) = openapi::split();
 
-    Router::new()
-        .nest("/api/v1", api)
-        .fallback(error::not_found)
-        .method_not_allowed_fallback(error::method_not_allowed)
-        .with_state(state)
+    layers(
+        Router::new()
+            .nest("/api/v1", api)
+            .fallback(error::not_found)
+            .method_not_allowed_fallback(error::method_not_allowed)
+            .with_state(state),
+    )
+}
+
+/// The middleware around the routes. Layer order (outermost first):
+/// request id → trace → no-store → timeout → routes. `no_store` sits outside `timeout`, so a
+/// timeout `Problem` on `/auth` or `/owner` is `no-store` too (R19, security review F14).
+pub fn layers(routes: Router) -> Router {
+    routes
+        .layer(axum::middleware::from_fn(timeout::timeout))
         .layer(axum::middleware::from_fn(
             features::identity::routes::no_store,
         ))
-        .layer(axum::middleware::from_fn(timeout::timeout))
         .layer(telemetry::trace_layer())
         .layer(axum::middleware::from_fn(telemetry::request_id))
 }

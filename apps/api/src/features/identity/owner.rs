@@ -90,7 +90,18 @@ pub enum Reservation {
     /// The attempt may go ahead. `None`: no owner is provisioned.
     Go(Option<Credentials>),
     /// The gap or the ceiling is in force.
-    Wait(Duration),
+    Wait(Wait),
+}
+
+/// Why and how long an account attempt must wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wait {
+    pub duration: Duration,
+    /// When the wait ends; identifies this gap or pause (one event per wait, F4). `None` only
+    /// if the wait ended between the two statements.
+    pub until: Option<time::OffsetDateTime>,
+    /// The 15-minute ceiling pause, not the gap.
+    pub ceiling: bool,
 }
 
 /// The gap expression mirrors `throttle::account_gap` (T038 tests both).
@@ -98,15 +109,19 @@ pub enum Reservation {
 /// one attempt per gap, none during a ceiling pause. Failures older than 24 hours no longer
 /// count (the ceiling window).
 pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
+    // `clock_timestamp()`, not `now()`: a reservation that waited on another's row lock re-checks
+    // this WHERE against the value that one committed, which is later than this transaction's
+    // start. Against `now()` a zero-gap reservation lost and refused a correct password (qa T091).
     let reserved = sqlx::query_as!(
         Credentials,
         r#"UPDATE owner
-           SET next_attempt_at = now() + make_interval(secs =>
-                 CASE WHEN next_attempt_at < now() - interval '24 hours' OR failed_attempts <= 4
+           SET next_attempt_at = clock_timestamp() + make_interval(secs =>
+                 CASE WHEN next_attempt_at < clock_timestamp() - interval '24 hours'
+                           OR failed_attempts <= 4
                       THEN 0
                       ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)
-           WHERE (next_attempt_at IS NULL OR next_attempt_at <= now())
-             AND (ceiling_until IS NULL OR ceiling_until <= now())
+           WHERE (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp())
+             AND (ceiling_until IS NULL OR ceiling_until <= clock_timestamp())
            RETURNING id, username, password_hash"#
     )
     .fetch_optional(pool)
@@ -114,16 +129,23 @@ pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
     if let Some(c) = reserved {
         return Ok(Reservation::Go(Some(c)));
     }
-    let wait = sqlx::query_scalar!(
-        r#"SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - now())::float8
-           AS "secs" FROM owner"#
+    let wait = sqlx::query!(
+        r#"SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - clock_timestamp())::float8
+                    AS "secs",
+                  GREATEST(next_attempt_at, ceiling_until) AS "until",
+                  COALESCE(ceiling_until > clock_timestamp(), false) AS "ceiling!"
+           FROM owner"#
     )
     .fetch_optional(pool)
     .await?;
     Ok(match wait {
         None => Reservation::Go(None),
         // The row exists but the reservation lost: it is waiting, at least a second.
-        Some(secs) => Reservation::Wait(Duration::from_secs_f64(secs.unwrap_or(1.0).max(1.0))),
+        Some(w) => Reservation::Wait(Wait {
+            duration: Duration::from_secs_f64(w.secs.unwrap_or(1.0).max(1.0)),
+            until: w.until,
+            ceiling: w.ceiling,
+        }),
     })
 }
 

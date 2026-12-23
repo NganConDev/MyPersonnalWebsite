@@ -41,6 +41,7 @@ from the Rust types (Constitution III). This file is the design that document mu
 | `POST /auth/sign-out` | enrollment | — | 204, clears the cookie | |
 | `GET /auth/session` | enrollment | — | 200 `Session` | Used by Next.js before every workspace render |
 | `POST /auth/reauthenticate` | full | `{ password, code }` | 200 `Session` (token rotated) | Generic 401 or 429 |
+| `GET /auth/totp/enrollment` | same as `POST /auth/totp/enrollment` | — | 200 `TotpEnrollment`, 404 when none is pending or it expired | Shows the pending setup key and QR again after a redirect; `no-store` (added by security review F13) |
 | `POST /auth/totp/enrollment` | enrollment, or recent if already verified | — | 201 `TotpEnrollment` | Starts or restarts a pending secret |
 | `POST /auth/totp/enrollment/verify` | same as above | `{ code }` | 200 `{ recoveryCodes: string[10] }`, session rotated to full | Applies the FR-027 effects |
 | `GET /owner/account` | full | — | 200 `Account` | |

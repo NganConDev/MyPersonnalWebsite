@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_throttle SET window_start = now() - interval '16 minutes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c3b96a43301a885d715b373ea6d8a8e6c7802be631f3908b78fc94131f574304"
+}

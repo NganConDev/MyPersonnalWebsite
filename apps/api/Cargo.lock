@@ -35,6 +35,7 @@ dependencies = [
  "axum",
  "chacha20poly1305",
  "http-body-util",
+ "libc",
  "qrcode",
  "rand",
  "rpassword",

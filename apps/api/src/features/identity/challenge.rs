@@ -97,3 +97,13 @@ pub async fn consume<'e>(
     .await?;
     Ok(done.rows_affected() == 1)
 }
+
+/// Cancels every outstanding challenge: after a password change or an authenticator
+/// replacement, a challenge earned before it must not complete (FR-027, security review F6).
+pub async fn cancel_all<'e>(executor: impl sqlx::PgExecutor<'e>) -> Result<u64, sqlx::Error> {
+    let done =
+        sqlx::query!("UPDATE auth_challenges SET consumed_at = now() WHERE consumed_at IS NULL")
+            .execute(executor)
+            .await?;
+    Ok(done.rows_affected())
+}

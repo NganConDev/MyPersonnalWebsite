@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE owner\n           SET next_attempt_at = now() + make_interval(secs =>\n                 CASE WHEN next_attempt_at < now() - interval '24 hours' OR failed_attempts <= 4\n                      THEN 0\n                      ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)\n           WHERE (next_attempt_at IS NULL OR next_attempt_at <= now())\n             AND (ceiling_until IS NULL OR ceiling_until <= now())\n           RETURNING id, username, password_hash",
+  "query": "UPDATE owner\n           SET next_attempt_at = clock_timestamp() + make_interval(secs =>\n                 CASE WHEN next_attempt_at < clock_timestamp() - interval '24 hours'\n                           OR failed_attempts <= 4\n                      THEN 0\n                      ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)\n           WHERE (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp())\n             AND (ceiling_until IS NULL OR ceiling_until <= clock_timestamp())\n           RETURNING id, username, password_hash",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "62e012cb7e94787678a11f17847b2ffcbb4eb6e67eab31c77a749d3f7942a981"
+  "hash": "9befacd8b1f286a7bbc67944a472ae8a9963729fbeecb6de68a1ce53e69eed3a"
 }

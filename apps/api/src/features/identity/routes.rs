@@ -63,14 +63,25 @@ fn set_cookie(value: String) -> (header::HeaderName, String) {
     (header::SET_COOKIE, value)
 }
 
+/// A CSRF refusal before any session exists. Every request is refused, but the
+/// `csrf_rejected` event is written at most once per source and throttle window (security
+/// review F1): these paths run before any reservation, so they must not let a flood of
+/// unauthenticated requests fill the append-only log.
 async fn refuse_csrf(state: &AppState, client: &Client, why: extract::CsrfFailure) -> ApiError {
-    let event = Event::new(EventType::CsrfRejected, Outcome::Failure)
-        .client(&client.source, &client.browser)
-        .details(Details {
-            csrf: Some(why),
-            ..Details::default()
-        });
-    events::record_or_log(&state.pool, &event).await;
+    let key = throttle::event_key("csrf", &extract::source_key(client.ip));
+    match throttle::first_in_window(&state.pool, &key, throttle::SOURCE_WINDOW).await {
+        Ok(false) => {}
+        // Record when the cap cannot be read: the refusal stands either way.
+        Ok(true) | Err(_) => {
+            let event = Event::new(EventType::CsrfRejected, Outcome::Failure)
+                .client(&client.source, &client.browser)
+                .details(Details {
+                    csrf: Some(why),
+                    ..Details::default()
+                });
+            events::record_or_log(&state.pool, &event).await;
+        }
+    }
     ApiError::Csrf
 }
 
@@ -110,8 +121,32 @@ async fn reserve_account(
     {
         owner::Reservation::Go(c) => Ok(c),
         owner::Reservation::Wait(wait) => {
-            let retry_after_secs = throttle::retry_after_secs(wait);
-            let _ = client;
+            let retry_after_secs = throttle::retry_after_secs(wait.duration);
+            // FR-028 "rate limit triggered" (security review F4): once per gap or pause.
+            let first = match wait.until {
+                Some(until) => {
+                    throttle::first_for(&state.pool, throttle::ACCOUNT_EVENT_KEY, until).await
+                }
+                None => Ok(false),
+            };
+            if let Err(e) = &first {
+                tracing::error!(error = crate::core::db::error_kind(e), "account event cap");
+            }
+            if matches!(first, Ok(true)) {
+                let scope = if wait.ceiling {
+                    ThrottleScope::Ceiling
+                } else {
+                    ThrottleScope::Account
+                };
+                let event = Event::new(EventType::RateLimited, Outcome::Failure)
+                    .client(&client.source, &client.browser)
+                    .details(Details {
+                        scope: Some(scope),
+                        retry_after_secs: Some(retry_after_secs),
+                        ..Details::default()
+                    });
+                events::record_or_log(&state.pool, &event).await;
+            }
             Err(ApiError::RateLimited { retry_after_secs })
         }
     }
@@ -537,13 +572,15 @@ async fn second_factor(
         return Err(ApiError::AuthFailed);
     }
     reserve_source(&state, &client).await?;
+    // The account before the challenge (security review F16): a refusal by the account gap must
+    // not spend one of the challenge's five attempts.
+    let Some(owner) = reserve_account(&state, &client).await? else {
+        return Err(ApiError::AuthFailed);
+    };
     let Some(attempt) = challenge::reserve(&state.pool, found.id)
         .await
         .map_err(internal("challenge reserve"))?
     else {
-        return Err(ApiError::AuthFailed);
-    };
-    let Some(owner) = reserve_account(&state, &client).await? else {
         return Err(ApiError::AuthFailed);
     };
 
@@ -1035,6 +1072,10 @@ async fn enrollment_verify(
         sessions::revoke_others(&mut *tx, session.live.id, EndReason::AuthenticatorReplaced)
             .await
             .map_err(internal("revoke others"))?;
+        // A challenge started before the replacement is cancelled too (security review F6).
+        challenge::cancel_all(&mut *tx)
+            .await
+            .map_err(internal("cancel challenges"))?;
     }
     let issued = match sessions::rotate(
         &mut tx,
@@ -1198,8 +1239,10 @@ async fn revoke_session(
     {
         return Err(ApiError::NotFound);
     }
+    // The related session is the one ended (FR-029, security review F5); the acting client is
+    // the event's source and browser.
     let event = Event::new(EventType::SessionRevoked, Outcome::Success)
-        .session(session.live.id)
+        .session(id)
         .client(&session.client.source, &session.client.browser);
     events::record(&mut *tx, &event)
         .await
@@ -1663,6 +1706,10 @@ async fn change_password(
     let revoked = sessions::revoke_others(&mut *tx, session.live.id, EndReason::PasswordChanged)
         .await
         .map_err(internal("revoke others"))?;
+    // FR-027: a challenge earned with the old password dies with it (security review F6).
+    challenge::cancel_all(&mut *tx)
+        .await
+        .map_err(internal("cancel challenges"))?;
     let issued = rotate_current(&mut tx, &session.live, owner_id, &client).await?;
     let event = Event::new(EventType::PasswordChanged, Outcome::Success)
         .session(issued.id)

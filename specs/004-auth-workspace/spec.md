@@ -355,7 +355,8 @@ and expects each to be refused; migrations and the retention purge still succeed
   plan and documented.
 - **FR-016**: Every owner API MUST deny by default and require a full session. The only exceptions
   accept an enrollment-only session: `GET /auth/session`, `POST /auth/sign-out`,
-  `POST /auth/totp/enrollment` and `POST /auth/totp/enrollment/verify` (contracts/auth-api.md).
+  `GET /auth/totp/enrollment`, `POST /auth/totp/enrollment` and
+  `POST /auth/totp/enrollment/verify` (contracts/auth-api.md).
   Authorization is decided by the backend.
 - **FR-017**: Every workspace page MUST check the session on the server before rendering and
   redirect when it is missing, invalid or not full, without sending workspace data.

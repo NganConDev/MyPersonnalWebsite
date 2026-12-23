@@ -79,6 +79,8 @@ export default async function MediaLibraryPage({
           </>
         )}
       </Alert>
+    ) : note === 'rights-required' ? (
+      <Alert kind="error">{m.nRights}</Alert>
     ) : note === 'deleted' ? (
       <Alert kind="info">{m.nDeleted}</Alert>
     ) : note === 'gone' ? (
@@ -134,7 +136,12 @@ export default async function MediaLibraryPage({
         <h2 id="med-upload" className="adm-sr">
           {m.uploadHeading}
         </h2>
-        <DropZone action={`${LIBRARY}/upload`} csrf={session.csrfToken} t={t} />
+        <DropZone
+          action={`${LIBRARY}/upload`}
+          csrf={session.csrfToken}
+          t={t}
+          rightsError={note === 'rights-required'}
+        />
       </section>
 
       <div className="med-toolbar">

@@ -20,6 +20,7 @@ export function UnsavedGuard({
   loading,
   extra,
   resultKey,
+  saveLabel,
 }: {
   formId: string;
   t: AdminCopy;
@@ -30,6 +31,8 @@ export function UnsavedGuard({
   extra?: ReactNode;
   /** Changes after each server response (success or refusal), so "Saving…" never sticks. */
   resultKey?: string;
+  /** The primary button's text; defaults to "Save draft" (items with a draft state). */
+  saveLabel?: string;
 }) {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -123,7 +126,7 @@ export function UnsavedGuard({
               workspace path (see safeReturnPath). */}
       <input type="hidden" name="next" value={pending} form={formId} />
       <button type="submit" form={formId} name="intent" value="save" className="ws-btn primary">
-        {t.saveDraft}
+        {saveLabel ?? t.saveDraft}
       </button>
       <button
         type="button"
@@ -157,7 +160,7 @@ export function UnsavedGuard({
           aria-disabled={busy}
         >
           <Icon name={saving ? 'Loading' : 'Save'} />
-          {saving ? t.saving : t.saveDraft}
+          {saving ? t.saving : (saveLabel ?? t.saveDraft)}
         </button>
       </ActionBar>
     </>

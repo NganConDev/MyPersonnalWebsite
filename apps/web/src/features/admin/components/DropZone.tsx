@@ -39,6 +39,8 @@ export function DropZone({
   extra,
   bare,
   label,
+  askRights = true,
+  rightsError,
 }: {
   action: string;
   csrf: string;
@@ -56,13 +58,23 @@ export function DropZone({
   bare?: boolean;
   /** Drop label; defaults to the images-and-PDF copy. */
   label?: string;
+  /**
+   * Ask who holds the rights (required, one answer for the whole batch). The API requires it and
+   * the UI never fills it in. Turn off only for a replace, which keeps the stored rights.
+   */
+  askRights?: boolean;
+  /** The server refused an upload without rights (no-JavaScript round trip): show it as a field error. */
+  rightsError?: boolean;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
   const [live, setLive] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const rightsInput = useRef<HTMLInputElement>(null);
+  const [rightsMissing, setRightsMissing] = useState(!!rightsError);
   const aborts = useRef(new Map<number, XMLHttpRequest>());
   const id = useId();
+  const rightsId = `${id}-rights`;
   const fields = withoutReserved(extra);
 
   const patch = useCallback((n: number, state: UploadState) => {
@@ -123,15 +135,22 @@ export function DropZone({
       // F13: caller fields first, never `csrf`; the token is set last so nothing can replace it.
       for (const [k, v] of Object.entries(fields)) form.set(k, v);
       form.set('file', file);
+      if (askRights) form.set('rights', rightsInput.current?.value.trim() ?? '');
       form.set('csrf', csrf);
       bump(0);
       xhr.send(form);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `fields` is derived from `extra`
-    [action, csrf, extra, maxMb, onUploaded, patch, t],
+    [action, askRights, csrf, extra, maxMb, onUploaded, patch, t],
   );
 
   const add = (files: FileList | File[]) => {
+    if (askRights && !rightsInput.current?.value.trim()) {
+      setRightsMissing(true);
+      setLive(t.uploadRightsMissing);
+      rightsInput.current?.focus();
+      return;
+    }
     for (const file of Array.from(files).slice(0, multiple ? 20 : 1)) {
       const n = ++seq;
       const early = precheck(file, maxMb * 1048576);
@@ -159,6 +178,36 @@ export function DropZone({
           ))}
           <input type="hidden" name="csrf" value={csrf} />
         </>
+      )}
+      {askRights && (
+        <div className="ws-field adm-rights">
+          <label htmlFor={rightsId}>
+            {t.uploadRightsLabel}
+            <span className="adm-sr"> ({t.required})</span>
+          </label>
+          <input
+            ref={rightsInput}
+            id={rightsId}
+            name={bare ? undefined : 'rights'}
+            className={`ws-input${rightsMissing ? ' invalid' : ''}`}
+            required
+            maxLength={200}
+            autoComplete="off"
+            autoFocus={rightsError || undefined}
+            aria-required="true"
+            aria-invalid={rightsMissing || undefined}
+            aria-describedby={`${rightsId}-hint${rightsMissing ? ` ${rightsId}-err` : ''}`}
+            onChange={(e) => e.target.value.trim() && setRightsMissing(false)}
+          />
+          <p className="ws-hint" id={`${rightsId}-hint`}>
+            {t.uploadRightsHint}
+          </p>
+          {rightsMissing && (
+            <p className="adm-field-error" id={`${rightsId}-err`}>
+              {t.uploadRightsMissing}
+            </p>
+          )}
+        </div>
       )}
       <div
         className={`adm-drop${over ? ' over' : ''}`}

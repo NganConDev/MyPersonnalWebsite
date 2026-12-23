@@ -5,19 +5,21 @@ import type { Forwarded } from '../workspace/forward-core.ts';
 import {
   afterDelete,
   afterReplace,
-  afterSave,
   afterUpload,
   altStatus,
   isMediaDetail,
+  interpretSave,
   isMediaPage,
   libraryHref,
   listPath,
   mediaId,
   metadataFromForm,
   parseListQuery,
+  parsePicked,
   pickedHref,
   previewUrl,
   refusalFromQuery,
+  submittedValues,
   uploadJson,
 } from './media-flow.ts';
 
@@ -195,14 +197,7 @@ test('refusal from the query never trusts unknown reasons', () => {
   assert.equal(refusalFromQuery({ r: 'rate', s: '999999' }).seconds, 86400);
 });
 
-test('save, replace and delete outcomes', () => {
-  assert.equal(afterSave(res(200, asset()), ID), `/workspace/media/${ID}?m=saved`);
-  assert.equal(
-    afterSave(res(409, { code: 'content_changed_elsewhere' }), ID),
-    `/workspace/media/${ID}?m=conflict`,
-  );
-  assert.equal(afterSave(res(400), ID), `/workspace/media/${ID}?m=invalid`);
-  assert.equal(afterSave(res(404), ID), '/workspace/media?m=gone');
+test('replace and delete outcomes', () => {
   assert.equal(afterReplace(res(200, asset()), ID), `/workspace/media/${ID}?m=replaced`);
   assert.equal(afterReplace(res(409), ID), `/workspace/media/${ID}?m=conflict`);
   assert.equal(afterDelete(res(204), ID), '/workspace/media?m=deleted');
@@ -251,4 +246,53 @@ test('preview picks a ~960 px variant, never the master of an image with variant
   assert.equal(previewUrl({ ...m, variants: [320] }), `/api/v1/owner/media/${ID}/raw/320`);
   assert.equal(previewUrl({ ...m, variants: [] }), m.rawUrl);
   assert.equal(previewUrl({ ...m, kind: 'document', variants: [] }), null);
+});
+
+test('a 409 is a conflict that names when the latest version was saved; nothing is thrown away', () => {
+  const latest = { updatedAt: '2026-12-24T07:05:00Z' };
+  assert.deepEqual(interpretSave(res(409, { code: 'content_changed_elsewhere' }), latest), {
+    status: 'conflict',
+    changedAt: '2026-12-24T07:05:00Z',
+  });
+  assert.deepEqual(interpretSave(res(409, { code: 'content_changed_elsewhere' }), null), {
+    status: 'conflict',
+    changedAt: null,
+  });
+  assert.equal(interpretSave(res(200, asset()), null).status, 'saved');
+  assert.equal(interpretSave(res(400), null).status, 'invalid');
+  assert.equal(interpretSave(res(404), null).status, 'gone');
+  assert.equal(interpretSave(res(401), null).status, 'expired');
+  assert.equal(interpretSave(res(500), null).status, 'failed');
+  assert.equal(interpretSave(res(0), null).status, 'failed');
+});
+
+test('submitted values are returned exactly as typed (a refused save restores them)', () => {
+  const form: Record<string, string> = {
+    altEn: ' keep  me ',
+    altVi: 'Mèo',
+    captionEn: '',
+    captionVi: 'x',
+    rights: 'Licensed from A',
+    decorative: 'on',
+  };
+  assert.deepEqual(
+    submittedValues((n) => form[n] ?? ''),
+    {
+      altEn: ' keep  me ',
+      altVi: 'Mèo',
+      captionEn: '',
+      captionVi: 'x',
+      rights: 'Licensed from A',
+      decorative: true,
+    },
+  );
+});
+
+test('picked values are validated against the page’s own field names and a UUID', () => {
+  const ok = { picked: 'heroImage', mediaId: ID };
+  assert.deepEqual(parsePicked(ok, ['heroImage', 'thumb']), { field: 'heroImage', id: ID });
+  assert.equal(parsePicked(ok, ['thumb']), null);
+  assert.equal(parsePicked({ ...ok, mediaId: '../x' }, ['heroImage']), null);
+  assert.equal(parsePicked({ picked: 'heroImage' }, ['heroImage']), null);
+  assert.equal(parsePicked({ ...ok, picked: ['heroImage'] }, ['heroImage']), null);
 });

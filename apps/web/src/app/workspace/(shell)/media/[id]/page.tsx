@@ -1,19 +1,16 @@
 import { notFound, redirect } from 'next/navigation';
 
-import { BilingualField } from '@/features/admin/components/BilingualField';
 import { StatusBadge } from '@/features/admin/components/StatusBadge';
 import { RefusedState, ErrorState } from '@/features/admin/components/States';
 import { adminCopy, fill } from '@/features/admin/copy';
 import { ACCEPT, formatSize, isPdf } from '@/features/admin/upload';
 import '@/features/admin/admin.css';
 import { Icon } from '@/features/design-system/icons';
-import { AltFields } from '@/features/media/components/AltFields';
+import { MetadataForm } from '@/features/media/components/MetadataForm';
 import { ReplaceZone } from '@/features/media/components/ReplaceZone';
 import { mediaCopy } from '@/features/media/copy';
 import {
-  CAPTION_MAX,
   LIBRARY,
-  RIGHTS_MAX,
   isMediaDetail,
   kindLabel,
   mediaId,
@@ -76,14 +73,8 @@ export default async function MediaDetailPage({
     label: fill(m.usedKind, { kind: kindLabel(u.kind), title: u.title || m.unnamed }),
   }));
   const notices =
-    note === 'saved' ? (
-      <Alert kind="info">{m.nSaved}</Alert>
-    ) : note === 'replaced' ? (
+    note === 'replaced' ? (
       <Alert kind="info">{m.nReplaced}</Alert>
-    ) : note === 'conflict' ? (
-      <Alert kind="error">{m.nConflict}</Alert>
-    ) : note === 'invalid' ? (
-      <Alert kind="error">{m.nInvalid}</Alert>
     ) : note === 'unpublish-first' ? (
       <Alert kind="error">{m.nUnpublishFirst}</Alert>
     ) : note === 'failed' ? (
@@ -180,56 +171,25 @@ export default async function MediaDetailPage({
         </div>
 
         <div className="med-stack">
-          <form
-            id="med-form"
-            className="ws-card med-section med-form"
-            method="post"
-            action={`${LIBRARY}/${id}/save`}
-          >
-            <input type="hidden" name="csrf" value={session.csrfToken} />
-            <input type="hidden" name="version" value={a.version} />
-            <input type="hidden" name="kind" value={a.kind} />
-            <input type="hidden" name="omitted" value={a.omittedLocales.join(',')} />
-            {image && (
-              <AltFields
-                t={t}
-                m={m}
-                altEn={a.altEn ?? ''}
-                altVi={a.altVi ?? ''}
-                decorative={a.decorative}
-              />
-            )}
-            <BilingualField
-              idBase="med-caption"
-              label={m.captionLabel}
-              hint={m.captionHint}
-              limit={CAPTION_MAX}
-              multiline
-              t={t}
-              en={{ name: 'captionEn', value: a.captionEn ?? '' }}
-              vi={{ name: 'captionVi', value: a.captionVi ?? '' }}
-            />
-            <div className="ws-field">
-              <label htmlFor="med-rights">{m.rightsLabel}</label>
-              <input
-                id="med-rights"
-                name="rights"
-                className="ws-input"
-                required
-                maxLength={RIGHTS_MAX}
-                defaultValue={a.rights}
-                aria-describedby="med-rights-hint"
-              />
-              <p className="ws-hint" id="med-rights-hint">
-                {m.rightsHint}
-              </p>
-            </div>
-            <div>
-              <button type="submit" className="ws-btn primary">
-                {m.save}
-              </button>
-            </div>
-          </form>
+          <MetadataForm
+            id={id}
+            csrf={session.csrfToken}
+            version={a.version}
+            kind={a.kind}
+            omitted={a.omittedLocales.join(',')}
+            initial={{
+              altEn: a.altEn ?? '',
+              altVi: a.altVi ?? '',
+              captionEn: a.captionEn ?? '',
+              captionVi: a.captionVi ?? '',
+              rights: a.rights,
+              decorative: a.decorative,
+            }}
+            t={t}
+            m={m}
+            lang={lang}
+            zone={zone}
+          />
 
           <section className="ws-card med-section" aria-labelledby="med-used">
             <h2 id="med-used">{m.usedHeading}</h2>

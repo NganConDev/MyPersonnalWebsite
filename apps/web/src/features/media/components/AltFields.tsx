@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { AdminCopy } from '../../admin/copy';
 import { BilingualField } from '../../admin/components/BilingualField';
@@ -25,8 +25,16 @@ export function AltFields({
   decorative: boolean;
 }) {
   const [deco, setDeco] = useState(decorative);
+  const root = useRef<HTMLDivElement>(null);
+  // Discard (a native form reset) must put the checkbox state back too.
+  useEffect(() => {
+    const form = root.current?.closest('form');
+    const reset = () => setDeco(decorative);
+    form?.addEventListener('reset', reset);
+    return () => form?.removeEventListener('reset', reset);
+  }, [decorative]);
   return (
-    <div className="med-alt" id="alt">
+    <div className="med-alt" id="alt" ref={root}>
       <label className="ws-check">
         <input
           type="checkbox"

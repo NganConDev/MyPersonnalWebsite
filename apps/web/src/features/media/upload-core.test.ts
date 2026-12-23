@@ -24,7 +24,6 @@ function rig(status = 201, body: unknown = null, headers: Record<string, string>
   }) as unknown as typeof fetch;
   const deps: Deps = {
     incoming,
-    defaultRights: 'Own work',
     forward: (method, path, inc, options) =>
       forward('http://api:8080', method, path, inc, { ...options, fetchImpl }),
   };
@@ -46,7 +45,7 @@ const header = (c: { init: RequestInit }, n: string) => new Headers(c.init.heade
 
 test('the form’s csrf field becomes the header and never the body (F2)', async () => {
   const { calls, deps } = rig();
-  await handleUpload(post({ csrf: 'tok-123', file: jpeg() }), deps);
+  await handleUpload(post({ csrf: 'tok-123', rights: 'Own work', file: jpeg() }), deps);
   const [c] = calls;
   assert.ok(c);
   assert.equal(c.url, 'http://api:8080/api/v1/owner/media');
@@ -58,7 +57,7 @@ test('the form’s csrf field becomes the header and never the body (F2)', async
 
 test('a missing csrf field sends no token; the API refuses and the owner is told', async () => {
   const { calls, deps } = rig(403, { code: 'forbidden', status: 403 });
-  const res = await handleUpload(post({ file: jpeg() }), deps);
+  const res = await handleUpload(post({ rights: 'r', file: jpeg() }), deps);
   assert.equal(header(calls[0]!, 'x-csrf-token'), null);
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('location'), '/workspace/media?m=failed');
@@ -67,7 +66,7 @@ test('a missing csrf field sends no token; the API refuses and the owner is told
 test('a foreign token is passed as-is and the API’s 403 is never turned into success', async () => {
   const { calls, deps } = rig(403, { code: 'csrf', status: 403 });
   const res = await handleUpload(
-    post({ csrf: 'someone-elses', file: jpeg() }, { accept: 'application/json' }),
+    post({ csrf: 'someone-elses', rights: 'r', file: jpeg() }, { accept: 'application/json' }),
     deps,
   );
   assert.equal(header(calls[0]!, 'x-csrf-token'), 'someone-elses');
@@ -76,18 +75,25 @@ test('a foreign token is passed as-is and the API’s 403 is never turned into s
 
 test('a token supplied in a header is ignored: only the form field counts', async () => {
   const { calls, deps } = rig();
-  await handleUpload(post({ file: jpeg() }, { 'x-csrf-token': 'from-header' }), deps);
+  await handleUpload(post({ rights: 'r', file: jpeg() }, { 'x-csrf-token': 'from-header' }), deps);
   assert.equal(header(calls[0]!, 'x-csrf-token'), null);
 });
 
-test('rights default is filled in; other fields are copied and unknown ones dropped', async () => {
+test('the owner’s rights text is forwarded as typed; other fields are copied, unknown ones dropped', async () => {
   const { calls, deps } = rig();
   await handleUpload(
-    post({ csrf: 't', file: jpeg(), altEn: 'A cat', evil: 'x', version: '9' }),
+    post({
+      csrf: 't',
+      rights: 'Licensed from A',
+      file: jpeg(),
+      altEn: 'A cat',
+      evil: 'x',
+      version: '9',
+    }),
     deps,
   );
   const f = sent(calls[0]!);
-  assert.equal(f.get('rights'), 'Own work');
+  assert.equal(f.get('rights'), 'Licensed from A');
   assert.equal(f.get('altEn'), 'A cat');
   assert.equal(f.get('evil'), null);
   assert.equal(f.get('version'), null);
@@ -97,7 +103,7 @@ test('rights default is filled in; other fields are copied and unknown ones drop
 test('the progress-bar path gets the API’s refusal body, status and Retry-After', async () => {
   const { deps } = rig(429, { code: 'rate_limited', status: 429 }, { 'retry-after': '120' });
   const res = await handleUpload(
-    post({ csrf: 't', file: jpeg() }, { accept: 'application/json' }),
+    post({ csrf: 't', rights: 'r', file: jpeg() }, { accept: 'application/json' }),
     deps,
   );
   assert.equal(res.status, 429);
@@ -124,7 +130,7 @@ test('success to the progress bar is the small upload summary', async () => {
   };
   const { deps } = rig(201, asset, { 'content-type': 'application/json' });
   const res = await handleUpload(
-    post({ csrf: 't', file: jpeg() }, { accept: 'application/json' }),
+    post({ csrf: 't', rights: 'r', file: jpeg() }, { accept: 'application/json' }),
     deps,
   );
   assert.equal(res.status, 201);
@@ -146,7 +152,6 @@ test('an oversized request is refused before anything is forwarded', async () =>
 test('an unreachable API is "busy", not a silent success', async () => {
   const deps: Deps = {
     incoming,
-    defaultRights: 'x',
     forward: (method, path, inc, options) =>
       forward('http://api:8080', method, path, inc, {
         ...options,
@@ -156,7 +161,7 @@ test('an unreachable API is "busy", not a silent success', async () => {
       }),
   };
   const res = await handleUpload(
-    post({ csrf: 't', file: jpeg() }, { accept: 'application/json' }),
+    post({ csrf: 't', rights: 'r', file: jpeg() }, { accept: 'application/json' }),
     deps,
   );
   assert.equal(res.status, 503);
@@ -172,4 +177,18 @@ test('replace forwards the version and the form’s token to the asset’s own p
   const bad = await handleReplace(post({ csrf: 'tok', file: jpeg() }), '../auth/x', deps);
   assert.equal(bad.status, 303);
   assert.equal(calls.length, 1);
+});
+
+test('a missing or blank rights field is refused, never filled in, and nothing is forwarded', async () => {
+  const { calls, deps } = rig();
+  const json = await handleUpload(
+    post({ csrf: 't', file: jpeg() }, { accept: 'application/json' }),
+    deps,
+  );
+  assert.equal(json.status, 400);
+  assert.equal(((await json.json()) as { code: string }).code, 'rights_required');
+  const blank = await handleUpload(post({ csrf: 't', rights: '   ', file: jpeg() }), deps);
+  assert.equal(blank.status, 303);
+  assert.equal(blank.headers.get('location'), '/workspace/media?m=rights-required');
+  assert.equal(calls.length, 0);
 });

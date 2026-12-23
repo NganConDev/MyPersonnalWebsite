@@ -70,6 +70,10 @@ export const en = {
   uploadedClean: 'Uploaded. Location and camera data removed.',
   uploadedCleanPdf: 'Uploaded. Author and software details removed.',
   addAlt: 'Add alt text',
+  uploadRightsLabel: 'Rights holder',
+  uploadRightsHint:
+    'Who holds the rights to these files (required, up to 200 characters). Applies to every file in this upload.',
+  uploadRightsMissing: 'Enter who holds the rights before uploading.',
   refusedPrefix: 'Refused: {reason}',
   refuseType: 'The file’s contents aren’t JPEG, PNG, WebP or PDF.',
   refuseSvg: 'SVG files aren’t accepted. Use PNG or WebP.',

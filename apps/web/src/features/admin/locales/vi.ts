@@ -66,6 +66,10 @@ export const vi: Record<keyof typeof en, string> = {
   uploadedClean: 'Đã tải lên. Dữ liệu vị trí và máy ảnh đã được xoá.',
   uploadedCleanPdf: 'Đã tải lên. Thông tin tác giả và phần mềm đã được xoá.',
   addAlt: 'Thêm văn bản thay thế',
+  uploadRightsLabel: 'Người giữ bản quyền',
+  uploadRightsHint:
+    'Ai giữ bản quyền của các tệp này (bắt buộc, tối đa 200 ký tự). Áp dụng cho mọi tệp trong lần tải lên này.',
+  uploadRightsMissing: 'Hãy nhập người giữ bản quyền trước khi tải lên.',
   refusedPrefix: 'Bị từ chối: {reason}',
   refuseType: 'Nội dung tệp không phải JPEG, PNG, WebP hoặc PDF.',
   refuseSvg: 'Không nhận tệp SVG. Hãy dùng PNG hoặc WebP.',

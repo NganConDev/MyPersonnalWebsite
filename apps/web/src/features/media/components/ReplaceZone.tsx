@@ -32,6 +32,7 @@ export function ReplaceZone({
       t={t}
       accept={accept}
       multiple={false}
+      askRights={false}
       label={label}
       extra={{ version: String(version) }}
       onUploaded={() => router.refresh()}

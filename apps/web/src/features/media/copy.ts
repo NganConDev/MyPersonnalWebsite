@@ -36,9 +36,9 @@ export const en = {
   nUploaded: 'Uploaded.',
   nRefused: 'Upload refused: {reason}',
   nSaved: 'Saved.',
-  nConflict:
-    'This file was changed elsewhere. The latest version is shown below; your edits were not saved.',
-  nInvalid: 'Some fields are not valid. Rights holder is required (up to 200 characters).',
+  nInvalid: 'Some fields are not valid. Check the rights holder.',
+  rightsMissing: 'Enter who holds the rights.',
+  nRights: 'Upload not sent: enter who holds the rights first.',
   nReplaced: 'File replaced. Alt text and usages were kept.',
   nDeleted: 'File deleted.',
   nGone: 'That file no longer exists.',
@@ -122,9 +122,9 @@ export const vi: MediaCopy = {
   nUploaded: 'Đã tải lên.',
   nRefused: 'Tải lên bị từ chối: {reason}',
   nSaved: 'Đã lưu.',
-  nConflict:
-    'Tệp này đã được thay đổi ở nơi khác. Bên dưới là phiên bản mới nhất; các chỉnh sửa của bạn chưa được lưu.',
-  nInvalid: 'Một số trường không hợp lệ. Cần có người giữ bản quyền (tối đa 200 ký tự).',
+  nInvalid: 'Một số trường không hợp lệ. Hãy kiểm tra người giữ bản quyền.',
+  rightsMissing: 'Hãy nhập người giữ bản quyền.',
+  nRights: 'Chưa gửi tệp: hãy nhập người giữ bản quyền trước.',
   nReplaced: 'Đã thay tệp. Văn bản thay thế và các nơi đang dùng được giữ nguyên.',
   nDeleted: 'Đã xóa tệp.',
   nGone: 'Tệp này không còn tồn tại.',
@@ -173,6 +173,3 @@ export const vi: MediaCopy = {
 };
 
 export const mediaCopy = (lang: Lang): MediaCopy => (lang === 'vi' ? vi : en);
-
-/** The rights holder filled in when an upload names none (editable on the detail page). */
-export const defaultRights = (lang: Lang): string => (lang === 'vi' ? 'Của chính tôi' : 'Own work');

@@ -1,7 +1,6 @@
 import { handleUpload } from '@/features/media/upload-core';
 import { forward } from '@/features/workspace/forward';
-import { apiBase, incomingFrom, workspaceCopy } from '@/features/workspace/server';
-import { defaultRights } from '@/features/media/copy';
+import { apiBase, incomingFrom } from '@/features/workspace/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,11 +10,9 @@ export const dynamic = 'force-dynamic';
  * (the progress bar) gets the API's status and Problem body; a plain form post gets a 303.
  */
 export async function POST(request: Request): Promise<Response> {
-  const { lang } = await workspaceCopy();
   return handleUpload(request, {
     incoming: incomingFrom(request.headers),
     forward: (method, path, incoming, options) =>
       forward(apiBase(), method, path, incoming, options),
-    defaultRights: defaultRights(lang),
   });
 }

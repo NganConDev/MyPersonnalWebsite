@@ -21,8 +21,6 @@ export type Deps = {
     incoming: Incoming,
     options: ForwardOptions,
   ) => Promise<Forwarded>;
-  /** Default rights holder when the form has none (editable later on the detail page). */
-  defaultRights: string;
 };
 
 const TEXT_FIELDS = ['altEn', 'altVi', 'captionEn', 'captionVi', 'decorative'] as const;
@@ -81,7 +79,14 @@ export async function handleUpload(request: Request, deps: Deps): Promise<Respon
   const file = form.get('file');
   const out = new FormData();
   if (file instanceof File && file.size > 0) out.set('file', file, file.name);
-  out.set('rights', str(form, 'rights', 200).trim() || deps.defaultRights);
+  // Rights is the owner's own statement: never filled in on their behalf. Missing is a 400.
+  const rights = str(form, 'rights', 200).trim();
+  if (!rights) {
+    return wantsJson(request)
+      ? problem(400, 'rights_required')
+      : redirect('/workspace/media?m=rights-required');
+  }
+  out.set('rights', rights);
   for (const k of TEXT_FIELDS) {
     const v = str(form, k, 600);
     if (v) out.set(k, v);

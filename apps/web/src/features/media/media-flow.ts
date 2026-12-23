@@ -170,9 +170,7 @@ export function uploadJson(m: OwnerMedia): UploadJson {
 export type Notice =
   | 'uploaded'
   | 'refused'
-  | 'saved'
-  | 'conflict'
-  | 'invalid'
+  | 'rights-required'
   | 'replaced'
   | 'deleted'
   | 'in-use'
@@ -202,17 +200,6 @@ export function afterUpload(r: Forwarded): string {
   return at(LIBRARY, { m: 'failed' });
 }
 
-/** After `PUT /owner/media/{id}` (JSON body, never a form post to the API). */
-export function afterSave(r: Forwarded, id: string): string {
-  if (r.status === 401) return EXPIRED;
-  if (r.status === 200) return `${detail(id)}?m=saved`;
-  if (r.status === 404) return `${LIBRARY}?m=gone`;
-  const code = (r.body as { code?: unknown } | null)?.code;
-  if (r.status === 409 || code === 'content_changed_elsewhere') return `${detail(id)}?m=conflict`;
-  if (r.status === 400 || r.status === 422) return `${detail(id)}?m=invalid`;
-  return `${detail(id)}?m=failed`;
-}
-
 /** After `POST /owner/media/{id}/replace` without JavaScript. */
 export function afterReplace(r: Forwarded, id: string): string {
   if (r.status === 401) return EXPIRED;
@@ -238,9 +225,7 @@ export function afterDelete(r: Forwarded, id: string): string {
 const NOTICES: readonly Notice[] = [
   'uploaded',
   'refused',
-  'saved',
-  'conflict',
-  'invalid',
+  'rights-required',
   'replaced',
   'deleted',
   'in-use',
@@ -311,3 +296,77 @@ export function previewUrl(m: Pick<OwnerMedia, 'rawUrl' | 'variants' | 'kind'>):
 /** Item kind as shown in "Used by" ("project" → "Project"). */
 export const kindLabel = (k: string): string =>
   k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/[-_]/g, ' ') : '';
+
+/**
+ * Pick-mode contract for the editors (T024). A form field asks for an image by linking to
+ * `/workspace/media?pick=<field>&return=<path>` (`pickerHref`). Choosing a tile goes back to
+ * `<return>?picked=<field>&mediaId=<id>` (`pickedHref`). Those two query values come from the
+ * address bar, so a page that reads them MUST NOT trust them: call `parsePicked(searchParams,
+ * ALLOWED_FIELDS)` with the page's own field names, and use the id only after the API confirms
+ * the asset exists (the save validates `mediaId` anyway). Anything else returns null.
+ */
+export function parsePicked(
+  sp: Params,
+  allowedFields: readonly string[],
+): { field: string; id: string } | null {
+  const field = one(sp.picked);
+  const id = one(sp.mediaId);
+  if (!field || !id || !allowedFields.includes(field)) return null;
+  const safe = mediaId(id);
+  return safe ? { field, id: safe } : null;
+}
+
+export type Values = {
+  altEn: string;
+  altVi: string;
+  captionEn: string;
+  captionVi: string;
+  rights: string;
+  decorative: boolean;
+};
+
+/** What the owner typed, as strings, so a refused save can put it back in the form. */
+export function submittedValues(get: (name: string) => string): Values {
+  return {
+    altEn: get('altEn'),
+    altVi: get('altVi'),
+    captionEn: get('captionEn'),
+    captionVi: get('captionVi'),
+    rights: get('rights'),
+    decorative: get('decorative') === 'on',
+  };
+}
+
+export type SaveResult =
+  | { status: 'saved' }
+  | { status: 'conflict'; changedAt: string | null }
+  | { status: 'invalid' | 'failed' | 'gone' | 'expired' };
+
+/**
+ * The API's answer to `PUT /owner/media/{id}` (and, on a 409, the latest copy it then fetched).
+ * A conflict carries when the latest version was saved, for the banner.
+ */
+export function interpretSave(r: Forwarded, latest: unknown): SaveResult {
+  if (r.status === 401) return { status: 'expired' };
+  if (r.status === 200) return { status: 'saved' };
+  if (r.status === 404) return { status: 'gone' };
+  const code = (r.body as { code?: unknown } | null)?.code;
+  if (r.status === 409 && code !== 'in_use') {
+    const at = (latest as { updatedAt?: unknown } | null)?.updatedAt;
+    return { status: 'conflict', changedAt: isStr(at) ? at : null };
+  }
+  if (r.status === 400 || r.status === 422) return { status: 'invalid' };
+  return { status: 'failed' };
+}
+
+/** What the metadata form shows after a save attempt (the server action's state). */
+export type SaveState = {
+  status: 'idle' | 'saved' | 'conflict' | 'invalid' | 'failed';
+  /** Changes with every response, so the form re-initialises from `values` or the saved data. */
+  key: number;
+  /** The owner's own text from a refused save; absent after a save, when the saved data is shown. */
+  values?: Values;
+  /** When the latest version was saved elsewhere (conflict). */
+  changedAt?: string;
+  savedAt?: string;
+};

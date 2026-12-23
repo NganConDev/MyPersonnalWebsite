@@ -123,7 +123,10 @@ are serialized through the orchestrator. Integration tests run against the isola
   themselves. Negative test: an action posted with a missing or foreign `csrf` → 403 `#csrf`.
 - [ ] T032 [US2] [FE] Shared preview route `app/workspace/(shell)/preview/[type]/[id]` (design §4, C12; 006 reuses it): public body components,
   "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
-- [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media ·
+- [ ] T013b [QA] Make `public_queries_use_views.rs` take a list of (file, base tables) entries so
+  006/007/008 public modules are added by appending, not rewriting (008 planning).
+- [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media · (a `nav.test.ts` case documents C2: whichever of 006 New post / 008 Log activity lands takes a
+  slot and pushes Media, then Portfolio, into More) ·
   More (C1, C2); Overview "Content" panel (C13).
 - [ ] T034 [US2] [QA] Playwright `e2e/tests/workspace-portfolio.spec.ts`: create bilingual
   project, publish refused with problem list, preview, publish, conflict in two tabs, slug

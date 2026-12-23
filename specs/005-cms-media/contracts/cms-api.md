@@ -1,0 +1,57 @@
+# API contract: publishing, media and portfolio modules
+
+REST endpoints under `/api/v1`, plus media byte routes. The OpenAPI document generated from Rust
+is the real contract (Constitution III); this is the design it must match. Conventions (problem
+types, CSRF headers on unsafe methods, `full` session level, `no-store` on owner responses) are
+exactly those of [004 auth-api.md](../../004-auth-workspace/contracts/auth-api.md).
+
+## Problem types added
+
+| type | status | when |
+|---|---|---|
+| `…#content-changed-elsewhere` | 409 | `version` mismatch (R4); body has `currentVersion` |
+| `…#publish-invalid` | 422 | publish/schedule validation; body `problems: [{field, locale?, code, message}]` |
+| `…#in-use` | 409 | delete of a referenced item; body `usedBy: [{kind, id, title}]` |
+| `…#media-refused` | 415 / 413 | upload refused; body `reason: type \| size \| dimensions \| pdf-unsafe \| corrupt` |
+| `…#not-found` | 404 | unknown id, and every non-public item on public routes |
+
+## Public (no cookie, read-only, `GET` only)
+
+All read only `public_*` views. `Cache-Control: public, max-age=30`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /public/portfolio?locale=en\|vi` | `{profile, contact, social[], experience[], education[], skills[], featured[], projects[] (summary), resumes[]}` — items whose `locale` is omitted are excluded |
+| `GET /public/projects/{slug}?locale=` | project with case study; `308` + `Location` if `slug` is in slug history; `404` otherwise |
+| `GET /public/sitemap` | `[{path, updatedAt, locales[]}]` for published public projects and pages |
+
+Media object JSON: `{id, url, width, height, alt, caption, variants: [{width, url}]}` — present only
+if the asset is in `public_media`.
+
+## Media bytes (Caddy routes `/media/*` and `/files/*` to `api`)
+
+| Route | Behaviour |
+|---|---|
+| `GET /media/{id}/{sha8}/{width}.webp` · `/media/{id}/{sha8}/original.{ext}` | public images; `404` unless in `public_media` and the hash matches; headers per R8; `immutable` |
+| `GET /files/{id}/{sha8}/{filename}.pdf` | public PDFs; `Content-Disposition: attachment` |
+
+## Owner (`full` session; unsafe methods need CSRF)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /owner/portfolio` | overview: counts per type × state, items needing attention |
+| `GET /owner/{type}` · `POST /owner/{type}` | `type ∈ experiences, education, skill-groups, projects, social-profiles`; POST creates a draft |
+| `GET /owner/{type}/{id}` · `PUT …` (`version` required) · `DELETE …` | DELETE only for draft/archived; `409 in-use` if referenced |
+| `GET /owner/profile` · `PUT /owner/profile` · same for `/owner/contact` | singletons |
+| `PUT /owner/{type}/order` | `{ids: [...]}` full order |
+| `POST /owner/{type}/{id}/publish` · `/unpublish` · `/schedule {at}` · `/cancel-schedule` · `/archive` · `/restore` | state transitions; `422 publish-invalid`; body `version` |
+| `PUT /owner/{type}/{id}/visibility {visibility, version}` | |
+| `GET /owner/{type}/{id}/preview?locale=` | same shape as public JSON, from base tables; `no-store`, `X-Robots-Tag: noindex` |
+| `GET /owner/resumes` · `PUT /owner/resumes/{locale}` | `{mediaId, filename, updatedOn, version}` |
+| `GET /owner/media?cursor=&kind=&q=` | keyset, 50/page (R15) |
+| `POST /owner/media` | `multipart/form-data`: `file`, `rights`, optional alt/caption; 10 MB limit; rate limit R12; `201` with the asset |
+| `GET /owner/media/{id}` · `PUT` (metadata, `version`) · `DELETE` (`409 in-use`) | includes `usedBy[]` |
+| `POST /owner/media/{id}/replace` | multipart; keeps id and usages, new hash/URLs |
+| `GET /owner/media/{id}/raw/{variant}` | owner-only bytes for previews, `no-store` |
+
+Publish/unpublish/visibility/archive/restore/delete/upload/replace write the R11 audit events.

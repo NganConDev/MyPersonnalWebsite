@@ -1,0 +1,107 @@
+# Data Model: Personal CMS, Media & Publishing (005)
+
+All tables are in `public`, created by migrations named `<version>_<module>_<description>.sql`
+(004 R17). Grants: `app_runtime` gets `SELECT, INSERT, UPDATE, DELETE` on owner tables and
+`SELECT` on `public_*` views; no new roles. Every migration is additive.
+
+## Shared types (publishing)
+
+```text
+publish_state       ENUM draft | scheduled | published | archived
+publish_visibility  ENUM private | public
+```
+
+**Publishable columns** (on every publishable table):
+
+| Column | Type | Rule |
+|---|---|---|
+| state | publish_state | default `draft` |
+| visibility | publish_visibility | default `private` |
+| scheduled_at | timestamptz NULL | NOT NULL iff state = scheduled |
+| published_at | timestamptz NULL | set when first published; kept on unpublish |
+| version | int | starts 1, +1 per update (R4) |
+| created_at, updated_at | timestamptz | |
+| import_key | text NULL UNIQUE | set only by the import (R10) |
+| omitted_locales | text[] | ⊆ {en, vi}, at most one |
+
+**State transitions** (validated in Rust, `publishing::transition`):
+
+```text
+draft ──publish──▶ published ──unpublish──▶ draft
+draft ──schedule─▶ scheduled ──(job, time reached)──▶ published
+scheduled ──cancel──▶ draft          published/draft ──archive──▶ archived
+archived ──restore──▶ draft          draft/archived ──delete──▶ (row removed, if unreferenced)
+```
+Publish and schedule run publish validation (FR-006) first; failure returns all problems.
+Visibility changes freely; only `published ∧ public` is visible.
+
+## Media (module `media`)
+
+**media_assets** (publishable)
+
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid PK | |
+| kind | ENUM image \| document | |
+| content_type | text | image/jpeg, image/png, image/webp, application/pdf |
+| bytes | bigint | ≤ 10 MB |
+| width, height | int NULL | images only; long edge ≤ 8,000 |
+| sha256 | bytea(32) | content hash of master; in public URLs |
+| original_name | text | ≤ 200 chars, sanitized, used for PDF download name |
+| alt_en, alt_vi | text NULL | ≤ 300 chars |
+| decorative | bool | images only; true ⇒ alt not required |
+| caption_en, caption_vi | text NULL | ≤ 300 |
+| rights | text | ≤ 200, required |
+| variants | int[] | WebP widths produced |
+
+**media_usages** — `(media_id → media_assets ON DELETE RESTRICT, owner_kind text, owner_id uuid,
+field text)`, PK over all four. Maintained by `portfolio` on every save; blocks deletes (FR-013)
+and lists "used in" (FR-020).
+
+## Publishing (module `publishing`)
+
+**slug_history** — `(kind text, old_slug text, item_id uuid, changed_at)`, PK `(kind, old_slug)`.
+Public lookups by an old slug return a 308 to the current slug (FR-009).
+
+## Portfolio (module `portfolio`) — all publishable
+
+| Table | Fields (localized fields are `_en`/`_vi` pairs) |
+|---|---|
+| **profile** (single row, `id = 1` CHECK) | name, role, positioning (≤ 160), bio_short (≤ 300), bio_long text[] (≤ 6 × 1,200), location, availability, name_confirmed bool, portrait_id → media, share_image_id → media |
+| **contact_channel** (single row) | address (email, ≤ 254), response_time |
+| **social_profiles** | platform ENUM github \| linkedin \| gitlab \| mastodon \| website, url (https only), label, verified bool, checked_on date, position |
+| **experiences** | organization, title, kind ENUM full-time \| part-time \| contract \| freelance \| internship, start_month, end_month NULL (= present), location, remote bool, contributions text[] (1–5 × ≤ 400), position |
+| **education** | institution, qualification, field, start_month, end_month, notes, position |
+| **skill_groups** | area, position |
+| **skills** | group_id → skill_groups, name (≤ 60, not localized), position; referenced by `experience_skills`, `project_skills` (FK RESTRICT) |
+| **projects** | slug (UNIQUE, kebab-case ≤ 80), title, summary (≤ 300), role, start_month, end_month, featured smallint NULL UNIQUE CHECK 1–3, position, case_study jsonb (R5) |
+| **project_links** | project_id, url (https), label, verified bool, checked_on, position |
+| **resumes** | locale (UNIQUE), media_id → media (kind = document), updated_on date, filename (≤ 100, `.pdf`) |
+
+Join tables: `experience_skills(experience_id, skill_id)`, `project_skills(project_id, skill_id)`,
+`experience_projects(experience_id, project_id)`.
+
+**case_study jsonb** (validated by `portfolio::CaseStudy`): `overview.team`, `context[]`,
+`architecture{text[], diagrams[media_id]}`, `challenges[{challenge, solution}]`,
+`screenshots[media_id]`, `results[{text, evidence_url}]`; each text `{en?, vi?}`; ≤ 64 KB.
+Every media id in it is mirrored into `media_usages`.
+
+## Public views
+
+`public_media`, `public_profile`, `public_contact_channel`, `public_social_profiles` (also
+`verified`), `public_experiences`, `public_education`, `public_skill_groups`, `public_projects`,
+`public_project_links` (also `verified`, parent project public), `public_resumes` (resume and its
+media both public). Each is `WHERE state = 'published' AND visibility = 'public'` plus the stated
+extra conditions. Public JSON omits media ids whose asset is not in `public_media` (FR-007).
+
+## Audit (module `identity`, extended)
+
+`security_event_type` gains the values listed in research R11. `details = {kind, id, slug?}`.
+
+## Validation summary (publish)
+
+- Both locales present for every required field unless that locale is omitted.
+- Referenced images: alt in each non-omitted locale or `decorative`.
+- Case-study results: `evidence_url` present (https).
+- Projects: 1–3 featured unique; slug format; links https.
+- Résumé: media kind document; filename ends `.pdf`.

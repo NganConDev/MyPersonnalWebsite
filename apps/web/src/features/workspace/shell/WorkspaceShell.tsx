@@ -18,8 +18,8 @@ function Brand({ t }: { t: Copy }) {
       {/* The NNK monogram (DESIGN.md: Brand); decorative, the label names the link. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/brand/mark-28.png"
-        srcSet="/brand/mark-56.png 2x, /brand/mark-84.png 3x"
+        src="/brand/mark-24.png"
+        srcSet="/brand/mark-48.png 2x, /brand/mark-72.png 3x"
         width={59}
         height={24}
         alt=""

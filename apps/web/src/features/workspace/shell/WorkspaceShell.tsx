@@ -8,7 +8,6 @@ import { Prefs } from '../components/Prefs';
 import { ZonedTime } from '../components/ZonedTime';
 import { TimezoneSync } from '../components/TimezoneSync';
 import {
-  MODULES,
   SIDEBAR_COOKIE,
   barCells,
   current,

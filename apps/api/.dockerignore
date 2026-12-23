@@ -1,3 +1,11 @@
 target/
 .sqlx-local/
 *.log
+# Env files and local state at every depth (security review F11).
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+.local/
+**/.local/

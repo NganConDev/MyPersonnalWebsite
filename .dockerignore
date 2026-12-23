@@ -5,10 +5,15 @@
 .gemini/
 .impeccable/
 specs/
+# Env files and local state at every depth (security review F11), not only at the root.
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 .local/
+**/.local/
 **/target/
 **/node_modules/
 **/.next/

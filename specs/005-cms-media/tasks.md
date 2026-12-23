@@ -63,7 +63,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   inside a published project omitted (FR-002, FR-003, FR-007, SC-002).
 - [x] T013 [US1] [BE] Test: static check `apps/api/tests/public_queries_use_views.rs` fails if
   `portfolio/public.rs` or `media/serve.rs` names a base table (R2).
-- [ ] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): registered `Schedulable`
+- [x] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): registered `Schedulable`
   publishers (table + validation callback; portfolio registers its tables, 006 adds posts), 20 s tick, advisory
   lock, validate per row, failed → draft + attention + `content_schedule_failed`; job-published `content_published` events carry `details.trigger = "schedule"` (006A feed). Integration
   tests: on-time publish, two concurrent runners publish once, invalid-at-time path.

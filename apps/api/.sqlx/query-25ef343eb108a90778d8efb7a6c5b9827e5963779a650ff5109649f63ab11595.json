@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT url, omitted_locales FROM social_profiles WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "social_profiles",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "social_profiles",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "25ef343eb108a90778d8efb7a6c5b9827e5963779a650ff5109649f63ab11595"
+}

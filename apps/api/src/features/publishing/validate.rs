@@ -81,6 +81,28 @@ impl Validator {
         }
     }
 
+    /// A required field that is not localized.
+    pub fn required(&mut self, field: &str) {
+        self.push(field, None, "required", "This field is required.");
+    }
+
+    /// Experience contributions: 1–5 non-blank entries in each non-omitted locale.
+    pub fn contributions(&mut self, field: &str, en: &[String], vi: &[String]) {
+        let locales: Vec<Locale> = self.active_locales().collect();
+        for l in locales {
+            let items = if l == Locale::En { en } else { vi };
+            let filled = items.iter().filter(|s| !s.trim().is_empty()).count();
+            if filled == 0 || filled > 5 || filled != items.len() {
+                self.push(
+                    field,
+                    Some(l),
+                    "contributions-count",
+                    "Add one to five contributions, none empty.",
+                );
+            }
+        }
+    }
+
     /// An image used by the item: needs alt text in each non-omitted locale unless decorative.
     pub fn image_alt(
         &mut self,
@@ -362,5 +384,22 @@ mod tests {
             Err(ApiError::PublishInvalid { problems }) => assert_eq!(problems.len(), 2),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn contributions_need_one_to_five_in_each_active_locale() {
+        let some = |n: usize| vec!["did a thing".to_owned(); n];
+        let mut v = Validator::new(&[]);
+        v.contributions("c", &some(1), &some(5));
+        assert!(v.problems().is_empty());
+        let mut v = Validator::new(&[]);
+        v.contributions("c", &some(0), &some(6));
+        assert_eq!(v.problems().len(), 2);
+        let mut v = Validator::new(&["vi".to_owned()]);
+        v.contributions("c", &["x".to_owned(), " ".to_owned()], &[]);
+        assert_eq!(v.problems().len(), 1, "blank entry in en; vi omitted");
+        let mut v = Validator::new(&[]);
+        v.required("address");
+        assert_eq!(v.problems()[0].code, "required");
     }
 }

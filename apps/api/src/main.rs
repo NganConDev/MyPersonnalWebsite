@@ -104,6 +104,11 @@ async fn serve() -> ExitCode {
     let cleanup =
         api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
     let sweep = api::features::media::sweep::spawn(pool.clone(), media_store, shutdown_rx.clone());
+    let scheduler = api::features::publishing::scheduler::spawn(
+        pool.clone(),
+        api::features::portfolio::registry(),
+        shutdown_rx.clone(),
+    );
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;
@@ -113,6 +118,7 @@ async fn serve() -> ExitCode {
     // The cleanup stops at the signal; a run in progress rolls back.
     cleanup.abort();
     sweep.abort();
+    scheduler.abort();
     match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");

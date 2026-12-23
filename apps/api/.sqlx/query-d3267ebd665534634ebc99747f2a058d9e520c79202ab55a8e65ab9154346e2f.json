@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kind::text AS \"kind!\", decorative, alt_en, alt_vi, omitted_locales\n           FROM media_assets WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "decorative",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "decorative"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "alt_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "alt_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "d3267ebd665534634ebc99747f2a058d9e520c79202ab55a8e65ab9154346e2f"
+}

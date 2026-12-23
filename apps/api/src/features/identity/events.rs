@@ -5,6 +5,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::extract::CsrfFailure;
+use crate::features::publishing::registry::{ContentKind, Trigger};
 
 /// data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, utoipa::ToSchema)]
@@ -147,6 +148,14 @@ pub struct Details {
     pub csrf: Option<CsrfFailure>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_codes_remaining: Option<i64>,
+    /// Feature 005 R11: which content an event is about (`{kind, id}`), and what caused it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ContentKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trigger: Option<Trigger>,
 }
 
 /// One event to record. `source` is the validated client address and `browser` the summary.
@@ -246,6 +255,9 @@ mod tests {
             step: Some(Step::RecoveryCode),
             csrf: Some(CsrfFailure::ForeignOrigin),
             recovery_codes_remaining: Some(9),
+            kind: Some(ContentKind::SkillGroup),
+            id: Some(Uuid::nil()),
+            trigger: Some(Trigger::Schedule),
         }
     }
 
@@ -283,14 +295,20 @@ mod tests {
             [
                 "count",
                 "csrf",
+                "id",
+                "kind",
                 "recoveryCodesRemaining",
                 "retryAfterSecs",
                 "scope",
-                "step"
+                "step",
+                "trigger"
             ]
         );
         for (k, v) in obj {
-            let closed = v.is_number()
+            // `id` is a content uuid (005 R11): an identifier, never user text.
+            let uuid = k == "id" && v.as_str().is_some_and(|s| Uuid::try_parse(s).is_ok());
+            let closed = uuid
+                || v.is_number()
                 || v.as_str().is_some_and(|s| {
                     s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') && s.len() <= 32
                 });

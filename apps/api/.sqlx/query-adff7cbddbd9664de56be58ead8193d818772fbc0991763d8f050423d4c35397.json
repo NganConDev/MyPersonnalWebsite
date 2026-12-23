@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT institution_en, institution_vi, qualification_en, qualification_vi,\n                omitted_locales FROM education WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "institution_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "institution_en"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "institution_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "institution_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "qualification_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "qualification_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "qualification_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "qualification_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "adff7cbddbd9664de56be58ead8193d818772fbc0991763d8f050423d4c35397"
+}

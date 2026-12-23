@@ -176,6 +176,18 @@
   outline: 2px solid var(--ds-accent);
   outline-offset: 2px;
 }
+/* The file input's intrinsic width would size the auto track past the zone at 320 px. */
+.ds .adm-drop {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ds .adm-drop > label,
+.ds .adm-drop > input {
+  min-width: 0;
+  max-width: 100%;
+}
+.ds .adm-drop > label {
+  overflow-wrap: anywhere;
+}
 .ds .adm-drop .icon {
   width: 1.75rem;
   height: 1.75rem;

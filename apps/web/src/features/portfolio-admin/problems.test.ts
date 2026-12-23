@@ -109,7 +109,12 @@ test('malformed problem lists are dropped, not trusted', () => {
 test('field problems map to the control ids the editor renders', () => {
   assert.equal(fieldDomId('title', 'vi'), 'pf-title-vi');
   assert.equal(fieldDomId('slug'), 'pf-slug');
-  assert.equal(fieldDomId('caseStudy.context[2]', 'en'), 'pf-caseStudy-context-2-en');
+  assert.equal(fieldDomId('caseStudy.context[2]', 'en'), 'pf-caseStudy-context-en');
+  assert.equal(
+    fieldDomId('caseStudy.results[1].evidenceUrl'),
+    'pf-caseStudy-results-1-evidenceUrl',
+  );
+  assert.equal(fieldDomId('links[0].url'), 'pf-links-0-url');
   assert.equal(
     fieldDomId('caseStudy.challenges[0].solution', 'vi'),
     'pf-caseStudy-challenges-0-solution-vi',

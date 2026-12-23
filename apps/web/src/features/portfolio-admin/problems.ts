@@ -109,6 +109,8 @@ export function fieldDomId(field: string, locale?: string | null): string {
   const base =
     'pf-' +
     field
+      // Context paragraphs share one bilingual textarea per language.
+      .replace(/^caseStudy\.(context|architecture\.text)\[\d+\]$/, 'caseStudy.$1')
       .replace(/\[(\d+)\]/g, '-$1')
       .replace(/[^A-Za-z0-9-]+/g, '-')
       .replace(/-+/g, '-')

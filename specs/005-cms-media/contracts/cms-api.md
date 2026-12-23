@@ -12,6 +12,7 @@ exactly those of [004 auth-api.md](../../004-auth-workspace/contracts/auth-api.m
 | `…#content-changed-elsewhere` | 409 | `version` mismatch (R4); body has `currentVersion` |
 | `…#publish-invalid` | 422 | publish/schedule validation; body `problems: [{field, locale?, code, message}]` |
 | `…#in-use` | 409 | delete of a referenced item; body `usedBy: [{kind, id, title}]` |
+| `…#invalid-transition` | 409 | the action is not allowed from the item's current state (e.g. delete of a published item, archive of a draft); body `state` (current state) |
 | `…#media-refused` | 415 / 413 | upload refused; body `reason: type \| size \| dimensions \| pdf-unsafe \| corrupt` |
 | `…#not-found` | 404 | unknown id, and every non-public item on public routes |
 

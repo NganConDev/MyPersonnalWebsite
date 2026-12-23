@@ -3,6 +3,7 @@
 pub mod filename;
 pub mod ingest;
 pub mod pool;
+pub mod routes;
 pub mod serve;
 pub mod sniff;
 pub mod store;

@@ -61,6 +61,16 @@ impl Ext {
             Self::Pdf => "pdf",
         }
     }
+
+    /// The stored master's content type, as a static header value.
+    pub fn content_type(self) -> &'static str {
+        match self {
+            Self::Jpg => "image/jpeg",
+            Self::Png => "image/png",
+            Self::Webp => "image/webp",
+            Self::Pdf => "application/pdf",
+        }
+    }
 }
 
 /// One stored file of an asset.

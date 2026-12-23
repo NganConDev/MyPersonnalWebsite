@@ -64,6 +64,15 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/owner/account"), full),
         (("put", "/owner/account/password"), &[Recent][..]),
         (("post", "/owner/account/recovery-codes"), &[Recent][..]),
+        // Feature 005 owner media (cms-api.md § Owner): a full session. Allowed means "not
+        // refused": an empty form answers 400 and an unknown id 404, never a denial.
+        (("get", "/owner/media"), full),
+        (("post", "/owner/media"), full),
+        (("get", "/owner/media/{id}"), full),
+        (("put", "/owner/media/{id}"), full),
+        (("delete", "/owner/media/{id}"), full),
+        (("post", "/owner/media/{id}/replace"), full),
+        (("get", "/owner/media/{id}/raw/{variant}"), full),
     ])
 }
 
@@ -169,7 +178,9 @@ async fn every_route_is_allowed_only_at_its_contract_level(admin: PgPool) {
             .fetch_one(&admin)
             .await
             .unwrap();
-            let target = path.replace("{id}", &uuid::Uuid::new_v4().to_string());
+            let target = path
+                .replace("{id}", &uuid::Uuid::new_v4().to_string())
+                .replace("{variant}", "original");
             let r = b
                 .request(
                     &method.to_uppercase(),

@@ -33,9 +33,12 @@ pub fn split() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         )
         .nest(
             "/owner",
-            features::identity::routes::owner_router().layer(axum::extract::DefaultBodyLimit::max(
-                features::identity::routes::BODY_LIMIT,
-            )),
+            features::identity::routes::owner_router()
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    features::identity::routes::BODY_LIMIT,
+                ))
+                // Feature 005 owner media (its own 10 MB body limit).
+                .merge(features::media::routes::router()),
         )
         .split_for_parts()
 }

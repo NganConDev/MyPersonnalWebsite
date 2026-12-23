@@ -261,6 +261,77 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The media library, newest first, 50 per page (R15). `q` matches the name and alt text. */
+    get: operations['listOwnerMedia'];
+    put?: never;
+    /** Uploads an image or PDF (R7, R12). It starts as a private draft. */
+    post: operations['uploadMedia'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One asset with `usedBy`. */
+    get: operations['getOwnerMedia'];
+    /** Saves alt text, captions, rights and omitted locale (R4: `version` must match). */
+    put: operations['updateOwnerMedia'];
+    post?: never;
+    /** Deletes an unused draft or archived asset and its files (FR-013). */
+    delete: operations['deleteOwnerMedia'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}/raw/{variant}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner-only bytes for previews: `original` or a variant width. Any asset state. */
+    get: operations['getOwnerMediaRaw'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}/replace': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Replaces the file, keeping the id and every usage; the hash and public URLs change. */
+    post: operations['replaceMedia'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/owner/security-events': {
     parameters: {
       query?: never;
@@ -474,6 +545,20 @@ export interface components {
     LivenessStatus: 'alive';
     /** @enum {string} */
     Locale: 'en' | 'vi';
+    /** @enum {string} */
+    MediaKind: 'image' | 'document';
+    /** @description `PUT /owner/media/{id}`: the descriptive metadata. */
+    MediaMetadata: {
+      altEn?: string | null;
+      altVi?: string | null;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      decorative?: boolean;
+      omittedLocales?: string[];
+      rights: string;
+      /** Format: int32 */
+      version: number;
+    };
     /**
      * @description Why an upload was refused (`media-refused` problem `reason`).
      * @enum {string}
@@ -494,6 +579,59 @@ export interface components {
      * @enum {string}
      */
     Outcome: 'success' | 'failure' | 'info';
+    /** @description A media asset as the owner sees it. */
+    OwnerMedia: {
+      altEn?: string | null;
+      altVi?: string | null;
+      /** @description Problems left by a failed schedule or the import (FR-031); empty otherwise. */
+      attention: Record<string, never>[];
+      /** Format: int64 */
+      bytes: number;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      contentType: string;
+      /** Format: date-time */
+      createdAt: string;
+      decorative: boolean;
+      /** Format: int32 */
+      height?: number | null;
+      id: string;
+      kind: components['schemas']['MediaKind'];
+      omittedLocales: string[];
+      /** @description The sanitized upload name (owner only; never public). */
+      originalName: string;
+      /** @description The public address, only while the asset is published and public. */
+      publicUrl?: string | null;
+      /** Format: date-time */
+      publishedAt?: string | null;
+      /** @description Owner-only preview of the stored master. */
+      rawUrl: string;
+      rights: string;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+      state: components['schemas']['State'];
+      /** @description Owner-only preview of the smallest variant (images). */
+      thumbnailUrl?: string | null;
+      /** Format: date-time */
+      updatedAt: string;
+      /** @description WebP widths produced for an image. */
+      variants: number[];
+      /** Format: int32 */
+      version: number;
+      visibility: components['schemas']['Visibility'];
+      /** Format: int32 */
+      width?: number | null;
+    };
+    /** @description One asset with the items that use it (FR-020). */
+    OwnerMediaDetail: components['schemas']['OwnerMedia'] & {
+      usedBy: components['schemas']['UsedBy'][];
+    };
+    /** @description One page of the media library, newest first (R15). */
+    OwnerMediaPage: {
+      items: components['schemas']['OwnerMedia'][];
+      /** @description Pass as `cursor` for the next page; absent on the last page. */
+      nextCursor?: string | null;
+    };
     PasswordChange: {
       newPassword: string;
     };
@@ -693,6 +831,19 @@ export interface components {
       /** Format: int64 */
       total: number;
     };
+    /** @description `multipart/form-data` of `POST /owner/media/{id}/replace` (documentation only). */
+    ReplaceForm: {
+      /**
+       * Format: binary
+       * @description A file of the same kind (image for an image, PDF for a document).
+       */
+      file: string;
+      /**
+       * Format: int32
+       * @description The version the owner edited.
+       */
+      version: number;
+    };
     RevokedSessions: {
       /** Format: int64 */
       revokedSessions: number;
@@ -776,6 +927,8 @@ export interface components {
       path: string;
       updatedAt: string;
     };
+    /** @enum {string} */
+    State: 'draft' | 'scheduled' | 'published' | 'archived';
     /** @description A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only. */
     TotpEnrollment: {
       /** Format: date-time */
@@ -788,6 +941,22 @@ export interface components {
     TotpStatus: {
       /** Format: date-time */
       verifiedAt?: string | null;
+    };
+    /** @description `multipart/form-data` of `POST /owner/media` (documentation only). */
+    UploadForm: {
+      altEn?: string | null;
+      altVi?: string | null;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      /** @description `true` for a purely decorative image (no alt text needed). */
+      decorative?: boolean | null;
+      /**
+       * Format: binary
+       * @description JPEG, PNG, WebP or PDF, at most 10 MB.
+       */
+      file: string;
+      /** @description Who holds the rights (1–200 characters). */
+      rights: string;
     };
     /** @description An item that references something being deleted. */
     UsedBy: {
@@ -803,6 +972,8 @@ export interface components {
      * @enum {string}
      */
     Violation: 'too_short' | 'too_long' | 'common';
+    /** @enum {string} */
+    Visibility: 'private' | 'public';
   };
   responses: never;
   parameters: never;
@@ -1604,6 +1775,570 @@ export interface operations {
         };
       };
       /** @description Hashing capacity saturated; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listOwnerMedia: {
+    parameters: {
+      query?: {
+        /** @description `nextCursor` of the previous page */
+        cursor?: string;
+        /** @description Only images or only documents */
+        kind?: components['schemas']['MediaKind'];
+        /** @description Text in the name or alt text (max 100) */
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMediaPage'];
+        };
+      };
+      /** @description Malformed cursor, kind or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  uploadMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['UploadForm'];
+      };
+    };
+    responses: {
+      /** @description Stored */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Malformed form */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: size or dimensions (`reason`) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: type, unsafe PDF or corrupt (`reason`) */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Upload limit reached; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ingest capacity busy; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getOwnerMedia: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The asset */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMediaDetail'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateOwnerMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MediaMetadata'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Invalid metadata */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteOwnerMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Published or scheduled: unpublish first */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getOwnerMediaRaw: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The asset id */
+        id: string;
+        /** @description `original` or a WebP variant width */
+        variant: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The bytes (image or PDF) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': number[];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset or variant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  replaceMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['ReplaceForm'];
+      };
+    };
+    responses: {
+      /** @description Replaced */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Malformed form */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: size or dimensions (`reason`) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: type (incl. another kind), unsafe PDF or corrupt */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Upload limit reached; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ingest capacity busy; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;

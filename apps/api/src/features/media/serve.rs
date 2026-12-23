@@ -86,12 +86,12 @@ fn missing(noindex: bool) -> Response {
     res
 }
 
-fn sha8(sha: &[u8]) -> String {
+pub(crate) fn sha8(sha: &[u8]) -> String {
     sha.iter().take(4).map(|b| format!("{b:02x}")).collect()
 }
 
 /// A canonical decimal width: digits only, no sign, no leading zero.
-fn parse_width(s: &str) -> Option<u32> {
+pub(crate) fn parse_width(s: &str) -> Option<u32> {
     if s.is_empty() || s.starts_with('0') || !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }

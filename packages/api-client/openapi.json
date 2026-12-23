@@ -977,6 +977,712 @@
         }
       }
     },
+    "/owner/media": {
+      "get": {
+        "tags": ["owner-media"],
+        "summary": "The media library, newest first, 50 per page (R15). `q` matches the name and alt text.",
+        "operationId": "listOwnerMedia",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`nextCursor` of the previous page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only images or only documents",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MediaKind"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in the name or alt text (max 100)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMediaPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed cursor, kind or query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["owner-media"],
+        "summary": "Uploads an image or PDF (R7, R12). It starts as a private draft.",
+        "operationId": "uploadMedia",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMedia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed form",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused: size or dimensions (`reason`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused: type, unsafe PDF or corrupt (`reason`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Upload limit reached; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ingest capacity busy; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/media/{id}": {
+      "get": {
+        "tags": ["owner-media"],
+        "summary": "One asset with `usedBy`.",
+        "operationId": "getOwnerMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The asset id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMediaDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["owner-media"],
+        "summary": "Saves alt text, captions, rights and omitted locale (R4: `version` must match).",
+        "operationId": "updateOwnerMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The asset id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaMetadata"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMedia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid metadata",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed elsewhere (`currentVersion`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["owner-media"],
+        "summary": "Deletes an unused draft or archived asset and its files (FR-013).",
+        "operationId": "deleteOwnerMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The asset id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "description": "Published or scheduled: unpublish first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "In use (`usedBy`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/media/{id}/raw/{variant}": {
+      "get": {
+        "tags": ["owner-media"],
+        "summary": "Owner-only bytes for previews: `original` or a variant width. Any asset state.",
+        "operationId": "getOwnerMediaRaw",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The asset id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "path",
+            "description": "`original` or a WebP variant width",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bytes (image or PDF)",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset or variant",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/media/{id}/replace": {
+      "post": {
+        "tags": ["owner-media"],
+        "summary": "Replaces the file, keeping the id and every usage; the hash and public URLs change.",
+        "operationId": "replaceMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The asset id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerMedia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed form",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changed elsewhere (`currentVersion`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Refused: size or dimensions (`reason`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Refused: type (incl. another kind), unsafe PDF or corrupt",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Upload limit reached; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ingest capacity busy; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/owner/security-events": {
       "get": {
         "tags": ["owner"],
@@ -1508,6 +2214,46 @@
         "type": "string",
         "enum": ["en", "vi"]
       },
+      "MediaKind": {
+        "type": "string",
+        "enum": ["image", "document"]
+      },
+      "MediaMetadata": {
+        "type": "object",
+        "description": "`PUT /owner/media/{id}`: the descriptive metadata.",
+        "required": ["version", "rights"],
+        "properties": {
+          "altEn": {
+            "type": ["string", "null"]
+          },
+          "altVi": {
+            "type": ["string", "null"]
+          },
+          "captionEn": {
+            "type": ["string", "null"]
+          },
+          "captionVi": {
+            "type": ["string", "null"]
+          },
+          "decorative": {
+            "type": "boolean"
+          },
+          "omittedLocales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rights": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "MediaRefusal": {
         "type": "string",
         "description": "Why an upload was refused (`media-refused` problem `reason`).",
@@ -1535,6 +2281,169 @@
         "type": "string",
         "description": "data-model.md `security_events.outcome`.",
         "enum": ["success", "failure", "info"]
+      },
+      "OwnerMedia": {
+        "type": "object",
+        "description": "A media asset as the owner sees it.",
+        "required": [
+          "id",
+          "kind",
+          "contentType",
+          "bytes",
+          "originalName",
+          "decorative",
+          "rights",
+          "omittedLocales",
+          "variants",
+          "state",
+          "visibility",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "attention",
+          "rawUrl"
+        ],
+        "properties": {
+          "altEn": {
+            "type": ["string", "null"]
+          },
+          "altVi": {
+            "type": ["string", "null"]
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Problems left by a failed schedule or the import (FR-031); empty otherwise."
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "captionEn": {
+            "type": ["string", "null"]
+          },
+          "captionVi": {
+            "type": ["string", "null"]
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decorative": {
+            "type": "boolean"
+          },
+          "height": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind"
+          },
+          "omittedLocales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "originalName": {
+            "type": "string",
+            "description": "The sanitized upload name (owner only; never public)."
+          },
+          "publicUrl": {
+            "type": ["string", "null"],
+            "description": "The public address, only while the asset is published and public."
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "rawUrl": {
+            "type": "string",
+            "description": "Owner-only preview of the stored master."
+          },
+          "rights": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "thumbnailUrl": {
+            "type": ["string", "null"],
+            "description": "Owner-only preview of the smallest variant (images)."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "WebP widths produced for an image."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/Visibility"
+          },
+          "width": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          }
+        }
+      },
+      "OwnerMediaDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OwnerMedia"
+          },
+          {
+            "type": "object",
+            "required": ["usedBy"],
+            "properties": {
+              "usedBy": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsedBy"
+                }
+              }
+            }
+          }
+        ],
+        "description": "One asset with the items that use it (FR-020)."
+      },
+      "OwnerMediaPage": {
+        "type": "object",
+        "description": "One page of the media library, newest first (R15).",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerMedia"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Pass as `cursor` for the next page; absent on the last page."
+          }
+        }
       },
       "PasswordChange": {
         "type": "object",
@@ -2188,6 +3097,23 @@
           }
         }
       },
+      "ReplaceForm": {
+        "type": "object",
+        "description": "`multipart/form-data` of `POST /owner/media/{id}/replace` (documentation only).",
+        "required": ["file", "version"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "A file of the same kind (image for an image, PDF for a document)."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The version the owner edited."
+          }
+        }
+      },
       "RevokedSessions": {
         "type": "object",
         "required": ["revokedSessions"],
@@ -2393,6 +3319,10 @@
           }
         }
       },
+      "State": {
+        "type": "string",
+        "enum": ["draft", "scheduled", "published", "archived"]
+      },
       "TotpEnrollment": {
         "type": "object",
         "description": "A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.",
@@ -2420,6 +3350,38 @@
           "verifiedAt": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "UploadForm": {
+        "type": "object",
+        "description": "`multipart/form-data` of `POST /owner/media` (documentation only).",
+        "required": ["file", "rights"],
+        "properties": {
+          "altEn": {
+            "type": ["string", "null"]
+          },
+          "altVi": {
+            "type": ["string", "null"]
+          },
+          "captionEn": {
+            "type": ["string", "null"]
+          },
+          "captionVi": {
+            "type": ["string", "null"]
+          },
+          "decorative": {
+            "type": ["boolean", "null"],
+            "description": "`true` for a purely decorative image (no alt text needed)."
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "JPEG, PNG, WebP or PDF, at most 10 MB."
+          },
+          "rights": {
+            "type": "string",
+            "description": "Who holds the rights (1–200 characters)."
           }
         }
       },
@@ -2452,6 +3414,10 @@
         "type": "string",
         "description": "Why a new password is refused (contracts/auth-api.md `PasswordPolicy`).",
         "enum": ["too_short", "too_long", "common"]
+      },
+      "Visibility": {
+        "type": "string",
+        "enum": ["private", "public"]
       }
     }
   }

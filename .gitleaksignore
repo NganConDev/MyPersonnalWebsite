@@ -1,0 +1,5 @@
+# Known, intentional findings only, one exact finding fingerprint per line (commit:file:rule:line).
+# Fixed passwords of the disposable e2e owner, used only against isolated test stacks; the
+# release artifact scan (scripts/release-scan.mjs) keeps them out of every image.
+c8a3bcf0f6f178184165a9650080c1461739608a:e2e/tests/owner-support.ts:generic-api-key:15
+7b92bbbf9476b0882e8b9fd427cf108e2cf7c203:e2e/tests/workspace-account.spec.ts:generic-api-key:19

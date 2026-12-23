@@ -117,7 +117,7 @@ audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit
 
 GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 secrets: ## Scan the full git history for committed secrets
-	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore
 
 PERF_URL ?= https://localhost:8443
 PERF_P95_MS ?= 50

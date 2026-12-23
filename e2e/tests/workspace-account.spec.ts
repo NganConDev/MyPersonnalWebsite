@@ -16,7 +16,7 @@ import {
 test.skip(!enabled, 'needs E2E_OWNER_RESET=1 (resets the e2e owner of the running stack)');
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
-const NEW_PASSWORD = 'cobalt-lantern-river-58';
+const NEW_PASSWORD = 'cobalt-lantern-river-58'; // gitleaks:allow (e2e test owner)
 let key = '';
 
 test.beforeAll(async ({ browser }) => {

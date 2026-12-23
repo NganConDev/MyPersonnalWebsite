@@ -5,10 +5,8 @@
 //! public body, 404s must be indistinguishable between "missing" and "not public", and a draft
 //! image inside a published project must be omitted.
 //!
-//! DRAFT written against contracts/cms-api.md and data-model.md before the migrations (T010/T011)
-//! and the public API (T035) exist. The seeding SQL (column lists) and the exact JSON paths are the
-//! parts that may need adjusting once those land; the assertions are shape-agnostic (marker
-//! substrings in the body) on purpose. All tests are `#[ignore]`d until then.
+//! The assertions are shape-agnostic (marker substrings in the body) on purpose. Media rows get
+//! real files in a per-run temporary `MEDIA_ROOT`, so the byte routes are exercised too.
 mod common;
 
 use axum::http::StatusCode;
@@ -43,6 +41,25 @@ fn scheduled_at(state: &str) -> Option<&'static str> {
 
 fn published_at(state: &str) -> Option<&'static str> {
     matches!(state, "published" | "archived").then_some("2026-01-01T00:00:00Z")
+}
+
+/// The project slug the seed derives from a marker (kebab-case, as the CHECK requires).
+fn slug_of(marker: &str) -> String {
+    marker.to_lowercase().replace('_', "-")
+}
+
+/// One media root per test process; files are written where `DiskStore` reads them.
+fn media_root() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("nnk-matrix-media-{}", std::process::id()))
+}
+
+fn write_files(id: Uuid, ext: &str) {
+    let dir = media_root().join("objects").join(id.to_string());
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("original.{ext}")), b"fixture bytes").unwrap();
+    if ext != "pdf" {
+        std::fs::write(dir.join("320.webp"), b"fixture bytes").unwrap();
+    }
 }
 
 fn hex8(sha: &[u8]) -> String {
@@ -89,6 +106,7 @@ async fn seed_media(
     .execute(admin)
     .await
     .unwrap();
+    write_files(id, ext);
     (id, hex8(&sha))
 }
 
@@ -131,7 +149,7 @@ async fn seed(admin: &PgPool, entity: &str, state: &str, vis: &str) -> Uuid {
             r#"INSERT INTO projects (id, slug, title_en, title_vi, summary_en, summary_vi,
                  role_en, role_vi, start_month, position, case_study,
                  state, visibility, scheduled_at, published_at)
-               VALUES ($1, lower($2), $2, $2, $2, $2, 'x', 'x', '2025-01-01', 1, '{}'::jsonb,
+               VALUES ($1, lower(replace($2, '_', '-')), $2, $2, $2, $2, 'x', 'x', '2025-01-01', 1, '{}'::jsonb,
                        $3::publish_state, $4::publish_visibility,
                        $5::timestamptz, $6::timestamptz)"#
         }
@@ -182,7 +200,12 @@ async fn seed_singleton(admin: &PgPool, entity: &str, state: &str, vis: &str) {
 }
 
 async fn public_get(pool: &PgPool, uri: &str) -> (StatusCode, axum::http::HeaderMap, String) {
-    let app = with_peer(api::build_app(state(pool.clone())), "192.0.2.50:4000");
+    let app = with_peer(
+        api::build_app(
+            state(pool.clone()).with_media(api::features::media::Media::on_disk(media_root())),
+        ),
+        "192.0.2.50:4000",
+    );
     // `/media/*` and `/files/*` are not under /api/v1.
     let uri = if uri.starts_with("/public") {
         format!("/api/v1{uri}")
@@ -222,7 +245,6 @@ fn assert_only_public_marker(entity: &str, body: &str, locale: &str) {
     }
 }
 
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn only_published_public_rows_reach_the_public_portfolio(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -244,7 +266,6 @@ async fn only_published_public_rows_reach_the_public_portfolio(admin: PgPool) {
     }
 }
 
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn singletons_appear_only_when_published_and_public(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -269,7 +290,6 @@ async fn singletons_appear_only_when_published_and_public(admin: PgPool) {
     }
 }
 
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn project_detail_and_sitemap_hide_every_non_public_state(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -277,7 +297,7 @@ async fn project_detail_and_sitemap_hide_every_non_public_state(admin: PgPool) {
     for s in STATES {
         for v in VISIBILITIES {
             seed(&admin, "projects", s, v).await;
-            slugs.push((marker("projects", s, v).to_lowercase(), s, v));
+            slugs.push((slug_of(&marker("projects", s, v)), s, v));
         }
     }
     // What "missing" looks like: the reference every refusal must equal (FR-003).
@@ -315,7 +335,6 @@ async fn project_detail_and_sitemap_hide_every_non_public_state(admin: PgPool) {
 }
 
 /// A published, public project never exposes images that are not published + public (FR-007).
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn a_draft_image_inside_a_published_project_is_omitted(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -344,7 +363,7 @@ async fn a_draft_image_inside_a_published_project_is_omitted(admin: PgPool) {
     .execute(&admin)
     .await
     .unwrap();
-    let slug = marker("projects", "published", "public").to_lowercase();
+    let slug = slug_of(&marker("projects", "published", "public"));
 
     let (status, _, body) = public_get(&pool, &format!("/public/projects/{slug}?locale=en")).await;
     assert_eq!(status, StatusCode::OK, "{body}");
@@ -390,7 +409,6 @@ async fn a_draft_image_inside_a_published_project_is_omitted(admin: PgPool) {
 }
 
 /// A résumé is listed only when its PDF is public too, and the file route agrees.
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn a_resume_is_listed_only_when_its_pdf_is_public_too(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -427,7 +445,6 @@ async fn a_resume_is_listed_only_when_its_pdf_is_public_too(admin: PgPool) {
 }
 
 /// The public surface is read-only (contract § Public).
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn public_routes_accept_get_only(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
@@ -455,7 +472,6 @@ async fn public_routes_accept_get_only(admin: PgPool) {
 
 /// Child rows are visible only through a public parent: the join views and `public_skills` /
 /// `public_project_links` (migration 20261224090400) hide children of draft or private parents.
-#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
 #[sqlx::test(migrations = false)]
 async fn child_views_follow_their_parents_visibility(admin: PgPool) {
     let pool = runtime_pool(&admin).await;

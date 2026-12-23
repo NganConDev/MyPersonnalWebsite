@@ -30,7 +30,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T003 [P] [OPS] Compose: `media` volume mounted at `/var/lib/platform/media` in `api` only
   (`infra/compose.yaml`, `compose.prod.yaml`); `MEDIA_ROOT` in `.env.example` and config; Caddy
   `handle /media/* /files/*` → api in `infra/caddy/common.caddy`; `make compose-check` passes.
-- [ ] T004 [P] [FE] Create `apps/web/src/features/admin/` and route folders
+- [x] T004 [P] [FE] Create `apps/web/src/features/admin/` and route folders
   `app/workspace/(shell)/{portfolio,media}/`; add design-proposal §9 icons to the icon inventory
   and run `pnpm --filter web icons`.
 
@@ -88,7 +88,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
   hash match, R8 headers; integration tests assert every header and 404 for non-public **(neg)**
   (FR-018, FR-019).
-- [ ] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
+- [x] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
   §6.5 DataTable in `features/admin/` with unit tests and EN/VI strings.
 - [ ] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
   to the API with cookie, the form's own `csrf` field (never a server-fetched token — 004 review
@@ -111,7 +111,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   items (contract; design C13).
 - [ ] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
   `make contract-check` passes. Commit with the client.
-- [ ] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
+- [x] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
   §6.4 MediaPicker (dialog + no-JS link), §6.7 ActionBar/UnsavedGuard (C8), ConflictBanner,
   ValidationSummary (C9) with unit tests (FR-011, FR-015).
 - [ ] T031 [US2] [FE] Portfolio overview, per-type lists (move up/down C6), editors for every

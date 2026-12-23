@@ -6,7 +6,7 @@
 export type Concept = {
   lucide: string;
   label: 'visible' | 'icon-only';
-  labelKey: `${'ds' | 'portfolio' | 'ws'}.${string}`;
+  labelKey: `${'ds' | 'portfolio' | 'ws' | 'admin'}.${string}`;
 };
 
 /**
@@ -78,6 +78,31 @@ export const inventory = {
   Time: { lucide: 'clock', label: 'visible', labelKey: 'ws.checkedAt' },
   Info: { lucide: 'info', label: 'visible', labelKey: 'ws.recoveryIntro' },
   Back: { lucide: 'arrow-left', label: 'visible', labelKey: 'ws.backToWebsite' },
+  Portfolio: { lucide: 'briefcase-business', label: 'visible', labelKey: 'admin.portfolio' },
+  Media: { lucide: 'images', label: 'visible', labelKey: 'admin.media' },
+  Draft: { lucide: 'circle-dashed', label: 'visible', labelKey: 'admin.stateDraft' },
+  Scheduled: { lucide: 'calendar-clock', label: 'visible', labelKey: 'admin.stateScheduled' },
+  Archived: { lucide: 'archive', label: 'visible', labelKey: 'admin.stateArchived' },
+  Restore: { lucide: 'rotate-ccw', label: 'visible', labelKey: 'admin.restore' },
+  Public: { lucide: 'earth', label: 'visible', labelKey: 'admin.visPublic' },
+  VisibilityPrivate: { lucide: 'lock', label: 'visible', labelKey: 'admin.visPrivate' },
+  Preview: { lucide: 'scan-eye', label: 'visible', labelKey: 'admin.preview' },
+  Upload: { lucide: 'upload', label: 'visible', labelKey: 'admin.upload' },
+  DropFile: { lucide: 'file-up', label: 'visible', labelKey: 'admin.chooseFiles' },
+  GridView: { lucide: 'layout-grid', label: 'visible', labelKey: 'admin.gridView' },
+  ListView: { lucide: 'list', label: 'visible', labelKey: 'admin.listView' },
+  Reorder: { lucide: 'grip-vertical', label: 'visible', labelKey: 'admin.orderCol' },
+  MoveUp: { lucide: 'arrow-up', label: 'visible', labelKey: 'admin.moveUp' },
+  MoveDown: { lucide: 'arrow-down', label: 'visible', labelKey: 'admin.moveDown' },
+  Featured: { lucide: 'star', label: 'visible', labelKey: 'admin.featured' },
+  Delete: { lucide: 'trash', label: 'visible', labelKey: 'admin.delete' },
+  Save: { lucide: 'save', label: 'visible', labelKey: 'admin.saveDraft' },
+  Publish: { lucide: 'send-horizontal', label: 'visible', labelKey: 'admin.publish' },
+  More: { lucide: 'ellipsis', label: 'visible', labelKey: 'admin.moreActions' },
+  Link: { lucide: 'link', label: 'visible', labelKey: 'admin.link' },
+  ExternalLink: { lucide: 'external-link', label: 'visible', labelKey: 'admin.publicLink' },
+  Offline: { lucide: 'cloud-off', label: 'visible', labelKey: 'admin.offline' },
+  MissingImage: { lucide: 'image-off', label: 'visible', labelKey: 'admin.missingImage' },
 } as const satisfies Record<string, Concept>;
 
 export type IconName = keyof typeof inventory;

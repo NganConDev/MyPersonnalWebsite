@@ -295,6 +295,31 @@ check the wide layout for heading wrap and line length.
 | `Time`             | `clock`                      | visible   | `ws.checkedAt`            |
 | `Info`             | `info`                       | visible   | `ws.recoveryIntro`        |
 | `Back`             | `arrow-left`                 | visible   | `ws.backToWebsite`        |
+| `Portfolio`        | `briefcase-business`         | visible   | `admin.portfolio`         |
+| `Media`            | `images`                     | visible   | `admin.media`             |
+| `Draft`            | `circle-dashed`              | visible   | `admin.stateDraft`        |
+| `Scheduled`        | `calendar-clock`             | visible   | `admin.stateScheduled`    |
+| `Archived`         | `archive`                    | visible   | `admin.stateArchived`     |
+| `Restore`          | `rotate-ccw`                 | visible   | `admin.restore`           |
+| `Public`           | `earth`                      | visible   | `admin.visPublic`         |
+| `VisibilityPrivate` | `lock`                       | visible   | `admin.visPrivate`        |
+| `Preview`          | `scan-eye`                   | visible   | `admin.preview`           |
+| `Upload`           | `upload`                     | visible   | `admin.upload`            |
+| `DropFile`         | `file-up`                    | visible   | `admin.chooseFiles`       |
+| `GridView`         | `layout-grid`                | visible   | `admin.gridView`          |
+| `ListView`         | `list`                       | visible   | `admin.listView`          |
+| `Reorder`          | `grip-vertical`              | visible   | `admin.orderCol`          |
+| `MoveUp`           | `arrow-up`                   | visible   | `admin.moveUp`            |
+| `MoveDown`         | `arrow-down`                 | visible   | `admin.moveDown`          |
+| `Featured`         | `star`                       | visible   | `admin.featured`          |
+| `Delete`           | `trash`                      | visible   | `admin.delete`            |
+| `Save`             | `save`                       | visible   | `admin.saveDraft`         |
+| `Publish`          | `send-horizontal`            | visible   | `admin.publish`           |
+| `More`             | `ellipsis`                   | visible   | `admin.moreActions`       |
+| `Link`             | `link`                       | visible   | `admin.link`              |
+| `ExternalLink`     | `external-link`              | visible   | `admin.publicLink`        |
+| `Offline`          | `cloud-off`                  | visible   | `admin.offline`           |
+| `MissingImage`     | `image-off`                  | visible   | `admin.missingImage`      |
 
 ## Owner workspace: Modern SaaS Minimalism
 

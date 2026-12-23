@@ -1,0 +1,76 @@
+import type { ItemState } from './status.ts';
+
+export type Lifecycle =
+  | 'publish'
+  | 'schedule'
+  | 'update'
+  | 'changeTime'
+  | 'cancelSchedule'
+  | 'unpublish'
+  | 'archive'
+  | 'restore'
+  | 'delete';
+
+export type PanelActions = {
+  /** The submit button of the main form. */
+  primary: Extract<Lifecycle, 'publish' | 'schedule' | 'update' | 'restore'>;
+  /** Secondary actions, in order; `confirm` ones use InlineConfirm. */
+  secondary: { action: Lifecycle; confirm: boolean; link?: boolean }[];
+  showFields: boolean;
+};
+
+/** §5.4 table. Delete only for drafts and archived items (C11). */
+export function panelActions(state: ItemState, scheduleChosen = false): PanelActions {
+  switch (state) {
+    case 'draft':
+      return {
+        primary: scheduleChosen ? 'schedule' : 'publish',
+        secondary: [
+          { action: 'archive', confirm: true },
+          { action: 'delete', confirm: true },
+        ],
+        showFields: true,
+      };
+    case 'scheduled':
+      return {
+        primary: 'update',
+        secondary: [
+          { action: 'changeTime', confirm: false, link: true },
+          { action: 'cancelSchedule', confirm: true },
+        ],
+        showFields: true,
+      };
+    case 'published':
+      return {
+        primary: 'update',
+        secondary: [
+          { action: 'unpublish', confirm: true },
+          { action: 'archive', confirm: true },
+        ],
+        showFields: true,
+      };
+    case 'archived':
+      return {
+        primary: 'restore',
+        secondary: [{ action: 'delete', confirm: true }],
+        showFields: false,
+      };
+  }
+}
+
+/** Changing the slug of a published item redirects the old address (§5.4). */
+export function slugRedirects(state: ItemState, initial: string, next: string): boolean {
+  return state === 'published' && initial !== '' && initial !== next;
+}
+
+/** A schedule time in the past asks to publish now (§5.4). `at` and `now` are epoch ms. */
+export function scheduleIsPast(at: number, now: number): boolean {
+  return Number.isFinite(at) && at <= now;
+}
+
+export type Problem = { id: string; message: string; fieldId: string };
+
+/** The id of the element a problem link focuses; falls back to the form when absent. */
+export function problemTarget(p: Problem, exists: (id: string) => boolean, formId: string): string {
+  return exists(p.fieldId) ? p.fieldId : formId;
+}

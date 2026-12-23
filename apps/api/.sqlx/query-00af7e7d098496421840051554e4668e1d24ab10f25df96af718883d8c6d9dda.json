@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO media_usages (media_id, owner_kind, owner_id, field)\n           SELECT m, $3, $4, f FROM unnest($1::uuid[], $2::text[]) AS u(m, f)\n           ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00af7e7d098496421840051554e4668e1d24ab10f25df96af718883d8c6d9dda"
+}

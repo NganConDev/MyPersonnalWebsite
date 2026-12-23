@@ -1,0 +1,534 @@
+//! Feature 005 T026–T028 (FR-009–FR-013, FR-027, FR-031): the owner portfolio API against a real
+//! database: CRUD with versions, order, transitions with validation and `alsoPublishMedia`,
+//! singletons, featured swaps, slug history, media usages, in-use refusals and the overview.
+mod common;
+
+use api::features::identity::sessions::{self, Level};
+use axum::http::StatusCode;
+use common::identity::*;
+use common::*;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+struct Owner {
+    b: Browser,
+    csrf: String,
+    admin: PgPool,
+}
+
+impl Owner {
+    async fn new(admin: &PgPool) -> Self {
+        let pool = runtime_pool(admin).await;
+        let owner = provision(&pool, true).await;
+        let s = sessions::create(&pool, owner, Level::Full, "192.0.2.1", "Test")
+            .await
+            .unwrap();
+        let mut b = Browser::new(pool, "192.0.2.80:4000");
+        b.jar
+            .insert("nnk_session".into(), s.token.expose().to_owned());
+        Self {
+            b,
+            csrf: sessions::csrf_token(s.token.expose()),
+            admin: admin.clone(),
+        }
+    }
+    async fn call(&mut self, method: &str, path: &str, body: Option<Value>) -> Reply {
+        let csrf = self.csrf.clone();
+        self.b.request(method, path, body, Some(&csrf)).await
+    }
+    async fn ok(&mut self, method: &str, path: &str, body: Option<Value>) -> Value {
+        let r = self.call(method, path, body).await;
+        assert!(
+            r.status.is_success(),
+            "{method} {path}: {} {}",
+            r.status,
+            r.text
+        );
+        r.json()
+    }
+    async fn events(&self, kind: &str) -> Vec<Value> {
+        sqlx::query_scalar(
+            "SELECT details FROM security_events WHERE event_type = $1::security_event_type
+             ORDER BY occurred_at, id",
+        )
+        .bind(kind)
+        .fetch_all(&self.admin)
+        .await
+        .unwrap()
+    }
+    /// An asset row (no files needed here): image with alt text, or a PDF.
+    async fn media(&self, kind: &str) -> Uuid {
+        let id = Uuid::new_v4();
+        let (ct, w) = if kind == "image" {
+            ("image/png", Some(10))
+        } else {
+            ("application/pdf", None)
+        };
+        sqlx::query(
+            "INSERT INTO media_assets (id, kind, content_type, bytes, width, height, sha256,
+                                       original_name, rights, alt_en, alt_vi)
+             VALUES ($1, $2::media_kind, $3, 10, $4, $4, $5, 'f', 'mine', 'Alt', 'Chú thích')",
+        )
+        .bind(id)
+        .bind(kind)
+        .bind(ct)
+        .bind(w)
+        .bind(vec![7u8; 32])
+        .execute(&self.admin)
+        .await
+        .unwrap();
+        id
+    }
+}
+
+fn experience(version: i32, title_vi: Option<&str>) -> Value {
+    json!({
+        "version": version, "organizationEn": "Acme", "organizationVi": "Acme",
+        "titleEn": "Engineer", "titleVi": title_vi, "kind": "full-time",
+        "startMonth": "2023-01", "endMonth": null,
+        "contributionsEn": ["Built things"], "contributionsVi": ["Xây dựng"]
+    })
+}
+
+fn project(version: i32, slug: &str, featured: Option<i16>, shot: Option<Uuid>) -> Value {
+    json!({
+        "version": version, "slug": slug, "titleEn": format!("T {slug}"), "titleVi": "Dự án",
+        "summaryEn": "S", "summaryVi": "Tóm tắt", "roleEn": "Lead", "roleVi": "Trưởng nhóm",
+        "startMonth": "2024-02", "featured": featured,
+        "links": [{"url": "https://example.com/repo", "labelEn": "Code"}],
+        "caseStudy": {
+            "context": [{"en": "Why", "vi": "Vì sao"}],
+            "screenshots": shot.map(|s| vec![s]).unwrap_or_default(),
+            "results": [{"text": {"en": "Faster", "vi": "Nhanh hơn"},
+                         "evidenceUrl": "https://example.com/proof"}]
+        }
+    })
+}
+
+#[sqlx::test(migrations = false)]
+async fn crud_with_versions_order_and_delete(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let a = o
+        .ok(
+            "POST",
+            "/owner/experiences",
+            Some(experience(0, Some("Kỹ sư"))),
+        )
+        .await;
+    assert_eq!(a["state"], "draft");
+    assert_eq!(a["visibility"], "private");
+    assert_eq!(a["version"], 1);
+    assert_eq!(a["startMonth"], "2023-01");
+    assert_eq!(a["position"], 0);
+    let id_a = a["id"].as_str().unwrap().to_owned();
+    let b = o
+        .ok("POST", "/owner/experiences", Some(experience(0, None)))
+        .await;
+    let id_b = b["id"].as_str().unwrap().to_owned();
+    assert_eq!(b["position"], 1);
+
+    // R4: a stale version is a conflict with the current one.
+    let path = format!("/owner/experiences/{id_a}");
+    let r = o.call("PUT", &path, Some(experience(7, Some("x")))).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json()["currentVersion"], 1);
+    let saved = o
+        .ok("PUT", &path, Some(experience(1, Some("Kỹ sư trưởng"))))
+        .await;
+    assert_eq!(saved["version"], 2);
+    assert_eq!(saved["titleVi"], "Kỹ sư trưởng");
+    // Unknown fields, bad months and over-long values are refused.
+    for bad in [
+        json!({"version": 2, "kind": "full-time", "startMonth": "2023-01", "extra": 1}),
+        json!({"version": 2, "kind": "full-time", "startMonth": "2023-13"}),
+        json!({"version": 2, "kind": "full-time", "startMonth": "2023-01", "titleEn": "x".repeat(201)}),
+        json!({"version": 2, "kind": "full-time", "startMonth": "2023-01", "endMonth": "2022-01"}),
+    ] {
+        let r = o.call("PUT", &path, Some(bad.clone())).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{bad}: {}", r.text);
+    }
+
+    // Order: exactly the type's ids.
+    let r = o
+        .call(
+            "PUT",
+            "/owner/experiences/order",
+            Some(json!({"ids": [id_b, id_a]})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
+    let list = o.ok("GET", "/owner/experiences", None).await;
+    assert_eq!(list[0]["id"], id_b.as_str());
+    let r = o
+        .call(
+            "PUT",
+            "/owner/experiences/order",
+            Some(json!({"ids": [id_b]})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+
+    // Delete: only draft or archived.
+    let r = o
+        .call("DELETE", &format!("/owner/experiences/{id_b}"), None)
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    assert_eq!(o.events("content_deleted").await[0]["kind"], "experience");
+    let r = o
+        .call("GET", &format!("/owner/experiences/{id_b}"), None)
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+async fn publish_validates_and_also_publishes_used_images(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let shot = o.media("image").await;
+    let p = o
+        .ok(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "atlas", None, Some(shot))),
+        )
+        .await;
+    let id = p["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        p["caseStudy"]["results"][0]["evidenceUrl"],
+        "https://example.com/proof"
+    );
+    assert_eq!(p["links"][0]["url"], "https://example.com/repo");
+    let usages: Vec<String> =
+        sqlx::query_scalar("SELECT field FROM media_usages WHERE owner_id = $1::uuid")
+            .bind(&id)
+            .fetch_all(&admin)
+            .await
+            .unwrap();
+    assert_eq!(usages, vec!["caseStudy.screenshots[0]"]);
+
+    // Invalid: missing Vietnamese title → 422 with every problem.
+    let mut bad = project(1, "atlas", None, Some(shot));
+    bad["titleVi"] = Value::Null;
+    bad["roleVi"] = Value::Null;
+    o.ok("PUT", &format!("/owner/projects/{id}"), Some(bad))
+        .await;
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{id}/publish"),
+            Some(json!({"version": 2})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    let body = r.json();
+    let fields: Vec<&str> = body["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["field"].as_str().unwrap())
+        .collect();
+    assert!(
+        fields.contains(&"title") && fields.contains(&"role"),
+        "{fields:?}"
+    );
+
+    o.ok(
+        "PUT",
+        &format!("/owner/projects/{id}"),
+        Some(project(2, "atlas", None, Some(shot))),
+    )
+    .await;
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{id}/publish"),
+            Some(json!({"version": 3, "visibility": "public"})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(r.json()["state"], "published");
+    assert_eq!(r.json()["visibility"], "public");
+    let (state, vis): (String, String) =
+        sqlx::query_as("SELECT state::text, visibility::text FROM media_assets WHERE id = $1")
+            .bind(shot)
+            .fetch_one(&admin)
+            .await
+            .unwrap();
+    assert_eq!((state.as_str(), vis.as_str()), ("published", "public"));
+    let published = o.events("content_published").await;
+    assert_eq!(published.len(), 2, "{published:?}");
+    assert!(published.iter().all(|e| e["trigger"] == "owner"));
+    assert_eq!(o.events("content_visibility_changed").await.len(), 1);
+
+    // It is public now; a published item cannot be deleted; a stale transition conflicts.
+    let r =
+        o.b.request("GET", "/public/projects/atlas", None, None)
+            .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    let r = o
+        .call("DELETE", &format!("/owner/projects/{id}"), None)
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{id}/unpublish"),
+            Some(json!({"version": 3})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+
+    // Slug change keeps a redirect (FR-009); a taken slug is a field problem.
+    o.ok(
+        "PUT",
+        &format!("/owner/projects/{id}"),
+        Some(project(4, "atlas-two", None, Some(shot))),
+    )
+    .await;
+    let r =
+        o.b.request("GET", "/public/projects/atlas", None, None)
+            .await;
+    assert_eq!(r.status, StatusCode::PERMANENT_REDIRECT, "{}", r.text);
+    let other = o
+        .ok(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "other", None, None)),
+        )
+        .await;
+    let r = o
+        .call(
+            "PUT",
+            &format!("/owner/projects/{}", other["id"].as_str().unwrap()),
+            Some(project(1, "atlas-two", None, None)),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["problems"][0]["code"], "slug-taken");
+}
+
+#[sqlx::test(migrations = false)]
+async fn schedule_cancel_archive_restore_and_featured(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let a = o
+        .ok(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "a", Some(1), None)),
+        )
+        .await;
+    let b = o
+        .ok("POST", "/owner/projects", Some(project(0, "b", None, None)))
+        .await;
+    let (ia, ib) = (
+        a["id"].as_str().unwrap().to_owned(),
+        b["id"].as_str().unwrap().to_owned(),
+    );
+    assert_eq!(a["featured"], 1);
+    // Taking number 1 swaps: A had 1, B had none → A loses it.
+    let b2 = o
+        .ok(
+            "PUT",
+            &format!("/owner/projects/{ib}"),
+            Some(project(1, "b", Some(1), None)),
+        )
+        .await;
+    assert_eq!(b2["featured"], 1);
+    let a2 = o.ok("GET", &format!("/owner/projects/{ia}"), None).await;
+    assert_eq!(a2["featured"], Value::Null);
+    let v = a2["version"].as_i64().unwrap();
+
+    let at = (time::OffsetDateTime::now_utc() + time::Duration::hours(1))
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    let past = "2001-01-01T00:00:00Z";
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{ia}/schedule"),
+            Some(json!({"version": v, "at": past})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let s = o
+        .ok(
+            "POST",
+            &format!("/owner/projects/{ia}/schedule"),
+            Some(json!({"version": v, "at": at})),
+        )
+        .await;
+    assert_eq!(s["state"], "scheduled");
+    assert!(s["scheduledAt"].is_string());
+    let ov = o.ok("GET", "/owner/portfolio", None).await;
+    assert_eq!(ov["nextScheduled"]["type"], "projects");
+    assert_eq!(ov["nextScheduled"]["title"], "T a");
+    let c = o
+        .ok(
+            "POST",
+            &format!("/owner/projects/{ia}/cancel-schedule"),
+            Some(json!({"version": v + 1})),
+        )
+        .await;
+    assert_eq!(c["state"], "draft");
+    assert_eq!(c["scheduledAt"], Value::Null);
+
+    // Archive clears featured; restore returns to draft; then it can be deleted.
+    let x = o
+        .ok(
+            "POST",
+            &format!("/owner/projects/{ib}/archive"),
+            Some(json!({"version": 2})),
+        )
+        .await;
+    assert_eq!(x["state"], "archived");
+    let b3 = o.ok("GET", &format!("/owner/projects/{ib}"), None).await;
+    assert_eq!(b3["featured"], Value::Null);
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{ib}/publish"),
+            Some(json!({"version": 3})),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::BAD_REQUEST,
+        "archived → publish is not a transition"
+    );
+    o.ok(
+        "POST",
+        &format!("/owner/projects/{ib}/restore"),
+        Some(json!({"version": 3})),
+    )
+    .await;
+    assert_eq!(o.events("content_archived").await.len(), 1);
+    assert_eq!(o.events("content_restored").await.len(), 1);
+    assert_eq!(o.events("content_scheduled").await.len(), 1);
+
+    let ov = o.ok("GET", "/owner/portfolio", None).await;
+    let projects = ov["counts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["type"] == "projects")
+        .unwrap()
+        .clone();
+    assert_eq!(projects["draft"], 2);
+    assert_eq!(ov["nextScheduled"], Value::Null);
+}
+
+#[sqlx::test(migrations = false)]
+async fn singletons_skills_in_use_and_resumes(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    // Profile: version 0 before the first save; only publish/unpublish.
+    let p = o.ok("GET", "/owner/profile", None).await;
+    assert_eq!(p["version"], 0);
+    let portrait = o.media("image").await;
+    let body = json!({"version": 0, "nameEn": "Khanh", "nameVi": "Khánh", "roleEn": "Engineer",
+        "roleVi": "Kỹ sư", "positioningEn": "Backend", "positioningVi": "Phía máy chủ",
+        "bioShortEn": "Hi", "bioShortVi": "Chào", "portraitId": portrait});
+    let p = o.ok("PUT", "/owner/profile", Some(body.clone())).await;
+    assert_eq!(p["version"], 1);
+    let r = o.call("PUT", "/owner/profile", Some(body)).await;
+    assert_eq!(
+        r.status,
+        StatusCode::CONFLICT,
+        "a second first save conflicts"
+    );
+    let s = o
+        .ok(
+            "POST",
+            "/owner/profile/publish",
+            Some(json!({"version": 1, "visibility": "public"})),
+        )
+        .await;
+    assert_eq!(s["state"], "published");
+    let r = o
+        .call(
+            "POST",
+            "/owner/profile/schedule",
+            Some(json!({"version": 2, "at": "2999-01-01T00:00:00Z"})),
+        )
+        .await;
+    assert!(
+        r.status.is_client_error(),
+        "no schedule for singletons: {}",
+        r.status
+    );
+    let r = o
+        .call(
+            "POST",
+            "/owner/projects/publish",
+            Some(json!({"version": 1})),
+        )
+        .await;
+    assert!(r.status.is_client_error());
+    let r = o.b.request("GET", "/public/portfolio", None, None).await;
+    assert_eq!(r.json()["profile"]["name"], "Khanh", "{}", r.text);
+
+    // Skills used by a project: removing them, or deleting the group, is in-use.
+    let g = o
+        .ok(
+            "POST",
+            "/owner/skill-groups",
+            Some(
+                json!({"version": 0, "areaEn": "Backend", "areaVi": "Máy chủ",
+            "skills": [{"name": "Rust"}, {"name": "SQL"}]}),
+            ),
+        )
+        .await;
+    let gid = g["id"].as_str().unwrap().to_owned();
+    let rust = g["skills"][0]["id"].as_str().unwrap().to_owned();
+    let mut pj = project(0, "uses-rust", None, None);
+    pj["skillIds"] = json!([rust]);
+    o.ok("POST", "/owner/projects", Some(pj)).await;
+    let r = o
+        .call(
+            "PUT",
+            &format!("/owner/skill-groups/{gid}"),
+            Some(json!({"version": 1, "areaEn": "Backend",
+            "skills": [{"id": g["skills"][1]["id"], "name": "SQL"}]})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{}", r.text);
+    assert_eq!(r.json()["usedBy"][0]["title"], "T uses-rust");
+    let r = o
+        .call("DELETE", &format!("/owner/skill-groups/{gid}"), None)
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#in-use");
+
+    // Résumés: a PDF asset only; the name is made safe.
+    let image = o.media("image").await;
+    let pdf = o.media("document").await;
+    let r = o
+        .call("PUT", "/owner/resumes/en", Some(json!({"version": 0, "mediaId": image, "filename": "cv.pdf", "updatedOn": "2026-12-01"})))
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let cv = o
+        .ok("PUT", "/owner/resumes/en", Some(json!({"version": 0, "mediaId": pdf, "filename": "../My CV", "updatedOn": "2026-12-01"})))
+        .await;
+    assert_eq!(cv["filename"], "My CV.pdf");
+    assert_eq!(cv["locale"], "en");
+    let r = o
+        .call("PUT", "/owner/resumes/fr", Some(json!({"version": 0, "mediaId": pdf, "filename": "a.pdf", "updatedOn": "2026-12-01"})))
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let list = o.ok("GET", "/owner/resumes", None).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+
+    // Unauthenticated and cross-site requests are refused (FR-027).
+    let r =
+        o.b.request(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "z", None, None)),
+            None,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    o.b.jar.clear();
+    let r = o.b.request("GET", "/owner/portfolio", None, None).await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(r.headers["cache-control"], "no-store");
+}

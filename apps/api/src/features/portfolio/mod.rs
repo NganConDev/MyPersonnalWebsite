@@ -1,6 +1,8 @@
 //! Portfolio content (profile, experience, projects, …). Stub until the owner API lands (005).
 
+pub mod owner;
 pub mod public;
+pub mod usage;
 pub mod validation;
 
 /// The publishing registry of every portfolio and media table (R3).

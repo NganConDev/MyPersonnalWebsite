@@ -190,3 +190,6 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
 
 - C2's phone bottom bar is superseded later by the five-cell bar (Overview · Log activity · New post ·
   Insights · More) once 008/009 ship; 005 builds its bar so cells are data-driven.
+- (from 010 planning) Media deletion is deferred: T020's delete moves the object directory to
+  `trash/<uuid>.<ts>/` after the row commits, and the hourly sweep removes trash older than 48 h, so a
+  backup taken during a delete never references a missing file (010 backup-set contract).

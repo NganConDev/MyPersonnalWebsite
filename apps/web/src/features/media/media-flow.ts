@@ -1,0 +1,313 @@
+/**
+ * Media library logic that needs no server: list query parsing, response guards and where each
+ * form goes after the API answers. Pure, so it is unit-tested. Shapes come from the generated
+ * `schema.d.ts` only.
+ */
+import type { components } from '@platform/api-client';
+
+import { pickerHref, safeReturnPath } from '../admin/table.ts';
+import type { Forwarded } from '../workspace/forward-core.ts';
+
+export type OwnerMedia = components['schemas']['OwnerMedia'];
+export type OwnerMediaDetail = components['schemas']['OwnerMediaDetail'];
+export type OwnerMediaPage = components['schemas']['OwnerMediaPage'];
+export type MediaMetadata = components['schemas']['MediaMetadata'];
+export type UsedBy = components['schemas']['UsedBy'];
+
+export const LIBRARY = '/workspace/media';
+export const PAGE_SIZE = 48;
+export const Q_MAX = 100;
+export const RIGHTS_MAX = 200;
+export const ALT_MAX = 250;
+export const CAPTION_MAX = 500;
+/** One 10 MB file plus the small text fields (the API's own body limit is the authority). */
+export const MAX_REQUEST_BYTES = 11 * 1024 * 1024;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CURSOR = /^\d{1,19}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A media id as the API issues it; anything else is never forwarded. */
+export const mediaId = (raw: string): string | null => (UUID.test(raw) ? raw : null);
+
+export type View = 'grid' | 'list';
+export type ListQuery = {
+  kind?: 'image' | 'document';
+  q?: string;
+  cursor?: string;
+  view: View;
+  /** Pick mode (a form field asks for an image): the field and the validated return path. */
+  pick?: { field: string; returnTo: string };
+};
+
+type Params = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+
+/** Reads `searchParams`; anything unexpected is dropped, never passed on to the API. */
+export function parseListQuery(sp: Params): ListQuery {
+  const kind = one(sp.kind);
+  const q = (one(sp.q) ?? '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, Q_MAX);
+  const cursor = one(sp.cursor);
+  const field = one(sp.pick);
+  const returnTo = safeReturnPath(one(sp.return), '');
+  const valid = field && returnTo && pickerHref(field, returnTo) !== null;
+  return {
+    kind: kind === 'image' || kind === 'document' ? kind : undefined,
+    q: q || undefined,
+    cursor: cursor && CURSOR.test(cursor) ? cursor : undefined,
+    view: one(sp.view) === 'list' ? 'list' : 'grid',
+    pick: valid ? { field, returnTo } : undefined,
+  };
+}
+
+/** The forwarded path for `GET /owner/media`. */
+export function listPath(q: ListQuery): string {
+  const p = new URLSearchParams();
+  if (q.kind) p.set('kind', q.kind);
+  if (q.q) p.set('q', q.q);
+  if (q.cursor) p.set('cursor', q.cursor);
+  // URLSearchParams writes a space as "+", which the forwarder does not allow: use %20.
+  const s = p.toString().replace(/\+/g, '%20');
+  return s ? `/owner/media?${s}` : '/owner/media';
+}
+
+/** A library link that keeps the view, filters and pick mode, replacing `change`. */
+export function libraryHref(
+  q: ListQuery,
+  change: Partial<Record<'kind' | 'q' | 'cursor' | 'view', string | null>> = {},
+): string {
+  const p = new URLSearchParams();
+  const next = {
+    kind: q.kind,
+    q: q.q,
+    cursor: q.cursor,
+    view: q.view === 'list' ? 'list' : undefined,
+    ...change,
+  };
+  for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
+  if (q.pick) {
+    p.set('pick', q.pick.field);
+    p.set('return', q.pick.returnTo);
+  }
+  const s = p.toString();
+  return s ? `${LIBRARY}?${s}` : LIBRARY;
+}
+
+/**
+ * Where a tile goes in pick mode: back to the page that asked, with the chosen image named as
+ * `picked=<field>` and `mediaId=<id>` (the editor reads both).
+ */
+export function pickedHref(pick: { field: string; returnTo: string }, id: string): string {
+  const base = safeReturnPath(pick.returnTo, LIBRARY);
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}picked=${encodeURIComponent(pick.field)}&mediaId=${encodeURIComponent(id)}`;
+}
+
+const isStr = (v: unknown): v is string => typeof v === 'string';
+
+function isMedia(v: unknown): v is OwnerMedia {
+  if (!v || typeof v !== 'object') return false;
+  const m = v as Record<string, unknown>;
+  return (
+    isStr(m.id) &&
+    UUID.test(m.id) &&
+    isStr(m.originalName) &&
+    isStr(m.contentType) &&
+    isStr(m.rawUrl) &&
+    isStr(m.rights) &&
+    isStr(m.state) &&
+    isStr(m.visibility) &&
+    isStr(m.updatedAt) &&
+    (m.kind === 'image' || m.kind === 'document') &&
+    typeof m.version === 'number' &&
+    typeof m.bytes === 'number' &&
+    typeof m.decorative === 'boolean' &&
+    Array.isArray(m.omittedLocales)
+  );
+}
+
+export function isMediaPage(v: unknown): v is OwnerMediaPage {
+  if (!v || typeof v !== 'object') return false;
+  const p = v as { items?: unknown; nextCursor?: unknown };
+  return (
+    Array.isArray(p.items) &&
+    p.items.every(isMedia) &&
+    (p.nextCursor == null || (isStr(p.nextCursor) && CURSOR.test(p.nextCursor)))
+  );
+}
+
+export function isMediaDetail(v: unknown): v is OwnerMediaDetail {
+  if (!isMedia(v)) return false;
+  const u = (v as { usedBy?: unknown }).usedBy;
+  return Array.isArray(u) && u.every((x) => x && isStr(x.id) && isStr(x.kind) && isStr(x.title));
+}
+
+/** Whether an image still needs alt text in a language it is shown in (decorative needs none). */
+export function altStatus(
+  m: Pick<OwnerMedia, 'kind' | 'decorative' | 'altEn' | 'altVi' | 'omittedLocales'>,
+): 'na' | 'decorative' | 'ok' | 'missing' {
+  if (m.kind !== 'image') return 'na';
+  if (m.decorative) return 'decorative';
+  const need = (['en', 'vi'] as const).filter((l) => !m.omittedLocales.includes(l));
+  const has = (l: 'en' | 'vi') => !!(l === 'en' ? m.altEn : m.altVi)?.trim();
+  return need.every(has) ? 'ok' : 'missing';
+}
+
+/** What the upload and replace routes answer to the XHR path (`accept: application/json`). */
+export type UploadJson = { id: string; name: string; thumbUrl?: string; hasAlt: boolean };
+
+export function uploadJson(m: OwnerMedia): UploadJson {
+  return {
+    id: m.id,
+    name: m.originalName,
+    thumbUrl: m.thumbnailUrl ?? undefined,
+    hasAlt: altStatus(m) !== 'missing',
+  };
+}
+
+export type Notice =
+  | 'uploaded'
+  | 'refused'
+  | 'saved'
+  | 'conflict'
+  | 'invalid'
+  | 'replaced'
+  | 'deleted'
+  | 'in-use'
+  | 'unpublish-first'
+  | 'gone'
+  | 'failed';
+
+const at = (path: string, params: Record<string, string>) => {
+  const p = new URLSearchParams(params);
+  return `${path}?${p.toString()}`;
+};
+const detail = (id: string) => `${LIBRARY}/${id}`;
+const EXPIRED = '/workspace/sign-in?m=expired';
+
+/** No-JavaScript upload: back to the library with the outcome (a refusal names its reason). */
+export function afterUpload(r: Forwarded): string {
+  if (r.status === 401) return EXPIRED;
+  if (r.status === 201 && isMedia(r.body)) return at(LIBRARY, { m: 'uploaded', id: r.body.id });
+  const b = (r.body ?? {}) as { code?: unknown; reason?: unknown };
+  const code = isStr(b.code) ? b.code : '';
+  const reason = isStr(b.reason) ? b.reason : '';
+  if (code === 'media_refused') return at(LIBRARY, { m: 'refused', r: reason });
+  if (code === 'rate_limited' || r.status === 429)
+    return at(LIBRARY, { m: 'refused', r: 'rate', s: String(Number(r.retryAfter) || 60) });
+  if (code === 'busy' || r.status === 503) return at(LIBRARY, { m: 'refused', r: 'busy' });
+  if (r.status === 413) return at(LIBRARY, { m: 'refused', r: 'size' });
+  return at(LIBRARY, { m: 'failed' });
+}
+
+/** After `PUT /owner/media/{id}` (JSON body, never a form post to the API). */
+export function afterSave(r: Forwarded, id: string): string {
+  if (r.status === 401) return EXPIRED;
+  if (r.status === 200) return `${detail(id)}?m=saved`;
+  if (r.status === 404) return `${LIBRARY}?m=gone`;
+  const code = (r.body as { code?: unknown } | null)?.code;
+  if (r.status === 409 || code === 'content_changed_elsewhere') return `${detail(id)}?m=conflict`;
+  if (r.status === 400 || r.status === 422) return `${detail(id)}?m=invalid`;
+  return `${detail(id)}?m=failed`;
+}
+
+/** After `POST /owner/media/{id}/replace` without JavaScript. */
+export function afterReplace(r: Forwarded, id: string): string {
+  if (r.status === 401) return EXPIRED;
+  if (r.status === 200 || r.status === 201) return `${detail(id)}?m=replaced`;
+  if (r.status === 404) return `${LIBRARY}?m=gone`;
+  if (r.status === 409) return `${detail(id)}?m=conflict`;
+  const code = (r.body as { code?: unknown } | null)?.code;
+  if (code === 'media_refused' || r.status === 413 || r.status === 415 || r.status === 429)
+    return `${detail(id)}?m=failed`;
+  return `${detail(id)}?m=failed`;
+}
+
+/** After `DELETE /owner/media/{id}`: used (409) and published (400) show a refusal on the page. */
+export function afterDelete(r: Forwarded, id: string): string {
+  if (r.status === 401) return EXPIRED;
+  if (r.status === 204 || r.status === 404)
+    return `${LIBRARY}?m=${r.status === 204 ? 'deleted' : 'gone'}`;
+  if (r.status === 409) return `${detail(id)}?m=in-use`;
+  if (r.status === 400) return `${detail(id)}?m=unpublish-first`;
+  return `${detail(id)}?m=failed`;
+}
+
+const NOTICES: readonly Notice[] = [
+  'uploaded',
+  'refused',
+  'saved',
+  'conflict',
+  'invalid',
+  'replaced',
+  'deleted',
+  'in-use',
+  'unpublish-first',
+  'gone',
+  'failed',
+];
+export const notice = (raw: string | string[] | undefined): Notice | null =>
+  typeof raw === 'string' && (NOTICES as readonly string[]).includes(raw) ? (raw as Notice) : null;
+
+/** The refusal behind `?m=refused&r=…` (the page maps it to copy; unknown reasons are "unknown"). */
+export function refusalFromQuery(sp: Params): { code: string; seconds?: number } {
+  const r = one(sp.r) ?? '';
+  const known = ['type', 'size', 'dimensions', 'pdf-unsafe', 'corrupt', 'rate', 'busy'];
+  return {
+    code: known.includes(r) ? r : 'unknown',
+    seconds: r === 'rate' ? Math.max(1, Math.min(86400, Number(one(sp.s)) || 60)) : undefined,
+  };
+}
+
+/**
+ * The metadata form as the API's `PUT` body. Decorative images send no alt text; blank fields
+ * become `null` so the API clears them; `version` is the one the owner edited.
+ */
+export function metadataFromForm(
+  get: (name: string) => string,
+  kind: OwnerMedia['kind'],
+): MediaMetadata | null {
+  const version = Number(get('version'));
+  if (!Number.isInteger(version) || version < 0) return null;
+  const text = (n: string, max: number) => {
+    const v = get(n).trim().slice(0, max);
+    return v === '' ? null : v;
+  };
+  const decorative = kind === 'image' && get('decorative') === 'on';
+  // Not editable here: carried through so a save never clears the item's omitted languages.
+  const omitted = get('omitted')
+    .split(',')
+    .filter((l) => l === 'en' || l === 'vi');
+  return {
+    altEn: decorative ? null : text('altEn', ALT_MAX),
+    altVi: decorative ? null : text('altVi', ALT_MAX),
+    captionEn: text('captionEn', CAPTION_MAX),
+    captionVi: text('captionVi', CAPTION_MAX),
+    decorative,
+    omittedLocales: omitted,
+    rights: get('rights').trim().slice(0, RIGHTS_MAX),
+    version,
+  };
+}
+
+/** A 303 with a relative `Location` (the public origin is the edge's, not this server's). */
+export const seeOther = (location: string): Response =>
+  new Response(null, {
+    status: 303,
+    headers: { location, 'cache-control': 'private, no-store' },
+  });
+
+/** The preview source: the first WebP variant of at least 960 px, else the widest, else the master. */
+export function previewUrl(m: Pick<OwnerMedia, 'rawUrl' | 'variants' | 'kind'>): string | null {
+  if (m.kind !== 'image') return null;
+  const base = m.rawUrl.replace(/\/original$/, '');
+  const widths = [...m.variants].sort((a, b) => a - b);
+  const w = widths.find((x) => x >= 960) ?? widths[widths.length - 1];
+  return w ? `${base}/${w}` : m.rawUrl;
+}
+
+/** Item kind as shown in "Used by" ("project" → "Project"). */
+export const kindLabel = (k: string): string =>
+  k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/[-_]/g, ' ') : '';

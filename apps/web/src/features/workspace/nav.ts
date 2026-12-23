@@ -5,7 +5,7 @@
 import type { IconName } from '@/features/design-system/icons/inventory';
 
 export type Module = {
-  key: 'overview' | 'account' | 'sessions' | 'security';
+  key: 'overview' | 'media' | 'account' | 'sessions' | 'security';
   href: string;
   icon: IconName;
   ready: boolean;
@@ -13,6 +13,7 @@ export type Module = {
 
 export const MODULES: readonly Module[] = [
   { key: 'overview', href: '/workspace', icon: 'Overview', ready: true },
+  { key: 'media', href: '/workspace/media', icon: 'Media', ready: true },
   { key: 'account', href: '/workspace/settings/account', icon: 'Account', ready: true },
   { key: 'sessions', href: '/workspace/settings/sessions', icon: 'Sessions', ready: true },
   { key: 'security', href: '/workspace/settings/security', icon: 'SecurityActivity', ready: true },

@@ -9,6 +9,7 @@ export const vi: Record<keyof typeof en, string> = {
   menu: 'Menu',
   closeMenu: 'Đóng menu',
   overview: 'Tổng quan',
+  media: 'Tệp phương tiện',
   settings: 'Cài đặt',
   account: 'Tài khoản',
   sessions: 'Phiên đăng nhập',

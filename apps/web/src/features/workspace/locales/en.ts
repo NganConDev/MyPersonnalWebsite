@@ -7,6 +7,7 @@ export const en = {
   menu: 'Menu',
   closeMenu: 'Close menu',
   overview: 'Overview',
+  media: 'Media',
   settings: 'Settings',
   account: 'Account',
   sessions: 'Sessions',

@@ -49,7 +49,7 @@ export function BadgeView({
   const m = badgeModel(state, visibility);
   return (
     <span
-      className={`ws-pill adm-badge ${m.tone === 'ok' ? 'ok' : m.tone === 'info' ? 'adm-info' : 'unknown'}`}
+      className={`ws-pill adm-badge ${m.tone === 'ok' ? 'ok' : m.tone === 'info' ? 'info' : 'unknown'}`}
     >
       <Icon name={m.icon} />
       <span>{t[m.stateKey]}</span>

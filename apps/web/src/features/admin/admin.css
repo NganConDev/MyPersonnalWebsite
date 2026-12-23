@@ -7,11 +7,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.ds .ws-pill.adm-info {
-  color: var(--ds-accent);
-  border-color: color-mix(in srgb, var(--ds-accent) 35%, transparent);
-  background: color-mix(in srgb, var(--ds-accent) 8%, var(--ds-surface));
-}
 .ds .adm-badge {
   flex-wrap: wrap;
   row-gap: 0.125rem;

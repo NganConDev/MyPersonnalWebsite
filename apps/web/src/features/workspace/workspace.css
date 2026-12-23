@@ -275,6 +275,11 @@
   border-color: color-mix(in srgb, var(--ds-warning) 35%, transparent);
   background: color-mix(in srgb, var(--ds-warning) 8%, var(--ds-surface));
 }
+.ds .ws-pill.info {
+  color: var(--ds-accent);
+  border-color: color-mix(in srgb, var(--ds-accent) 30%, transparent);
+  background: var(--ds-accent-surface);
+}
 .ds .ws-pill.unknown {
   color: var(--ds-muted);
   border-color: var(--ds-rule);

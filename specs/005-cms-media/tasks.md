@@ -80,7 +80,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   upscaled; PDF Info/Metadata removal, refuse encrypted/JS PDFs (R7, FR-016, FR-017, SC-003).
 - [x] T019 [US3] [BE] Impl `media/store.rs` (`MediaStore` + `DiskStore`, tmp → rename after
   commit) and `media/sweep.rs` (hourly); tests for interrupted upload leaving nothing (FR-023).
-- [ ] T020 [US3] [BE] Owner media API `media/routes.rs` (contract § Owner media rows): list
+- [x] T020 [US3] [BE] Owner media API `media/routes.rs` (contract § Owner media rows): list
   (keyset R15), upload (throttle R12, events), get with `usedBy`, metadata PUT, replace (keeps
   identity, new hash), delete (`409 in-use`), raw owner bytes. Refused-upload events are written only after the `media_upload` throttle
   reservation and at most once per session per window when throttled (004 review F1); timeout

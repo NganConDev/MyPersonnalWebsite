@@ -268,7 +268,8 @@ pub async fn check_purge_function_is_hardened(pool: &PgPool) {
     assert_eq!(f.nargs, 0);
     assert!(!f.public_exec, "PUBLIC must not execute it");
 
-    // EXECUTE on any public function: only app_retention (and the owner) on the purge.
+    // EXECUTE on any public function: only app_retention (and the owner) on the purge, and
+    // app_runtime on the 005 CHECK helpers (constraints run them as the inserting role).
     let grants = sqlx::query!(
         r#"SELECT p.proname AS "fn!", r.rolname AS "role!"
            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -291,6 +292,10 @@ pub async fn check_purge_function_is_hardened(pool: &PgPool) {
         ),
         ("purge_expired_security_events".to_owned(), retention_user()),
     ];
+    for helper in ["is_safe_file_name", "text_array_within"] {
+        expected.push((helper.to_owned(), "app_runtime".to_owned()));
+        expected.push((helper.to_owned(), runtime_user()));
+    }
     expected.sort();
     assert_eq!(grants, expected);
 }

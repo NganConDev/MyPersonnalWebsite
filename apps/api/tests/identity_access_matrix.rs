@@ -38,6 +38,10 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/health/live"), public),
         (("get", "/health/ready"), public),
         (("get", "/auth/csrf"), public),
+        // Feature 005 public reads (cms-api.md): anonymous, unchanged by any credential.
+        (("get", "/public/portfolio"), public),
+        (("get", "/public/projects/{slug}"), public),
+        (("get", "/public/sitemap"), public),
         (("post", "/auth/sign-in"), public),
         (("get", "/auth/challenge"), &[Challenge][..]),
         (("post", "/auth/second-factor"), &[Challenge][..]),

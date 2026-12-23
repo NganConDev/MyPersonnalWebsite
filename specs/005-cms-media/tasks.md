@@ -48,7 +48,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   `omitted_locales`; alt-or-decorative; evidence URLs; https links (DM Validation summary).
 - [ ] T009 [BE] Shared optimistic-lock helper + `409 content-changed-elsewhere`, `422
   publish-invalid`, `409 in-use`, `415/413 media-refused` problem types in `core/error.rs`
-  (contract § Problem types).
+  (contract § Problem types; FR-008).
 
 ## Phase 3: US1 — Publish safety (P1) 🎯 MVP core
 
@@ -82,15 +82,16 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T020 [US3] [BE] Owner media API `media/routes.rs` (contract § Owner media rows): list
   (keyset R15), upload (throttle R12, events), get with `usedBy`, metadata PUT, replace (keeps
   identity, new hash), delete (`409 in-use`), raw owner bytes. Integration tests incl. 401/403
-  **(neg)**.
+  **(neg)** (FR-027, FR-029, FR-030).
 - [ ] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
-  hash match, R8 headers; integration tests assert every header and 404 for non-public **(neg)**.
+  hash match, R8 headers; integration tests assert every header and 404 for non-public **(neg)**
+  (FR-018, FR-019).
 - [ ] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
   §6.5 DataTable in `features/admin/` with unit tests and EN/VI strings.
 - [ ] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
   to the API with cookie, CSRF and Origin (R13); no-JS form post works.
 - [ ] T024 [US3] [FE] Media library and detail pages (design §5.6, §5.7): grid/list, refusal copy,
-  alt EN/VI, decorative, rights, usage list, replace, delete-refused state.
+  alt EN/VI, decorative, rights, usage list, replace, delete-refused state (FR-020).
 - [ ] T025 [US3] [QA] Playwright `e2e/tests/workspace-media.spec.ts`: upload accepted/refused,
   metadata gone on served file, headers, delete refused when used.
 
@@ -101,19 +102,20 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T027 [US2] [BE] Owner API per entity (`profile.rs`, `social.rs`, `experience.rs`,
   `education.rs`, `skills.rs`, `projects.rs` incl. `CaseStudy` type, `resumes.rs`): CRUD with
   version, order PUT, featured 1–3, transitions with `alsoPublishMedia`, visibility, preview, audit
-  events. Integration tests per endpoint incl. conflict, in-use, singleton refusals **(neg)**.
+  events. Integration tests per endpoint incl. conflict, in-use, singleton refusals **(neg)**
+  (FR-010, FR-011, FR-012, FR-027).
 - [ ] T028 [US2] [BE] `GET /owner/portfolio` overview with counts, next scheduled and attention
   items (contract; design C13).
 - [ ] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
   `make contract-check` passes. Commit with the client.
 - [ ] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
   §6.4 MediaPicker (dialog + no-JS link), §6.7 ActionBar/UnsavedGuard (C8), ConflictBanner,
-  ValidationSummary (C9) with unit tests.
+  ValidationSummary (C9) with unit tests (FR-011, FR-015).
 - [ ] T031 [US2] [FE] Portfolio overview, per-type lists (move up/down C6), editors for every
   entity, profile/contact singletons, résumé page (design §5.1–§5.4, §5.8), Server Actions via the
   004 forwarder.
 - [ ] T032 [US2] [FE] Preview route `…/[type]/[id]/preview` (design C12): public body components,
-  "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'`.
+  "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
 - [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media ·
   More (C1, C2); Overview "Content" panel (C13).
 - [ ] T034 [US2] [QA] Playwright `e2e/tests/workspace-portfolio.spec.ts`: create bilingual
@@ -133,7 +135,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   `--fixtures` only in `APP_ENV=test`. Integration tests: run twice → 0 created (SC-005); edited
   rows untouched; exit 7 outside test **(neg)**.
 - [ ] T038 [US4] [FE] Switch `features/portfolio` data source to the public API (`revalidate: 30`,
-  R6), `next/image` variant loader (R9), sitemap from `/public/sitemap`; remove
+  R6, FR-025), `next/image` variant loader (R9, FR-021), sitemap from `/public/sitemap`; remove
   `app/media/[...path]` and the file résumé route; e2e/test stack seeds fixtures via T037.
 - [ ] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
   (unchanged — do not regenerate) and Lighthouse budgets pass on the CMS-backed site (SC-004).

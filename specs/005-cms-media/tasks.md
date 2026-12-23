@@ -61,7 +61,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   `apps/api/tests/publication_matrix.rs` — every entity × state × visibility × public endpoint;
   only published+public returned; 404 bodies identical for missing vs non-public; draft image
   inside a published project omitted (FR-002, FR-003, FR-007, SC-002).
-- [ ] T013 [US1] [BE] Test: static check `apps/api/tests/public_queries_use_views.rs` fails if
+- [x] T013 [US1] [BE] Test: static check `apps/api/tests/public_queries_use_views.rs` fails if
   `portfolio/public.rs` or `media/serve.rs` names a base table (R2).
 - [ ] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): 20 s tick, advisory
   lock, validate per row, failed → draft + attention + `content_schedule_failed`. Integration
@@ -70,7 +70,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 4: US3 — Media (P1)
 
-- [ ] T016 [US3] [QA] Build the refused-upload corpus `apps/api/tests/fixtures/media/` (plan §
+- [x] T016 [US3] [QA] Build the refused-upload corpus `apps/api/tests/fixtures/media/` (plan §
   Security verification list) and the metadata samples (JPEG with GPS/EXIF, PDF with
   Author/Producer). No real personal data.
 - [ ] T017 [US3] [BE] Test then Impl `media/sniff.rs` (magic bytes only; SVG/HTML/polyglot refused).

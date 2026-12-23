@@ -1,0 +1,126 @@
+[
+  {
+    "file": "accepted/edge-8000.png",
+    "outcome": "accept",
+    "note": "boundary: long edge exactly 8,000 px"
+  },
+  {
+    "file": "accepted/exif-gps.jpg",
+    "outcome": "accept",
+    "note": "64x64 JPEG with EXIF Make/Model/Software + GPS; all must be gone after ingest",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-CAMERA",
+      "NNK-FIXTURE-MODEL",
+      "NNK-FIXTURE-SOFTWARE",
+      "Exif",
+      "GPS"
+    ]
+  },
+  {
+    "file": "accepted/metadata.pdf",
+    "outcome": "accept",
+    "note": "/Info Author+Producer and catalog /Metadata XMP; all must be gone after ingest",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-AUTHOR",
+      "NNK-FIXTURE-PRODUCER",
+      "NNK-FIXTURE-XMP"
+    ]
+  },
+  {
+    "file": "accepted/pixel.webp",
+    "outcome": "accept",
+    "note": "1x1 lossless WebP; variants are never upscaled"
+  },
+  {
+    "file": "accepted/text-chunk.png",
+    "outcome": "accept",
+    "note": "64x48 RGB PNG with a tEXt Author chunk; must be gone after ingest",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-PNG-AUTHOR"
+    ]
+  },
+  {
+    "file": "refused/bomb-30000px.png",
+    "outcome": "refuse",
+    "note": "decompression-bomb shape: ~100 bytes, declares 900 MP; header-only check must refuse before any decode",
+    "reason": "dimensions"
+  },
+  {
+    "file": "refused/bomb-7000x7000.png",
+    "outcome": "refuse",
+    "note": "within 8,000 px per edge but 49 MP > 40 MP limit (R7)",
+    "reason": "dimensions"
+  },
+  {
+    "file": "refused/edge-8001.png",
+    "outcome": "refuse",
+    "note": "valid image, long edge 8,001 px",
+    "reason": "dimensions"
+  },
+  {
+    "file": "refused/encrypted.pdf",
+    "outcome": "refuse",
+    "note": "trailer /Encrypt",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/image.svg",
+    "outcome": "refuse",
+    "note": "SVG (FR-016)",
+    "reason": "type"
+  },
+  {
+    "file": "refused/js.pdf",
+    "outcome": "refuse",
+    "note": "/OpenAction + /JavaScript + /JS",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/page.html",
+    "outcome": "refuse",
+    "note": "HTML",
+    "reason": "type"
+  },
+  {
+    "file": "refused/polyglot-html-jpeg.jpg",
+    "outcome": "refuse",
+    "note": "HTML first, valid JPEG after it; first bytes are not an image",
+    "reason": "type"
+  },
+  {
+    "file": "refused/polyglot-jpeg-html.jpg",
+    "outcome": "refuse",
+    "note": "JPEG magic + headers, then HTML where the scan should be; no decodable image",
+    "reason": "corrupt"
+  },
+  {
+    "file": "refused/script.js",
+    "outcome": "refuse",
+    "note": "JavaScript",
+    "reason": "type"
+  },
+  {
+    "file": "refused/svg-named.png",
+    "outcome": "refuse",
+    "note": "SVG content, .png name, image/png would be declared",
+    "reason": "type"
+  },
+  {
+    "file": "refused/truncated-header.jpg",
+    "outcome": "refuse",
+    "note": "cut inside the SOS header",
+    "reason": "corrupt"
+  },
+  {
+    "file": "refused/truncated-scan.jpg",
+    "outcome": "refuse",
+    "note": "valid headers, scan cut in half, no EOI",
+    "reason": "corrupt"
+  },
+  {
+    "file": "(generated at test time) oversize",
+    "outcome": "refuse",
+    "reason": "size",
+    "note": "generate.py --oversize PATH: exactly 10 MB + 1 byte; refused while streaming"
+  }
+]

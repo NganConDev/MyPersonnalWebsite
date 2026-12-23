@@ -44,7 +44,7 @@ export function AuthLayout({
           <img
             className="ws-mark"
             src="/brand/mark-32.png"
-            srcSet="/brand/mark-64.png 2x, /brand/mark-96.png 3x"
+            srcSet="/brand/mark-32.png 1x, /brand/mark-64.png 2x, /brand/mark-96.png 3x"
             width={79}
             height={32}
             alt=""

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM auth_throttle\n           WHERE scope_key IN ('src:198.51.100.50', 'src:198.51.100.51')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3e6e8fec2643a5a7ffd1a8f41ddf461e8bc2d2c51b1a50c849aa1fbc137b1f3d"
+}

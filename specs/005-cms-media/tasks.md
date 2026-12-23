@@ -94,7 +94,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
   to the API with cookie, the form's own `csrf` field (never a server-fetched token — 004 review
   F2) and Origin (R13); no-JS form post works; negative test for missing/foreign token.
-- [ ] T024 [US3] [FE] Media library and detail pages (design §5.6, §5.7): grid/list, refusal copy,
+- [ ] T024 [US3] [FE] Media library and detail pages (call `safeReturnPath(searchParams.return)` — F8; follow the admin-kit page contracts in design-review.md "Applied") (design §5.6, §5.7): grid/list, refusal copy,
   alt EN/VI, decorative, rights, usage list, replace, delete-refused state (FR-020).
 - [ ] T025 [US3] [QA] Playwright `e2e/tests/workspace-media.spec.ts`: upload accepted/refused,
   metadata gone on served file, headers, delete refused when used.

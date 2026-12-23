@@ -311,3 +311,6 @@ review.
 | F7 | DB half resolved: `is_safe_file_name()` CHECK on `media_assets.original_name` (≤ 100) and `resumes.filename` (`.pdf`, case-sensitive) | adca213. Backend half (sanitizer + RFC 6266 encoder): backend-005 |
 | F11 | Resolved: plain `DROP CONSTRAINT auth_throttle_scope_key_check` (fails loudly) | adca213 |
 | F14 | Resolved in the view: `public_profile` nulls non-public `portrait_id`/`share_image_id`; case-study media ids stay an API filter (FR-007) | adca213 |
+| F5 | Resolved: `refusalFromResponse()` reads the API shape (`media_refused` + `reason`, 429, 503 `busy`, 413); `refusalMessage` never throws; code list matches `core/error.rs` | ca947c1 |
+| F8 | Builder side resolved: `safeReturnPath()` in `admin/table.ts`, used by `pickerHref`. Open: T024 media page and editor save action must call it on input | ca947c1 |
+| F13 | Resolved: `withoutReserved()` drops any `csrf` key from `DropZone.extra` / `PublishPanel.hidden`; token rendered last | ca947c1 |

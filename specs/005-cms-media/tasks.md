@@ -57,7 +57,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   CHECKs, indexes on every FK and `position`), grants to `app_runtime`.
 - [x] T011 [DB] Migration `<v>_portfolio_public_views.sql`: all `public_*` views (DM Public views),
   `SELECT` to `app_runtime`.
-- [ ] T012 [US1] [QA] Test (neg): publication-safety matrix integration test
+- [x] T012 [US1] [QA] Test (neg): publication-safety matrix integration test
   `apps/api/tests/publication_matrix.rs` — every entity × state × visibility × public endpoint;
   only published+public returned; 404 bodies identical for missing vs non-public; draft image
   inside a published project omitted (FR-002, FR-003, FR-007, SC-002).
@@ -124,7 +124,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   themselves. Negative test: an action posted with a missing or foreign `csrf` → 403 `#csrf`.
 - [ ] T032 [US2] [FE] Shared preview route `app/workspace/(shell)/preview/[type]/[id]` (design §4, C12; 006 reuses it): public body components,
   "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
-- [ ] T013b [QA] Make `public_queries_use_views.rs` take a list of (file, base tables) entries so
+- [x] T013b [QA] Make `public_queries_use_views.rs` take a list of (file, base tables) entries so
   006/007/008 public modules are added by appending, not rewriting (008 planning). Also remove the
   `slug_history` exemption: it becomes a base table; public code uses `public_slug_redirects` (F4).
 - [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media · (a `nav.test.ts` case documents C2: whichever of 006 New post / 008 Log activity lands takes a
@@ -137,7 +137,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 6: US4 — Import and public switch (P2)
 
-- [ ] T035 [US4] [BE] (old-slug 308 reads `public_slug_redirects`, never `slug_history` — F4) `portfolio/public.rs` + public routes (`/public/portfolio`,
+- [x] T035 [US4] [BE] (old-slug 308 reads `public_slug_redirects`, never `slug_history` — F4) `portfolio/public.rs` + public routes (`/public/portfolio`,
   `/public/projects/{slug}`, `/public/sitemap`), views only; `Cache-Control: public, max-age=30`;
   integration tests (locale omission, 308 old slug).
 - [x] T036 [US4] [FE] `apps/web/scripts/content-export.ts` + `content:export` script (R10);

@@ -92,12 +92,15 @@ async fn sign_in_requires_the_double_submit_token_and_origin(admin: PgPool) {
     .fetch_one(&admin)
     .await
     .unwrap();
-    assert_eq!(n, 7);
-    // Refused before any credential work: nothing reserved.
-    let reserved = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM auth_throttle"#)
-        .fetch_one(&admin)
-        .await
-        .unwrap();
+    // Seven refusals from one source, one event per window (security review F1).
+    assert_eq!(n, 1);
+    // Refused before any credential work: nothing reserved (only the event cap is counted).
+    let reserved = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM auth_throttle WHERE scope_key NOT LIKE 'src:evt:%'"#
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
     assert_eq!(reserved, 0);
 
     let r = b

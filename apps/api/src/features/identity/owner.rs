@@ -90,7 +90,18 @@ pub enum Reservation {
     /// The attempt may go ahead. `None`: no owner is provisioned.
     Go(Option<Credentials>),
     /// The gap or the ceiling is in force.
-    Wait(Duration),
+    Wait(Wait),
+}
+
+/// Why and how long an account attempt must wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wait {
+    pub duration: Duration,
+    /// When the wait ends; identifies this gap or pause (one event per wait, F4). `None` only
+    /// if the wait ended between the two statements.
+    pub until: Option<time::OffsetDateTime>,
+    /// The 15-minute ceiling pause, not the gap.
+    pub ceiling: bool,
 }
 
 /// The gap expression mirrors `throttle::account_gap` (T038 tests both).
@@ -114,16 +125,23 @@ pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
     if let Some(c) = reserved {
         return Ok(Reservation::Go(Some(c)));
     }
-    let wait = sqlx::query_scalar!(
+    let wait = sqlx::query!(
         r#"SELECT EXTRACT(EPOCH FROM GREATEST(next_attempt_at, ceiling_until) - now())::float8
-           AS "secs" FROM owner"#
+                    AS "secs",
+                  GREATEST(next_attempt_at, ceiling_until) AS "until",
+                  COALESCE(ceiling_until > now(), false) AS "ceiling!"
+           FROM owner"#
     )
     .fetch_optional(pool)
     .await?;
     Ok(match wait {
         None => Reservation::Go(None),
         // The row exists but the reservation lost: it is waiting, at least a second.
-        Some(secs) => Reservation::Wait(Duration::from_secs_f64(secs.unwrap_or(1.0).max(1.0))),
+        Some(w) => Reservation::Wait(Wait {
+            duration: Duration::from_secs_f64(w.secs.unwrap_or(1.0).max(1.0)),
+            until: w.until,
+            ceiling: w.ceiling,
+        }),
     })
 }
 

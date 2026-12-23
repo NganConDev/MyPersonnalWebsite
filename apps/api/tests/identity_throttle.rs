@@ -58,11 +58,16 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
         "at most 10 evaluated here: {}",
         after - before
     );
-    assert_eq!(
-        count_events(&admin, "rate_limited").await,
-        1,
-        "one event per window"
-    );
+    // One source event per window. Refusals by the account gap the failures raised record
+    // their own `scope: account` events, once per gap (security review F4).
+    let source_events = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM security_events
+           WHERE event_type = 'rate_limited' AND details->>'scope' = 'source'"#
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert_eq!(source_events, 1, "one event per window");
 
     // Another source is still evaluated once the account gap (which the failures above raised,
     // as documented) has passed; the source block itself does not reach it.

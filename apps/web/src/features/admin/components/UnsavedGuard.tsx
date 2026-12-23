@@ -35,10 +35,18 @@ export function UnsavedGuard({
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const stay = useRef<HTMLButtonElement>(null);
+  // The link the owner clicked, so Stay and Escape return focus to it.
+  const anchor = useRef<HTMLAnchorElement | null>(null);
   const dirtyRef = useRef(false);
   useEffect(() => {
     dirtyRef.current = dirty;
-  }, [dirty]);
+    // CSS hook: the publish panel's primary button yields to Save draft while the form is dirty.
+    const form = document.getElementById(formId);
+    if (form) {
+      if (dirty) form.setAttribute('data-dirty', '');
+      else form.removeAttribute('data-dirty');
+    }
+  }, [dirty, formId]);
   // A server response (new savedAt or resultKey) ends "Saving…"; a new save time also means clean.
   const [seen, setSeen] = useState({ savedAt, resultKey });
   if (seen.savedAt !== savedAt || seen.resultKey !== resultKey) {
@@ -75,6 +83,7 @@ export function UnsavedGuard({
       if (!url) return;
       e.preventDefault();
       e.stopPropagation();
+      anchor.current = a;
       setPending(url.pathname + url.search + url.hash);
     };
     window.addEventListener('beforeunload', before);
@@ -93,43 +102,47 @@ export function UnsavedGuard({
     if (pending) stay.current?.focus();
   }, [pending]);
 
+  const keepEditing = () => {
+    setPending(null);
+    // After the bar unmounts, focus goes back to the link that opened it.
+    setTimeout(() => anchor.current?.focus(), 0);
+  };
+
   const status = saveStatus({ dirty, saving, loading, savedAt });
   const busy = status === 'saving' || status === 'loading';
+  const leaveBar = pending ? (
+    <div
+      className="adm-leave"
+      role="alertdialog"
+      aria-label={t.leaveTitle}
+      onKeyDown={(e) => e.key === 'Escape' && keepEditing()}
+    >
+      <Icon name="Warning" />
+      <p>{t.leaveTitle}</p>
+      {/* Save draft means "save, then go": the server action redirects to `next` when it is a
+              workspace path (see safeReturnPath). */}
+      <input type="hidden" name="next" value={pending} form={formId} />
+      <button type="submit" form={formId} name="intent" value="save" className="ws-btn primary">
+        {t.saveDraft}
+      </button>
+      <button
+        type="button"
+        className="ws-btn secondary"
+        onClick={() => {
+          dirtyRef.current = false;
+          location.assign(pending);
+        }}
+      >
+        {t.leaveWithout}
+      </button>
+      <button ref={stay} type="button" className="ws-btn secondary" onClick={keepEditing}>
+        {t.stay}
+      </button>
+    </div>
+  ) : null;
   return (
     <>
-      {pending && (
-        <div
-          className="adm-leave"
-          role="alertdialog"
-          aria-label={t.leaveTitle}
-          onKeyDown={(e) => e.key === 'Escape' && setPending(null)}
-        >
-          <Icon name="Warning" />
-          <p>{t.leaveTitle}</p>
-          <button type="submit" form={formId} name="intent" value="save" className="ws-btn primary">
-            {t.saveDraft}
-          </button>
-          <button
-            type="button"
-            className="ws-btn secondary"
-            onClick={() => {
-              dirtyRef.current = false;
-              location.assign(pending);
-            }}
-          >
-            {t.leaveWithout}
-          </button>
-          <button
-            ref={stay}
-            type="button"
-            className="ws-btn secondary"
-            onClick={() => setPending(null)}
-          >
-            {t.stay}
-          </button>
-        </div>
-      )}
-      <ActionBar status={statusText(status, t, savedAt)}>
+      <ActionBar status={statusText(status, t, savedAt)} above={leaveBar}>
         {extra}
         <button type="reset" form={formId} className="ws-btn secondary" disabled={!dirty || busy}>
           {t.discard}

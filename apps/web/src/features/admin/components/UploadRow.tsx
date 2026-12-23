@@ -1,7 +1,7 @@
 import { Icon } from '@/features/design-system/icons';
 
 import type { AdminCopy } from '../copy';
-import { type Refusal, formatSize, refusalMessage, retryable } from '../upload';
+import { type Refusal, formatSize, isPdf, refusalMessage, retryable } from '../upload';
 
 export type UploadState =
   | { kind: 'uploading'; pct: number }
@@ -12,17 +12,23 @@ export type UploadState =
 export function UploadRow({
   name,
   size,
+  type = '',
   state,
   t,
   onCancel,
   onRetry,
+  onDismiss,
 }: {
   name: string;
   size: number;
+  /** MIME type: the privacy claim differs for PDFs (author/software) and images (location/camera). */
+  type?: string;
   state: UploadState;
   t: AdminCopy;
   onCancel?: () => void;
   onRetry?: () => void;
+  /** Removes a refused row from the list. */
+  onDismiss?: () => void;
 }) {
   return (
     <li className="adm-upload-row">
@@ -45,7 +51,7 @@ export function UploadRow({
       {state.kind === 'done' && (
         <span className="adm-upload-ok">
           <Icon name="Healthy" />
-          {t.uploadedClean}
+          {isPdf(type) ? t.uploadedCleanPdf : t.uploadedClean}
           {state.altHref && (
             <>
               {' '}
@@ -65,6 +71,14 @@ export function UploadRow({
               {' '}
               <button type="button" className="ws-btn secondary" onClick={onRetry}>
                 {t.retry}
+              </button>
+            </>
+          )}
+          {onDismiss && (
+            <>
+              {' '}
+              <button type="button" className="ws-btn secondary" onClick={onDismiss}>
+                {t.dismiss}
               </button>
             </>
           )}

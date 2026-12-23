@@ -3,14 +3,41 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { adminCopy, fill } from './copy.ts';
-import { counterLevel, countChars, counterText, shouldAnnounce } from './bilingual.ts';
+import {
+  counterLevel,
+  counterMessageKey,
+  countChars,
+  counterText,
+  shouldAnnounce,
+} from './bilingual.ts';
 import { interceptable, saveIsPrimary, saveStatus, statusText } from './editor.ts';
 import { en } from './locales/en.ts';
 import { vi } from './locales/vi.ts';
-import { panelActions, problemTarget, scheduleIsPast, slugRedirects } from './publish.ts';
+import {
+  panelActions,
+  problemTarget,
+  resolveIntent,
+  scheduleIsPast,
+  slugRedirects,
+} from './publish.ts';
 import { badgeModel } from './status.ts';
-import { canReorder, filterHref, movedPosition, pickerHref } from './table.ts';
-import { formatSize, milestone, precheck, refusalMessage, retryable } from './upload.ts';
+import {
+  canReorder,
+  filterHref,
+  moveFocusTarget,
+  movedPosition,
+  pickerHref,
+  safeReturnPath,
+} from './table.ts';
+import {
+  formatSize,
+  milestone,
+  precheck,
+  refusalFromResponse,
+  refusalMessage,
+  retryable,
+  withoutReserved,
+} from './upload.ts';
 
 test('copy: Vietnamese has every English key, with the same placeholders', () => {
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
@@ -48,6 +75,14 @@ test('BilingualField counters: announce at 90% and at the limit, error over it',
   assert.equal(shouldAnnounce('near', 'near'), false);
   assert.equal(shouldAnnounce('near', 'ok'), false);
   assert.equal(shouldAnnounce('at', 'over'), true);
+  // Only rising changes announce: typing past the limit says "over", not "near"; falling is quiet.
+  assert.equal(shouldAnnounce('ok', 'over'), true);
+  assert.equal(shouldAnnounce('over', 'at'), false);
+  assert.equal(shouldAnnounce('at', 'near'), false);
+  assert.equal(counterMessageKey('near'), 'counterNear');
+  assert.equal(counterMessageKey('at'), 'counterAt');
+  assert.equal(counterMessageKey('over'), 'counterOverLive');
+  assert.equal(counterMessageKey('ok'), null);
   assert.equal(countChars('Việt😀'), 5);
 });
 
@@ -59,18 +94,67 @@ test('upload: early refusals, copy names the rule and limit, retry only when int
   assert.equal(precheck({ ...ok, type: 'text/html' })?.code, 'type');
   const big = precheck({ ...ok, size: 14.2 * 1048576 })!;
   assert.equal(refusalMessage(big, en), '14.2 MB is over the 10 MB limit.');
-  assert.equal(
-    refusalMessage({ code: 'edge', params: { px: '9,600', limit: '8,000' } }, en),
-    '9,600 px is over the 8,000 px limit.',
-  );
-  assert.match(
-    refusalMessage({ code: 'rate', params: { count: 60, minutes: 10, time: '14:32 GMT+7' } }, vi),
-    /14:32 GMT\+7/,
-  );
+  assert.match(refusalMessage({ code: 'dimensions' }, en), /dimensions/);
+  assert.match(refusalMessage({ code: 'rate', params: { minutes: 10 } }, vi), /10 phút/);
   assert.equal(retryable({ code: 'interrupted' }), true);
   assert.equal(retryable({ code: 'size' }), false);
   assert.equal(formatSize(4.1 * 1048576), '4.1 MB');
   assert.equal(formatSize(412 * 1024), '412 KB');
+});
+
+test('F5: the API refusal shape maps to a refusal and never throws', () => {
+  const ctx = { sizeMb: '14.2', limitMb: 10 };
+  for (const reason of ['type', 'dimensions', 'pdf-unsafe', 'corrupt'])
+    assert.equal(refusalFromResponse(415, { code: 'media_refused', reason }, ctx).code, reason);
+  assert.equal(
+    refusalMessage(refusalFromResponse(413, { code: 'media_refused', reason: 'size' }, ctx), en),
+    '14.2 MB is over the 10 MB limit.',
+  );
+  assert.deepEqual(refusalFromResponse(429, { code: 'rate_limited' }, { retryAfterSecs: 130 }), {
+    code: 'rate',
+    params: { minutes: 3 },
+  });
+  assert.equal(refusalFromResponse(503, { code: 'busy' }).code, 'busy');
+  assert.equal(retryable({ code: 'busy' }), true);
+  for (const body of [
+    null,
+    'x',
+    {},
+    { code: 7 },
+    { code: 'media_refused' },
+    { code: 'media_refused', reason: 'zip' },
+  ])
+    for (const lang of [en, vi])
+      assert.ok(refusalMessage(refusalFromResponse(500, body), lang).length > 0);
+  // Every client code has copy in both languages, and a hostile code string falls back.
+  for (const code of [
+    'type',
+    'svg',
+    'size',
+    'dimensions',
+    'pdf-unsafe',
+    'corrupt',
+    'rate',
+    'busy',
+    'interrupted',
+    'unknown',
+  ] as const)
+    assert.ok(refusalMessage({ code, params: { size: 1, limit: 1, minutes: 1 } }, vi).length > 0);
+  assert.equal(
+    refusalMessage({ code: '__proto__' as never }, en),
+    refusalMessage({ code: 'unknown' }, en),
+  );
+});
+
+test('F13: caller fields can never carry csrf', () => {
+  assert.deepEqual(
+    withoutReserved({ id: '1', csrf: 'x', CSRF: 'y', ' Csrf ': 'z', version: '3' }),
+    {
+      id: '1',
+      version: '3',
+    },
+  );
+  assert.deepEqual(withoutReserved(undefined), {});
 });
 
 test('upload milestones: started, 50%, done — never every percent', () => {
@@ -119,6 +203,9 @@ test('publish panel actions follow §5.4 and delete is never offered for publish
     panelActions('published').secondary.map((s) => s.action),
     ['unpublish', 'archive'],
   );
+  assert.equal(resolveIntent('publish', 'schedule'), 'schedule');
+  assert.equal(resolveIntent('publish', 'now'), 'publish');
+  assert.equal(resolveIntent('update', 'schedule'), 'update');
   assert.equal(panelActions('archived').primary, 'restore');
   assert.equal(panelActions('archived').showFields, false);
   for (const s of ['scheduled', 'published'] as const)
@@ -168,4 +255,39 @@ test('table helpers: filters keep other params, ordering only unfiltered, picker
   ])
     assert.equal(pickerHref('hero', bad), null, bad);
   assert.equal(pickerHref('he ro', '/workspace/x'), null);
+});
+
+test('F8: safeReturnPath accepts workspace paths only, and re-validates what pickerHref builds', () => {
+  assert.equal(
+    safeReturnPath('/workspace/portfolio/projects/1?x=1#a'),
+    '/workspace/portfolio/projects/1?x=1#a',
+  );
+  for (const bad of [
+    undefined,
+    null,
+    '',
+    'https://evil.example/phish',
+    '//evil.example',
+    '/\\evil.example',
+    '/workspace\\x',
+    '/workspace/\tx',
+    '/workspace/x\ny',
+    '/workspace/x\u0000',
+    '/workspace/../etc',
+    '/workspace',
+    '/other',
+    'javascript:alert(1)',
+    'workspace/x',
+    '/workspace/' + 'a'.repeat(3000),
+  ])
+    assert.equal(safeReturnPath(bad), '/workspace/media', String(bad));
+  assert.equal(safeReturnPath('/x', '/workspace/portfolio'), '/workspace/portfolio');
+  assert.equal(pickerHref('hero', '/workspace/x\ty'), null);
+});
+
+test('move focus stays on the moved row and flips when the button is now disabled', () => {
+  assert.equal(moveFocusTarget('up', 3, 9), 'up');
+  assert.equal(moveFocusTarget('up', 0, 9), 'down');
+  assert.equal(moveFocusTarget('down', 3, 9), 'down');
+  assert.equal(moveFocusTarget('down', 8, 9), 'up');
 });

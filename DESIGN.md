@@ -302,20 +302,20 @@ check the wide layout for heading wrap and line length.
 | `Archived`         | `archive`                    | visible   | `admin.stateArchived`     |
 | `Restore`          | `rotate-ccw`                 | visible   | `admin.restore`           |
 | `Public`           | `earth`                      | visible   | `admin.visPublic`         |
-| `VisibilityPrivate` | `lock`                       | visible   | `admin.visPrivate`        |
+| `VisibilityPrivate`| `lock`                       | visible   | `admin.visPrivate`        |
 | `Preview`          | `scan-eye`                   | visible   | `admin.preview`           |
 | `Upload`           | `upload`                     | visible   | `admin.upload`            |
 | `DropFile`         | `file-up`                    | visible   | `admin.chooseFiles`       |
 | `GridView`         | `layout-grid`                | visible   | `admin.gridView`          |
 | `ListView`         | `list`                       | visible   | `admin.listView`          |
-| `Reorder`          | `grip-vertical`              | visible   | `admin.orderCol`          |
-| `MoveUp`           | `arrow-up`                   | visible   | `admin.moveUp`            |
-| `MoveDown`         | `arrow-down`                 | visible   | `admin.moveDown`          |
+| `Reorder`          | `grip-vertical`              | icon-only | `admin.orderCol`          |
+| `MoveUp`           | `arrow-up`                   | icon-only | `admin.moveUp`            |
+| `MoveDown`         | `arrow-down`                 | icon-only | `admin.moveDown`          |
 | `Featured`         | `star`                       | visible   | `admin.featured`          |
 | `Delete`           | `trash`                      | visible   | `admin.delete`            |
 | `Save`             | `save`                       | visible   | `admin.saveDraft`         |
 | `Publish`          | `send-horizontal`            | visible   | `admin.publish`           |
-| `More`             | `ellipsis`                   | visible   | `admin.moreActions`       |
+| `More`             | `ellipsis`                   | icon-only | `admin.moreActions`       |
 | `Link`             | `link`                       | visible   | `admin.link`              |
 | `ExternalLink`     | `external-link`              | visible   | `admin.publicLink`        |
 | `Offline`          | `cloud-off`                  | visible   | `admin.offline`           |

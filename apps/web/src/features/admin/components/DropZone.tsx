@@ -5,7 +5,15 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { Icon } from '@/features/design-system/icons';
 
 import { type AdminCopy, fill } from '../copy';
-import { ACCEPT, type Refusal, milestone, precheck, refusalMessage } from '../upload';
+import {
+  ACCEPT,
+  type Refusal,
+  milestone,
+  precheck,
+  refusalFromResponse,
+  refusalMessage,
+  withoutReserved,
+} from '../upload';
 import { UploadRow, type UploadState } from './UploadRow';
 
 type Item = { id: number; file: File; state: UploadState };
@@ -29,6 +37,8 @@ export function DropZone({
   multiple = true,
   onUploaded,
   extra,
+  bare,
+  label,
 }: {
   action: string;
   csrf: string;
@@ -39,6 +49,13 @@ export function DropZone({
   onUploaded?: (u: Uploaded) => void;
   /** Extra hidden fields (for example the media id when replacing a file). */
   extra?: Record<string, string>;
+  /**
+   * Render a `<div>` instead of a `<form>` (no no-JavaScript submit): required when the zone sits
+   * inside another form, such as the media picker inside the editor (forms can't nest).
+   */
+  bare?: boolean;
+  /** Drop label; defaults to the images-and-PDF copy. */
+  label?: string;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
@@ -46,6 +63,7 @@ export function DropZone({
   const input = useRef<HTMLInputElement>(null);
   const aborts = useRef(new Map<number, XMLHttpRequest>());
   const id = useId();
+  const fields = withoutReserved(extra);
 
   const patch = useCallback((n: number, state: UploadState) => {
     setItems((all) => all.map((i) => (i.id === n ? { ...i, state } : i)));
@@ -72,7 +90,11 @@ export function DropZone({
       xhr.upload.onprogress = (e) =>
         e.lengthComputable && bump(Math.min(99, Math.floor((e.loaded / e.total) * 100)));
       xhr.onerror = () => refuse({ code: 'interrupted' });
-      xhr.onabort = () => setItems((all) => all.filter((i) => i.id !== n));
+      xhr.onabort = () => {
+        setItems((all) => all.filter((i) => i.id !== n));
+        setLive(fill(t.uploadCancelled, { name: file.name }));
+        input.current?.focus();
+      };
       xhr.onload = () => {
         aborts.current.delete(n);
         let body: unknown = null;
@@ -81,22 +103,32 @@ export function DropZone({
         } catch {}
         if (xhr.status >= 200 && xhr.status < 300) {
           const u = body as Uploaded | null;
-          patch(n, { kind: 'done' });
+          patch(n, {
+            kind: 'done',
+            altHref: u?.id ? `/workspace/media/${encodeURIComponent(u.id)}#alt` : undefined,
+          });
           setLive(fill(t.uploadDone, { name: file.name }));
           if (u && onUploaded) onUploaded(u);
         } else {
-          const r = body as { code?: Refusal['code']; params?: Refusal['params'] } | null;
-          refuse({ code: r?.code ?? 'unknown', params: r?.params });
+          refuse(
+            refusalFromResponse(xhr.status, body, {
+              sizeMb: (file.size / 1048576).toFixed(1),
+              limitMb: maxMb,
+              retryAfterSecs: Number(xhr.getResponseHeader('retry-after')) || undefined,
+            }),
+          );
         }
       };
       const form = new FormData();
-      form.set('csrf', csrf);
-      for (const [k, v] of Object.entries(extra ?? {})) form.set(k, v);
+      // F13: caller fields first, never `csrf`; the token is set last so nothing can replace it.
+      for (const [k, v] of Object.entries(fields)) form.set(k, v);
       form.set('file', file);
+      form.set('csrf', csrf);
       bump(0);
       xhr.send(form);
     },
-    [action, csrf, extra, onUploaded, patch, t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fields` is derived from `extra`
+    [action, csrf, extra, maxMb, onUploaded, patch, t],
   );
 
   const add = (files: FileList | File[]) => {
@@ -116,12 +148,18 @@ export function DropZone({
     }
   };
 
+  const Wrap = bare ? 'div' : 'form';
+  const wrapProps = bare ? {} : { action, method: 'post', encType: 'multipart/form-data' as const };
   return (
-    <form action={action} method="post" encType="multipart/form-data" className="adm-drop-form">
-      <input type="hidden" name="csrf" value={csrf} />
-      {Object.entries(extra ?? {}).map(([k, v]) => (
-        <input key={k} type="hidden" name={k} value={v} />
-      ))}
+    <Wrap {...wrapProps} className="adm-drop-form">
+      {!bare && (
+        <>
+          {Object.entries(fields).map(([k, v]) => (
+            <input key={k} type="hidden" name={k} value={v} />
+          ))}
+          <input type="hidden" name="csrf" value={csrf} />
+        </>
+      )}
       <div
         className={`adm-drop${over ? ' over' : ''}`}
         onDragOver={(e) => {
@@ -136,12 +174,12 @@ export function DropZone({
         }}
       >
         <Icon name="DropFile" />
-        <label htmlFor={id}>{fill(t.dropLabel, { mb: maxMb })}</label>
+        <label htmlFor={id}>{fill(label ?? t.dropLabel, { mb: maxMb })}</label>
         <input
           ref={input}
           id={id}
           type="file"
-          name="file"
+          name={bare ? undefined : 'file'}
           accept={accept}
           multiple={multiple}
           onChange={(e) => {
@@ -149,11 +187,13 @@ export function DropZone({
             e.target.value = '';
           }}
         />
-        <noscript>
-          <button type="submit" className="ws-btn primary">
-            {t.upload}
-          </button>
-        </noscript>
+        {!bare && (
+          <noscript>
+            <button type="submit" className="ws-btn primary">
+              {t.upload}
+            </button>
+          </noscript>
+        )}
       </div>
       <div role="status" aria-live="polite" className="adm-sr">
         {live}
@@ -165,15 +205,17 @@ export function DropZone({
               key={i.id}
               name={i.file.name}
               size={i.file.size}
+              type={i.file.type}
               state={i.state}
               t={t}
               onCancel={() => aborts.current.get(i.id)?.abort()}
               onRetry={() => send(i.id, i.file)}
+              onDismiss={() => setItems((all) => all.filter((x) => x.id !== i.id))}
             />
           ))}
         </ul>
       )}
-    </form>
+    </Wrap>
   );
 }
 

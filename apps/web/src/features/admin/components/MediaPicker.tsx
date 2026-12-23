@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Icon } from '@/features/design-system/icons';
 
@@ -40,12 +41,45 @@ export function MediaPicker({
   const [pool, setPool] = useState(images);
   const [filter, setFilter] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const hidden = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // The id last reported to the form; a reset or the first render never counts as a change.
+  const synced = useRef(value?.id ?? '');
+  const uid = useId();
+  // The dialog is portalled out of the editor form (so its filter field and tiles aren't form
+  // controls of the editor) but stays inside `.ds`, which carries the tokens.
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => {
+    setHost(root.current?.closest('.ds') ?? document.body);
+  }, []);
+  // A programmatic value change fires no events: tell the form (and the unsaved guard) it changed.
+  useEffect(() => {
+    const id = chosen?.id ?? '';
+    if (id === synced.current) return;
+    synced.current = id;
+    hidden.current?.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [chosen]);
+  // A native form reset restores the initial image.
+  useEffect(() => {
+    const form = hidden.current?.form;
+    if (!form) return;
+    const reset = () => {
+      synced.current = value?.id ?? '';
+      setChosen(value);
+    };
+    form.addEventListener('reset', reset);
+    return () => form.removeEventListener('reset', reset);
+  }, [value]);
   const trigger = useRef<HTMLAnchorElement>(null);
   const href = pickerHref(name, returnTo) ?? '/workspace/media';
   const shown = pool.filter((i) => i.name.toLowerCase().includes(filter.trim().toLowerCase()));
 
   const close = () => {
     dialog.current?.close();
+    trigger.current?.focus();
+  };
+  const remove = () => {
+    setChosen(null);
     trigger.current?.focus();
   };
   const pick = (i: PickerImage) => {
@@ -58,9 +92,11 @@ export function MediaPicker({
   };
 
   return (
-    <div className="adm-picker">
-      <span className="adm-bi-head">{label}</span>
-      <input type="hidden" name={name} value={chosen?.id ?? ''} />
+    <div className="adm-picker" ref={root} role="group" aria-labelledby={`${uid}-lbl`}>
+      <span className="adm-bi-head" id={`${uid}-lbl`}>
+        {label}
+      </span>
+      <input ref={hidden} type="hidden" name={name} value={chosen?.id ?? ''} />
       <div className="adm-picker-row">
         <div className="adm-thumb" aria-hidden={chosen ? undefined : true}>
           {chosen?.thumbUrl ? (
@@ -92,7 +128,7 @@ export function MediaPicker({
               {chosen ? t.changeImage : t.chooseImage}
             </a>
             {chosen && (
-              <button type="button" className="ws-btn secondary" onClick={() => setChosen(null)}>
+              <button type="button" className="ws-btn secondary" onClick={remove}>
                 <Icon name="Delete" />
                 {t.removeImage}
               </button>
@@ -100,70 +136,80 @@ export function MediaPicker({
           </div>
         </div>
       </div>
-      <dialog
-        ref={dialog}
-        className="adm-dialog"
-        aria-labelledby={`${name}-dlg`}
-        onClose={() => trigger.current?.focus()}
-        onClick={(e) => e.target === dialog.current && close()}
-      >
-        <h2 id={`${name}-dlg`}>{t.pickerTitle}</h2>
-        <label className="ws-field">
-          {t.pickerFilter}
-          <input
-            className="ws-input"
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        </label>
-        {shown.length === 0 ? (
-          <p className="ws-hint">{t.pickerEmpty}</p>
-        ) : (
-          <ul className="adm-grid">
-            {shown.map((i) => (
-              <li key={i.id}>
-                <button
-                  type="button"
-                  className="adm-tile"
-                  onClick={() => pick(i)}
-                  aria-label={fill(t.pickerSelect, { name: i.name })}
-                >
-                  <span className="adm-thumb">
-                    {i.thumbUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- workspace thumbnails come from the media API
-                      <img src={i.thumbUrl} alt="" width={160} height={160} loading="lazy" />
-                    ) : (
-                      <Icon name="MissingImage" />
-                    )}
-                  </span>
-                  <span className="adm-tile-name" title={i.name}>
-                    {i.name}
-                  </span>
-                  {!i.hasAlt && (
-                    <span className="ws-pill ws-pill-sm warn">
-                      <Icon name="Warning" />
-                      {t.noAltYet}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+      {host &&
+        createPortal(
+          <dialog
+            ref={dialog}
+            className="adm-dialog"
+            aria-labelledby={`${uid}-dlg`}
+            onClose={() => trigger.current?.focus()}
+            onClick={(e) => e.target === dialog.current && close()}
+          >
+            <h2 id={`${uid}-dlg`}>{t.pickerTitle}</h2>
+            <label className="ws-field">
+              {t.pickerFilter}
+              <input
+                className="ws-input"
+                type="search"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </label>
+            <p role="status" aria-live="polite" className="adm-sr">
+              {fill(t.pickerCount, { n: shown.length })}
+            </p>
+            {shown.length === 0 ? (
+              <p className="ws-hint">{t.pickerEmpty}</p>
+            ) : (
+              <ul className="adm-grid">
+                {shown.map((i) => (
+                  <li key={i.id}>
+                    <button
+                      type="button"
+                      className="adm-tile"
+                      onClick={() => pick(i)}
+                      aria-label={fill(t.pickerSelect, { name: i.name })}
+                      aria-describedby={i.hasAlt ? undefined : `${uid}-${i.id}-alt`}
+                    >
+                      <span className="adm-thumb">
+                        {i.thumbUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- workspace thumbnails come from the media API
+                          <img src={i.thumbUrl} alt="" width={160} height={160} loading="lazy" />
+                        ) : (
+                          <Icon name="MissingImage" />
+                        )}
+                      </span>
+                      <span className="adm-tile-name" title={i.name}>
+                        {i.name}
+                      </span>
+                      {!i.hasAlt && (
+                        <span id={`${uid}-${i.id}-alt`} className="ws-pill ws-pill-sm warn">
+                          <Icon name="Warning" />
+                          {t.noAltYet}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <DropZone
+              action={uploadAction}
+              csrf={csrf}
+              t={t}
+              accept="image/jpeg,image/png,image/webp"
+              label={t.dropLabelImages}
+              bare
+              onUploaded={uploaded}
+            />
+            <div className="adm-dialog-actions">
+              <button type="button" className="ws-btn secondary" onClick={close}>
+                {t.pickerClose}
+              </button>
+            </div>
+          </dialog>,
+          host,
         )}
-        <DropZone
-          action={uploadAction}
-          csrf={csrf}
-          t={t}
-          accept="image/jpeg,image/png,image/webp"
-          onUploaded={uploaded}
-        />
-        <div className="adm-dialog-actions">
-          <button type="button" className="ws-btn secondary" onClick={close}>
-            {t.pickerClose}
-          </button>
-        </div>
-      </dialog>
     </div>
   );
 }

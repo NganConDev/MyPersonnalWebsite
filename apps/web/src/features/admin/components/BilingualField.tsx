@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { AdminCopy } from '../copy';
 import { fill } from '../copy';
 import {
   type CounterLevel,
   counterLevel,
+  counterMessageKey,
   counterText,
   countChars,
   shouldAnnounce,
@@ -69,6 +70,7 @@ export function BilingualField({
           label={label}
           limit={limit}
           multiline={multiline}
+          required={required}
           t={t}
           hint={hint ? `${base}-hint` : undefined}
         />
@@ -80,6 +82,7 @@ export function BilingualField({
           label={label}
           limit={limit}
           multiline={multiline}
+          required={required}
           t={t}
           hint={hint ? `${base}-hint` : undefined}
         />
@@ -96,6 +99,7 @@ function Column({
   label,
   limit,
   multiline,
+  required,
   t,
   hint,
 }: {
@@ -106,14 +110,32 @@ function Column({
   label: string;
   limit: number;
   multiline?: boolean;
+  required?: boolean;
   t: AdminCopy;
   hint?: string;
 }) {
-  const [value, setValue] = useState(side.value);
+  // Uncontrolled: the browser owns the value, so a native form reset restores it; the counter
+  // follows `input` events and the form's `reset` event.
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const [count, setCount] = useState(() => countChars(side.value));
   const [live, setLive] = useState('');
   const [level, setLevel] = useState<CounterLevel>(() =>
     counterLevel(countChars(side.value), limit),
   );
+  const omittedHere = omitted !== undefined;
+  useEffect(() => {
+    const form = field.current?.form;
+    if (!form) return;
+    const reset = () =>
+      setTimeout(() => {
+        const c = countChars(field.current?.value ?? '');
+        setCount(c);
+        setLevel(counterLevel(c, limit));
+        setLive('');
+      }, 0);
+    form.addEventListener('reset', reset);
+    return () => form.removeEventListener('reset', reset);
+  }, [limit, omittedHere]);
   const column = code === 'en' ? t.english : t.vietnamese;
   const language = code === 'en' ? t.languageEn : t.languageVi;
   const name = fill(t.fieldName, { label, language: column });
@@ -121,27 +143,22 @@ function Column({
   if (omitted !== undefined) {
     return (
       <div className="adm-bi-col adm-omitted">
-        <span className="adm-bi-head">{column}</span>
+        <span className="adm-bi-head" lang={code}>
+          {column}
+        </span>
         <p className="ws-hint">{omitted || fill(t.omittedGeneric, { language, code })}</p>
       </div>
     );
   }
 
-  const count = countChars(value);
   const next = counterLevel(count, limit);
   const update = (v: string) => {
-    setValue(v);
     const c = countChars(v);
     const l = counterLevel(c, limit);
-    if (shouldAnnounce(level, l))
-      setLive(
-        fill(l === 'at' ? t.counterAt : t.counterNear, {
-          label,
-          language: column,
-          count: c,
-          limit,
-        }),
-      );
+    const key = counterMessageKey(l);
+    if (key && shouldAnnounce(level, l))
+      setLive(fill(t[key], { label, language: column, count: c, n: c - limit, limit }));
+    setCount(c);
     setLevel(l);
   };
   const errId = `${id}-err`;
@@ -150,17 +167,19 @@ function Column({
   const props = {
     id,
     name: side.name,
-    value,
+    ref: field,
+    defaultValue: side.value,
     lang: code,
     'aria-label': name,
+    'aria-required': required ? true : undefined,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': [`${id}-count`, error ? errId : '', hint ?? ''].filter(Boolean).join(' '),
     className: `ws-input${error ? ' invalid' : ''}`,
-    onChange: (e: { target: { value: string } }) => update(e.target.value),
+    onInput: (e: { currentTarget: { value: string } }) => update(e.currentTarget.value),
   };
   return (
     <div className="adm-bi-col">
-      <label className="adm-bi-head" htmlFor={id}>
+      <label className="adm-bi-head" htmlFor={id} lang={code}>
         {column}
       </label>
       {multiline ? <textarea rows={5} {...props} /> : <input type="text" {...props} />}

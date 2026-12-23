@@ -17,7 +17,22 @@ export function counterText(count: number, limit: number): string {
   return `${count} / ${limit}`;
 }
 
-/** Announce only when the level changes into near, at or over (never on every keystroke). */
+const RANK: Record<CounterLevel, number> = { ok: 0, near: 1, at: 2, over: 3 };
+
+/** Announce only rising changes into near, at or over (never on every keystroke or on the way back). */
 export function shouldAnnounce(prev: CounterLevel, next: CounterLevel): boolean {
-  return next !== 'ok' && next !== prev;
+  return next !== 'ok' && RANK[next] > RANK[prev];
+}
+
+/** Each level has its own message key; `ok` has none. */
+export function counterMessageKey(
+  level: CounterLevel,
+): 'counterNear' | 'counterAt' | 'counterOverLive' | null {
+  return level === 'near'
+    ? 'counterNear'
+    : level === 'at'
+      ? 'counterAt'
+      : level === 'over'
+        ? 'counterOverLive'
+        : null;
 }

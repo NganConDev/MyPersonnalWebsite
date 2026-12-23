@@ -18,6 +18,11 @@ export const iconOnly: string[] = [
   'HidePassword',
   'SidebarCollapse',
   'SidebarExpand',
+  // Feature 005 (design review fix 18): the table's icon-only row controls.
+  'Reorder',
+  'MoveUp',
+  'MoveDown',
+  'More',
 ];
 
 export const inventory = {
@@ -91,14 +96,14 @@ export const inventory = {
   DropFile: { lucide: 'file-up', label: 'visible', labelKey: 'admin.chooseFiles' },
   GridView: { lucide: 'layout-grid', label: 'visible', labelKey: 'admin.gridView' },
   ListView: { lucide: 'list', label: 'visible', labelKey: 'admin.listView' },
-  Reorder: { lucide: 'grip-vertical', label: 'visible', labelKey: 'admin.orderCol' },
-  MoveUp: { lucide: 'arrow-up', label: 'visible', labelKey: 'admin.moveUp' },
-  MoveDown: { lucide: 'arrow-down', label: 'visible', labelKey: 'admin.moveDown' },
+  Reorder: { lucide: 'grip-vertical', label: 'icon-only', labelKey: 'admin.orderCol' },
+  MoveUp: { lucide: 'arrow-up', label: 'icon-only', labelKey: 'admin.moveUp' },
+  MoveDown: { lucide: 'arrow-down', label: 'icon-only', labelKey: 'admin.moveDown' },
   Featured: { lucide: 'star', label: 'visible', labelKey: 'admin.featured' },
   Delete: { lucide: 'trash', label: 'visible', labelKey: 'admin.delete' },
   Save: { lucide: 'save', label: 'visible', labelKey: 'admin.saveDraft' },
   Publish: { lucide: 'send-horizontal', label: 'visible', labelKey: 'admin.publish' },
-  More: { lucide: 'ellipsis', label: 'visible', labelKey: 'admin.moreActions' },
+  More: { lucide: 'ellipsis', label: 'icon-only', labelKey: 'admin.moreActions' },
   Link: { lucide: 'link', label: 'visible', labelKey: 'admin.link' },
   ExternalLink: { lucide: 'external-link', label: 'visible', labelKey: 'admin.publicLink' },
   Offline: { lucide: 'cloud-off', label: 'visible', labelKey: 'admin.offline' },

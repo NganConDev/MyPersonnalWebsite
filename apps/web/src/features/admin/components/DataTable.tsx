@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 
 import { Icon } from '@/features/design-system/icons';
 
-import type { AdminCopy } from '../copy';
-import { canReorder, filterHref } from '../table';
+import { type AdminCopy, fill } from '../copy';
+import { canReorder, filterHref, moveFocusTarget } from '../table';
 
 export type Column<R> = {
   key: string;
@@ -34,6 +34,8 @@ export function DataTable<R extends { id: string }>({
   newerHref,
   olderHref,
   empty,
+  emptyFiltered,
+  moved,
 }: {
   caption: string;
   t: AdminCopy;
@@ -49,9 +51,16 @@ export function DataTable<R extends { id: string }>({
   rowActions?: (row: R) => ReactNode;
   newerHref?: string | null;
   olderHref?: string | null;
+  /** Shown when the list is empty without filters. */
   empty: ReactNode;
+  /** Shown when a filter matches nothing; defaults to a plain note with a "Show all" link. */
+  emptyFiltered?: ReactNode;
+  /** Set from the move action's redirect (`?moved={id}&dir=up|down`): announce and keep focus. */
+  moved?: { id: string; dir: 'up' | 'down' };
 }) {
   const ordering = order && canReorder(query);
+  const filtered = !canReorder(query);
+  const movedRow = moved ? rows.findIndex((r) => r.id === moved.id) : -1;
   if (rows.length === 0 && !filters) return <>{empty}</>;
   return (
     <div className="adm-table-wrap">
@@ -74,8 +83,28 @@ export function DataTable<R extends { id: string }>({
         </nav>
       )}
       {order && !ordering && <p className="ws-hint">{t.reorderOnlyUnfiltered}</p>}
+      {moved && movedRow >= 0 && (
+        <p role="status" className="adm-sr">
+          {fill(t.moved, {
+            name: rowName(rows[movedRow] as R),
+            n: movedRow + 1,
+            total: rows.length,
+          })}
+        </p>
+      )}
       {rows.length === 0 ? (
-        empty
+        filtered ? (
+          (emptyFiltered ?? (
+            <p className="ws-hint">
+              {t.filteredEmpty}{' '}
+              <a className="ws-link" href={filterHref(base, query, filterKey, null)}>
+                {t.showAll}
+              </a>
+            </p>
+          ))
+        ) : (
+          empty
+        )
       ) : (
         <table className="adm-table">
           <caption className="adm-sr">{caption}</caption>
@@ -95,8 +124,8 @@ export function DataTable<R extends { id: string }>({
               <tr key={row.id}>
                 {ordering && (
                   <td className="adm-grip">
-                    <Icon name="Reorder" />
-                    <span>{i + 1}</span>
+                    {/* No drag handle until a drag enhancement exists (C6): the position only. */}
+                    <span className="adm-cell">{i + 1}</span>
                   </td>
                 )}
                 {columns.map((c) => (
@@ -106,41 +135,58 @@ export function DataTable<R extends { id: string }>({
                 ))}
                 {(ordering || rowActions) && (
                   <td className="adm-actions">
-                    {ordering && (
-                      <form action={order.action} method="post" className="adm-move">
-                        <input type="hidden" name="csrf" value={order.csrf} />
-                        <input type="hidden" name="id" value={row.id} />
-                        <button
-                          className="ws-btn secondary adm-icon-btn"
-                          name="direction"
-                          value="up"
-                          disabled={i === 0}
-                          aria-label={t.moveUpNamed.replace('{name}', rowName(row))}
-                        >
-                          <Icon name="MoveUp" />
-                        </button>
-                        <button
-                          className="ws-btn secondary adm-icon-btn"
-                          name="direction"
-                          value="down"
-                          disabled={i === rows.length - 1}
-                          aria-label={t.moveDownNamed.replace('{name}', rowName(row))}
-                        >
-                          <Icon name="MoveDown" />
-                        </button>
-                      </form>
-                    )}
-                    {rowActions && (
-                      <details className="adm-more">
-                        <summary
-                          className="ws-btn secondary adm-icon-btn"
-                          aria-label={t.moreActions.replace('{name}', rowName(row))}
-                        >
-                          <Icon name="More" />
-                        </summary>
-                        <div className="adm-more-panel">{rowActions(row)}</div>
-                      </details>
-                    )}
+                    <div className="adm-cell">
+                      {ordering && (
+                        <form action={order.action} method="post" className="adm-move">
+                          <input type="hidden" name="csrf" value={order.csrf} />
+                          <input type="hidden" name="id" value={row.id} />
+                          <button
+                            className="ws-btn secondary adm-icon-btn"
+                            name="direction"
+                            value="up"
+                            disabled={i === 0}
+                            autoFocus={
+                              moved?.id === row.id &&
+                              moveFocusTarget(moved.dir, i, rows.length) === 'up'
+                                ? true
+                                : undefined
+                            }
+                            aria-label={t.moveUpNamed.replace('{name}', rowName(row))}
+                          >
+                            <Icon name="MoveUp" />
+                          </button>
+                          <button
+                            className="ws-btn secondary adm-icon-btn"
+                            name="direction"
+                            value="down"
+                            disabled={i === rows.length - 1}
+                            autoFocus={
+                              moved?.id === row.id &&
+                              moveFocusTarget(moved.dir, i, rows.length) === 'down'
+                                ? true
+                                : undefined
+                            }
+                            aria-label={t.moveDownNamed.replace('{name}', rowName(row))}
+                          >
+                            <Icon name="MoveDown" />
+                          </button>
+                        </form>
+                      )}
+                      {rowActions && (
+                        <>
+                          <div className="adm-actions-inline">{rowActions(row)}</div>
+                          <details className="adm-more">
+                            <summary
+                              className="ws-btn secondary adm-icon-btn"
+                              aria-label={t.moreActions.replace('{name}', rowName(row))}
+                            >
+                              <Icon name="More" />
+                            </summary>
+                            <div className="adm-more-panel">{rowActions(row)}</div>
+                          </details>
+                        </>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>

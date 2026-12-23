@@ -74,3 +74,11 @@ export type Problem = { id: string; message: string; fieldId: string };
 export function problemTarget(p: Problem, exists: (id: string) => boolean, formId: string): string {
   return exists(p.fieldId) ? p.fieldId : formId;
 }
+
+/**
+ * The draft panel's primary button posts `intent=publish` and the `when` radio decides: the server
+ * action maps `publish` + `when=schedule` to `schedule` with this (no JavaScript needed).
+ */
+export function resolveIntent(intent: string, when: string | null): string {
+  return intent === 'publish' && when === 'schedule' ? 'schedule' : intent;
+}

@@ -18,17 +18,41 @@
       "sha256": "f34a11d5520a7141b10ab2a0026acd65cf83e8d2df2cf816aaa39ce2918e7c86",
       "bytes": 79795
     },
+    "public/brand/mark-24.png": {
+      "sha256": "deee88c049997f24be11bbed05e415ef2957607e80a9939ffd3d990164c40b09",
+      "bytes": 2675
+    },
     "public/brand/mark-28.png": {
       "sha256": "83fbbcea4b7d386924ada7aea3e0d0736a11cef03b07cbe5d1cf4255b8a41452",
       "bytes": 3325
+    },
+    "public/brand/mark-32.png": {
+      "sha256": "87918e552190f573b535e51adb9f1328cb03ff6e5228d74f3cc14fa4815b8a12",
+      "bytes": 4002
+    },
+    "public/brand/mark-48.png": {
+      "sha256": "6d20e8303671916fde9630c862582a271ee02de0482e17243ae7a314be9d3cab",
+      "bytes": 6910
     },
     "public/brand/mark-56.png": {
       "sha256": "f7dd391307579979dedf9fef49785b76442fd0c7a499fcf365d1ff821b88af35",
       "bytes": 8769
     },
+    "public/brand/mark-64.png": {
+      "sha256": "1e7b014dc3b70431917ba525aead3053d9e5a324e6a60457e0be16e640c5aedf",
+      "bytes": 10571
+    },
+    "public/brand/mark-72.png": {
+      "sha256": "cf7d4dfc6fa1792d97b635def7c1f17ac8000f0ceec3233584b2067e86f7ad82",
+      "bytes": 12327
+    },
     "public/brand/mark-84.png": {
       "sha256": "44ae4c6f5fe22bafcb769fd03defb3e9747514fb2e6ce3b6d38968f2985c4098",
       "bytes": 15637
+    },
+    "public/brand/mark-96.png": {
+      "sha256": "47c56f2d05f9f7b11b87d64819c5f437b28e7188c23214042f06ec2e5cff4a31",
+      "bytes": 19616
     },
     "public/brand/maskable-512.png": {
       "sha256": "2c35c6dd885d5c1b5b11149a3fb2154e263e6a7bc02bbd4a0b29a62e0234101f",

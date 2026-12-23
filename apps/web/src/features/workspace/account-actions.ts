@@ -17,14 +17,6 @@ export type AccountState =
   | { status: 'failed' | 'mismatch' | 'busy' | 'unavailable' }
   | { status: 'rate'; wait: number };
 
-/** The session's CSRF token, read server-side from Rust; never taken from the form. */
-async function sessionCsrf(): Promise<string | null> {
-  const r = await forward(apiBase(), 'GET', '/auth/session', await incomingNow());
-  if (r.status === 401) redirect(signInUrl({ m: 'expired' }));
-  const token = (r.body as { csrfToken?: unknown } | null)?.csrfToken;
-  return r.status === 200 && typeof token === 'string' ? token : null;
-}
-
 /** Stores the rotated session cookie the API returned. False if any cookie is malformed. */
 async function keepCookies(r: Forwarded): Promise<boolean> {
   const jar = await cookies();
@@ -52,11 +44,10 @@ function common(r: Forwarded, at: Section): AccountState {
 /** "Confirm it's you": password and code, then back to the section that asked. */
 export async function reauthenticate(_prev: AccountState, form: FormData): Promise<AccountState> {
   const next = section(field(form, 'next', 32));
-  const csrf = await sessionCsrf();
-  if (!csrf || !next) return { status: 'unavailable' };
+  if (!next) return { status: 'unavailable' };
   const r = await forward(apiBase(), 'POST', '/auth/reauthenticate', await incomingNow(), {
     body: { password: field(form, 'password', 1024), code: field(form, 'code', 16) },
-    csrfToken: csrf,
+    csrfToken: field(form, 'csrf', 64),
   });
   if (r.status === 200) {
     if (!(await keepCookies(r))) return { status: 'unavailable' };
@@ -72,11 +63,9 @@ export async function reauthenticate(_prev: AccountState, form: FormData): Promi
 export async function changePassword(_prev: AccountState, form: FormData): Promise<AccountState> {
   const password = field(form, 'newPassword', 1024);
   if (password !== field(form, 'confirmPassword', 1024)) return { status: 'mismatch' };
-  const csrf = await sessionCsrf();
-  if (!csrf) return { status: 'unavailable' };
   const r = await forward(apiBase(), 'PUT', '/owner/account/password', await incomingNow(), {
     body: { newPassword: password },
-    csrfToken: csrf,
+    csrfToken: field(form, 'csrf', 64),
   });
   if (r.status === 200) {
     if (!(await keepCookies(r))) return { status: 'unavailable' };
@@ -94,11 +83,9 @@ export async function changePassword(_prev: AccountState, form: FormData): Promi
 }
 
 /** New recovery codes come back in this response only: never in a URL, never again. */
-export async function regenerateCodes(): Promise<AccountState> {
-  const csrf = await sessionCsrf();
-  if (!csrf) return { status: 'unavailable' };
+export async function regenerateCodes(_prev: AccountState, form: FormData): Promise<AccountState> {
   const r = await forward(apiBase(), 'POST', '/owner/account/recovery-codes', await incomingNow(), {
-    csrfToken: csrf,
+    csrfToken: field(form, 'csrf', 64),
   });
   if (r.status === 201) {
     if (!(await keepCookies(r))) return { status: 'unavailable' };
@@ -111,11 +98,9 @@ export async function regenerateCodes(): Promise<AccountState> {
 }
 
 /** Starts a replacement authenticator; the old one keeps working until the new one verifies. */
-export async function startReplacement(): Promise<void> {
-  const csrf = await sessionCsrf();
-  if (!csrf) redirect(accountUrl({ action: 'authenticator', m: 'unavailable' }));
+export async function startReplacement(form: FormData): Promise<void> {
   const r = await forward(apiBase(), 'POST', '/auth/totp/enrollment', await incomingNow(), {
-    csrfToken: csrf,
+    csrfToken: field(form, 'csrf', 64),
   });
   if (r.status === 201) redirect(accountUrl({ action: 'authenticator' }));
   common(r, 'authenticator');

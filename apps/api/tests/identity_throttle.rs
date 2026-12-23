@@ -58,11 +58,16 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
         "at most 10 evaluated here: {}",
         after - before
     );
-    assert_eq!(
-        count_events(&admin, "rate_limited").await,
-        1,
-        "one event per window"
-    );
+    // One source event per window. Refusals by the account gap the failures raised record
+    // their own `scope: account` events, once per gap (security review F4).
+    let source_events = sqlx::query_scalar!(
+        r#"SELECT count(*) AS "n!" FROM security_events
+           WHERE event_type = 'rate_limited' AND details->>'scope' = 'source'"#
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert_eq!(source_events, 1, "one event per window");
 
     // Another source is still evaluated once the account gap (which the failures above raised,
     // as documented) has passed; the source block itself does not reach it.
@@ -256,4 +261,39 @@ async fn oversized_bodies_are_413_and_long_passwords_are_not_hashed(admin: PgPoo
     let after =
         api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
     assert_eq!(after, before, "nothing was hashed");
+}
+
+/// qa T091: a reservation that waited on another one's row lock re-checks against that
+/// transaction's later `next_attempt_at`. With no gap owed (≤ 4 failures) it must still go ahead;
+/// comparing against `now()` (its own, earlier, transaction start) refused correct passwords.
+#[sqlx::test(migrations = false)]
+async fn concurrent_reservations_with_no_gap_owed_all_go_ahead(admin: PgPool) {
+    use api::features::identity::owner::{self, Reservation};
+    let pool = runtime_pool(&admin).await;
+    provision(&pool, true).await;
+    // Another attempt holds the row and will commit a `next_attempt_at` later than the waiters'
+    // transaction start, as a concurrent zero-gap reservation does.
+    let mut holder = admin.begin().await.unwrap();
+    sqlx::query!("SELECT id FROM owner FOR UPDATE")
+        .fetch_one(&mut *holder)
+        .await
+        .unwrap();
+    let mut waiters = Vec::new();
+    for _ in 0..4 {
+        let pool = pool.clone();
+        waiters.push(tokio::spawn(async move { owner::reserve(&pool).await }));
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    sqlx::query!("UPDATE owner SET next_attempt_at = clock_timestamp()")
+        .execute(&mut *holder)
+        .await
+        .unwrap();
+    holder.commit().await.unwrap();
+    for w in waiters {
+        let r = w.await.unwrap().unwrap();
+        assert!(
+            matches!(r, Reservation::Go(Some(_))),
+            "a zero-gap reservation was refused"
+        );
+    }
 }

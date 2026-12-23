@@ -155,6 +155,40 @@ pub async fn validate_and_touch(
     .await
 }
 
+/// A session presented after it expired, on its first use since (FR-028 "session expired on
+/// use", security review F4). The row is removed in the same statement, so concurrent uses
+/// cannot both report it, and the event is recorded in the same transaction. Removing it only
+/// brings forward the cleanup job, which deletes it a day later anyway; events have no foreign
+/// key to sessions. Revoked sessions are not "expired" and are left alone.
+pub async fn take_expired(
+    pool: &sqlx::PgPool,
+    token_hash: &[u8; 32],
+    source: &str,
+    browser: &str,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let id = sqlx::query_scalar!(
+        r#"DELETE FROM sessions
+           WHERE token_hash = $1 AND revoked_at IS NULL
+             AND (idle_expires_at <= now() OR absolute_expires_at <= now())
+           RETURNING id"#,
+        &token_hash[..],
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(id) = id {
+        let event = super::events::Event::new(
+            super::events::EventType::SessionExpired,
+            super::events::Outcome::Info,
+        )
+        .session(id)
+        .client(source, browser);
+        super::events::record(&mut *tx, &event).await?;
+    }
+    tx.commit().await?;
+    Ok(id)
+}
+
 /// A newly issued session: the raw token goes only into the cookie.
 #[derive(Debug)]
 pub struct Issued {

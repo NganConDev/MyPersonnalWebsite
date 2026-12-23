@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT details::text AS \"d!\" FROM security_events WHERE event_type = 'rate_limited'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "d!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "802056e4515abddbd50c936f1eb8f88d317099a2e473df8e352d563dff91d11a"
+}

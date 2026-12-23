@@ -317,10 +317,21 @@ impl<R: Requirement> FromRequestParts<AppState> for Session<R> {
             sessions::cookie_name(sessions::CookieKind::Session, state.identity.secure_cookies);
         let raw = sessions::read_cookie(&parts.headers, name).ok_or(ApiError::Unauthenticated)?;
         let hash = sessions::hash_presented(raw).ok_or(ApiError::Unauthenticated)?;
-        let live = sessions::validate_and_touch(&state.pool, &hash)
+        let Some(live) = sessions::validate_and_touch(&state.pool, &hash)
             .await
             .map_err(|e| ApiError::internal("session lookup", e))?
-            .ok_or(ApiError::Unauthenticated)?;
+        else {
+            // Expired on use: recorded once (security review F4). The answer is 401 either way.
+            if let Err(e) =
+                sessions::take_expired(&state.pool, &hash, &client.source, &client.browser).await
+            {
+                tracing::error!(
+                    error = crate::core::db::error_kind(&e),
+                    "session expiry not recorded"
+                );
+            }
+            return Err(ApiError::Unauthenticated);
+        };
         if !parts.method.is_safe()
             && let Err(why) =
                 check_csrf(&parts.headers, &state.identity.site_origin, &live.csrf_hash)

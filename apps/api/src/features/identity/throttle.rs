@@ -96,6 +96,67 @@ pub async fn reserve_source(pool: &sqlx::PgPool, key: &str) -> Result<Source, sq
     })
 }
 
+/// Event caps (security review F1, F4) reuse `auth_throttle` rows under the `src:evt:` prefix,
+/// so they share its single-statement upsert and its cleanup job, and need no new table. The
+/// prefix never collides with a source key, which is `src:` followed by an address.
+const EVENT_PREFIX: &str = "src:evt:";
+
+/// The event-cap key for refusals of `kind` from the source behind `source_key`.
+pub fn event_key(kind: &str, source_key: &str) -> String {
+    let address = source_key.strip_prefix("src:").unwrap_or(source_key);
+    format!("{EVENT_PREFIX}{kind}:{address}")
+}
+
+/// The event-cap key for the account (one owner).
+pub const ACCOUNT_EVENT_KEY: &str = "src:evt:account";
+
+/// Counts one refusal for `key` in a fixed window of `window`; true only for the first in the
+/// window, so a flood of refusals writes at most one event per window. One atomic upsert:
+/// concurrent refusals cannot both be first.
+pub async fn first_in_window(
+    pool: &sqlx::PgPool,
+    key: &str,
+    window: Duration,
+) -> Result<bool, sqlx::Error> {
+    let attempts = sqlx::query_scalar!(
+        r#"INSERT INTO auth_throttle AS t (scope_key, window_start, attempts)
+           VALUES ($1, now(), 1)
+           ON CONFLICT (scope_key) DO UPDATE SET
+             window_start = CASE WHEN t.window_start <= now() - $2::interval THEN now() ELSE t.window_start END,
+             attempts = CASE WHEN t.window_start <= now() - $2::interval THEN 1
+                             ELSE LEAST(t.attempts, 2147483646) + 1 END
+           RETURNING attempts"#,
+        key,
+        micros(window),
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(attempts == 1)
+}
+
+/// Counts one refusal for `key` during the wait that ends at `until`; true only for the first
+/// refusal of that wait (each new gap or pause has a new end, so it records again).
+pub async fn first_for(
+    pool: &sqlx::PgPool,
+    key: &str,
+    until: time::OffsetDateTime,
+) -> Result<bool, sqlx::Error> {
+    let attempts = sqlx::query_scalar!(
+        r#"INSERT INTO auth_throttle AS t (scope_key, window_start, attempts)
+           VALUES ($1, $2, 1)
+           ON CONFLICT (scope_key) DO UPDATE SET
+             window_start = $2,
+             attempts = CASE WHEN t.window_start = $2 THEN LEAST(t.attempts, 2147483646) + 1
+                             ELSE 1 END
+           RETURNING attempts"#,
+        key,
+        until,
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(attempts == 1)
+}
+
 /// A completed sign-in clears its source.
 pub async fn clear_source<'e>(
     executor: impl sqlx::PgExecutor<'e>,
@@ -141,6 +202,15 @@ mod tests {
         assert_eq!(SOURCE_LIMIT, 10);
         assert_eq!(SOURCE_WINDOW, Duration::from_secs(900));
         assert_eq!(CHALLENGE_ATTEMPTS, 5);
+    }
+
+    #[test]
+    fn event_keys_fit_the_column_and_never_collide_with_a_source() {
+        let k = event_key("csrf", "src:ffff:ffff:ffff:ffff::/64");
+        assert_eq!(k, "src:evt:csrf:ffff:ffff:ffff:ffff::/64");
+        assert!(k.chars().count() <= 64);
+        assert!(event_key("csrf", "src:203.0.113.9").starts_with(EVENT_PREFIX));
+        assert!(ACCOUNT_EVENT_KEY.starts_with(EVENT_PREFIX));
     }
 
     #[test]

@@ -46,7 +46,7 @@ function Cancel({ t }: { t: Copy }) {
 }
 
 /** "Confirm it's you" (design-proposal §5.1b): inline, in place of the section's form. */
-export function ReauthPanel({ next, t }: { next: Section; t: Copy }) {
+export function ReauthPanel({ next, csrf, t }: { next: Section; csrf: string; t: Copy }) {
   const [state, action] = useActionState(reauthenticate, { status: 'idle' });
   return (
     <div className="ws-reauth">
@@ -57,6 +57,7 @@ export function ReauthPanel({ next, t }: { next: Section; t: Copy }) {
       <p className="ws-sub">{t.confirmIntro}</p>
       <Problem state={state} t={t} />
       <form className="ws-form" action={action}>
+        <input type="hidden" name="csrf" value={csrf} />
         <input type="hidden" name="next" value={next} />
         <PasswordField
           id="password"
@@ -84,13 +85,14 @@ const POLICY: Record<string, keyof Copy> = {
 };
 
 /** New password and its confirmation; the failed rule is announced inline. */
-export function PasswordForm({ t }: { t: Copy }) {
+export function PasswordForm({ csrf, t }: { csrf: string; t: Copy }) {
   const [state, action] = useActionState(changePassword, { status: 'idle' });
   const policy = state.status === 'policy' ? state.violations : [];
   return (
     <>
       <Problem state={state} t={t} />
       <form className="ws-form" action={action}>
+        <input type="hidden" name="csrf" value={csrf} />
         <PasswordField
           id="newPassword"
           label={t.newPassword}
@@ -135,7 +137,7 @@ export function PasswordForm({ t }: { t: Copy }) {
 }
 
 /** Generate new codes; they are shown once, here, from the action's response. */
-export function CodesForm({ t }: { t: Copy }) {
+export function CodesForm({ csrf, t }: { csrf: string; t: Copy }) {
   const [state, action] = useActionState(regenerateCodes, { status: 'idle' });
   if (state.status === 'codes') {
     const text = state.codes.join('\n') + '\n';
@@ -177,6 +179,7 @@ export function CodesForm({ t }: { t: Copy }) {
       <p className="ws-sub">{t.generateIntro}</p>
       <Problem state={state} t={t} />
       <form className="ws-form" action={action}>
+        <input type="hidden" name="csrf" value={csrf} />
         <div className="ws-row">
           <SubmitButton
             label={t.generateCodes}

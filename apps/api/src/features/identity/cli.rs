@@ -74,8 +74,13 @@ pub enum PasswordSourceError {
 /// hidden prompt asked twice. One trailing newline is trimmed.
 pub fn read_password(file: Option<&str>) -> Result<String, PasswordSourceError> {
     let raw = if let Some(path) = file {
-        check_file_mode(Path::new(path))?;
-        std::fs::read_to_string(path).map_err(|_| PasswordSourceError::FileRead)?
+        let mut file = open_password_file(Path::new(path))?;
+        let mut s = String::new();
+        (&mut file)
+            .take(64 * 1024)
+            .read_to_string(&mut s)
+            .map_err(|_| PasswordSourceError::FileRead)?;
+        s
     } else if !std::io::stdin().is_terminal() {
         let mut s = String::new();
         std::io::stdin()
@@ -104,18 +109,31 @@ pub fn read_password(file: Option<&str>) -> Result<String, PasswordSourceError> 
     Ok(trimmed)
 }
 
+/// Opens the password file once and checks the opened handle, so the file checked is the file
+/// read (security review F10: no window to swap it between a check and a read). `O_NOFOLLOW`
+/// refuses a symlink as the last component; `O_NONBLOCK` keeps a FIFO from blocking the open
+/// before the type check refuses it.
 #[cfg(unix)]
-fn check_file_mode(path: &Path) -> Result<(), PasswordSourceError> {
-    use std::os::unix::fs::PermissionsExt;
-    let meta = std::fs::symlink_metadata(path).map_err(|_| PasswordSourceError::FileRead)?;
+pub fn open_password_file(path: &Path) -> Result<std::fs::File, PasswordSourceError> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|e| match e.raw_os_error() {
+            // A symlink: Linux reports ELOOP, macOS and the BSDs ELOOP or EMLINK.
+            Some(libc::ELOOP) | Some(libc::EMLINK) => PasswordSourceError::FileMode,
+            _ => PasswordSourceError::FileRead,
+        })?;
+    let meta = file.metadata().map_err(|_| PasswordSourceError::FileRead)?;
     if !meta.file_type().is_file() || meta.permissions().mode() & 0o077 != 0 {
         return Err(PasswordSourceError::FileMode);
     }
-    Ok(())
+    Ok(file)
 }
 
 #[cfg(not(unix))]
-fn check_file_mode(_: &Path) -> Result<(), PasswordSourceError> {
+pub fn open_password_file(_: &Path) -> Result<std::fs::File, PasswordSourceError> {
     Err(PasswordSourceError::FileMode)
 }
 
@@ -369,6 +387,49 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| (*x).to_owned()).collect()
+    }
+
+    /// Security review F10: the checks apply to the opened handle, and what is read is what was
+    /// checked, even if the path is swapped for a symlink afterwards.
+    #[cfg(unix)]
+    #[test]
+    fn the_password_file_is_checked_and_read_through_one_handle() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("nnk-f10-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("pw");
+        let other = dir.join("other");
+        std::fs::write(&path, "checked-password\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::fs::write(&other, "attacker-choice\n").unwrap();
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o600)).unwrap();
+
+        let mut file = open_password_file(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(&other, &path).unwrap();
+        let mut read = String::new();
+        file.read_to_string(&mut read).unwrap();
+        assert_eq!(read, "checked-password\n");
+
+        // A symlink is refused, even to a 0600 file; so are loose modes and directories.
+        assert!(matches!(
+            open_password_file(&path),
+            Err(PasswordSourceError::FileMode)
+        ));
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o640)).unwrap();
+        assert!(matches!(
+            open_password_file(&other),
+            Err(PasswordSourceError::FileMode)
+        ));
+        assert!(matches!(
+            open_password_file(&dir),
+            Err(PasswordSourceError::FileMode)
+        ));
+        assert!(matches!(
+            read_password(Some(path.to_str().unwrap())),
+            Err(PasswordSourceError::FileMode)
+        ));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

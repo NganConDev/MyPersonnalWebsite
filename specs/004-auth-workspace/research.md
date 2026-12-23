@@ -173,6 +173,10 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
   controls many addresses can keep the account gap at its cap (60 s per attempt) or trip the ceiling
   (a 15-minute pause). The owner then has to wait, or the operator clears the account throttle. The
   design bounds this denial of service; it does not eliminate it.
+  While no gap is owed (≤ 4 failures), concurrent attempts all go ahead (D-091-1 fix, 0061b9d), so
+  after a success or 24 h without failures a burst of parallel guesses is possible before the gap
+  starts. The hasher (2 slots), the per-source limit (10 per 15 min) and the second factor bound it
+  to roughly ten extra guesses per reset.
 - **Resources** (refinement 2):
   - No database connection is held during hashing or waiting. The order is: reserve (a short
     statement, connection returned), hash in `spawn_blocking`, then record the result (a short

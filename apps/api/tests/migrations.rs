@@ -108,3 +108,24 @@ async fn unreachable_database_gives_up_after_the_deadline() {
         "no credential in the message: {err}"
     );
 }
+
+/// 005 database verification: the owner foreign keys are indexed.
+#[sqlx::test(migrations = false)]
+async fn owner_foreign_keys_are_indexed(pool: sqlx::PgPool) {
+    common::roles::migrated(&pool).await;
+    for (table, index) in [
+        ("sessions", "sessions_owner_id_idx"),
+        ("recovery_codes", "recovery_codes_owner_id_idx"),
+    ] {
+        let def = sqlx::query_scalar!(
+            "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1 AND indexname = $2",
+            table,
+            index
+        )
+        .fetch_optional(&pool)
+        .await
+        .unwrap();
+        let def = def.flatten().unwrap_or_default();
+        assert!(def.contains("(owner_id)"), "{table}: {def:?}");
+    }
+}

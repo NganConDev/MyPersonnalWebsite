@@ -254,9 +254,11 @@ impl Config {
                 missing.push("TOTP_KEY_ID");
                 None
             }
-            Some(v) if v.len() <= 64 && v.bytes().all(|b| b.is_ascii_graphic()) => Some(v),
+            // The column allows 1-32 characters (`owner_totp.key_id`, security review F8): a
+            // longer id would start the API and then fail every enrollment.
+            Some(v) if v.len() <= 32 && v.bytes().all(|b| b.is_ascii_graphic()) => Some(v),
             Some(_) => {
-                invalid.push(("TOTP_KEY_ID", "at most 64 printable characters"));
+                invalid.push(("TOTP_KEY_ID", "at most 32 printable characters"));
                 None
             }
         };
@@ -267,6 +269,12 @@ impl Config {
                 None
             }
             None => Some("http://localhost:8080".to_owned()),
+            // Production needs https (security review F15), except a loopback host, which
+            // `make prod-up` may still carry from a development `.env`.
+            Some(v) if production && is_origin(v) && !is_secure_or_loopback(v) => {
+                invalid.push(("SITE_ORIGIN", "an https:// origin in production"));
+                None
+            }
             Some(v) if is_origin(v) => Some(v.to_owned()),
             Some(_) => {
                 invalid.push((
@@ -390,6 +398,21 @@ fn is_origin(v: &str) -> bool {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"-.:[]".contains(&b))
     })
+}
+
+/// `https://…`, or `http://` to a loopback host (`localhost`, `127.0.0.1`, `[::1]`).
+fn is_secure_or_loopback(origin: &str) -> bool {
+    if origin.starts_with("https://") {
+        return true;
+    }
+    let Some(authority) = origin.strip_prefix("http://") else {
+        return false;
+    };
+    let host = match authority.strip_prefix('[') {
+        Some(rest) => rest.split(']').next().unwrap_or(""),
+        None => authority.split(':').next().unwrap_or(""),
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
 }
 
 #[cfg(test)]
@@ -539,6 +562,54 @@ mod tests {
         let long = "k".repeat(65);
         let err = Config::from_map(&base(&[("TOTP_KEY_ID", &long)])).unwrap_err();
         assert!(err.invalid.iter().any(|(k, _)| *k == "TOTP_KEY_ID"));
+    }
+
+    // Security review F8: the same limit as `owner_totp.key_id` (1-32 characters).
+    #[test]
+    fn totp_key_id_fits_the_database_column() {
+        let max = "k".repeat(32);
+        let cfg = Config::from_map(&base(&[("TOTP_KEY_ID", &max)])).unwrap();
+        assert_eq!(cfg.totp_key.id(), max);
+        let over = "k".repeat(33);
+        let err = Config::from_map(&base(&[("TOTP_KEY_ID", &over)])).unwrap_err();
+        assert!(err.invalid.iter().any(|(k, _)| *k == "TOTP_KEY_ID"));
+        let err = Config::from_map(&base(&[("TOTP_KEY_ID", "has space")])).unwrap_err();
+        assert!(err.invalid.iter().any(|(k, _)| *k == "TOTP_KEY_ID"));
+    }
+
+    // Security review F15: production refuses a plain-http public origin at startup.
+    #[test]
+    fn production_requires_an_https_origin_except_loopback() {
+        let prod = |origin: &str| {
+            Config::from_map(&base(&[
+                ("APP_ENV", "production"),
+                ("SITE_ORIGIN", origin),
+                ("TRUSTED_PROXY_CIDRS", "172.31.240.0/24"),
+                ("RETENTION_DATABASE_URL", URL),
+            ]))
+        };
+        for bad in [
+            "http://example.test",
+            "http://example.test:8080",
+            "http://10.0.0.5",
+        ] {
+            let err = prod(bad).unwrap_err();
+            assert!(
+                err.invalid.iter().any(|(k, _)| *k == "SITE_ORIGIN"),
+                "{bad}"
+            );
+        }
+        for ok in [
+            "https://example.test",
+            "https://localhost:8443",
+            "http://localhost:8080",
+            "http://127.0.0.1:8080",
+            "http://[::1]:8080",
+        ] {
+            assert!(prod(ok).is_ok(), "{ok}");
+        }
+        // Development keeps accepting http.
+        assert!(Config::from_map(&base(&[("SITE_ORIGIN", "http://example.test")])).is_ok());
     }
 
     #[test]

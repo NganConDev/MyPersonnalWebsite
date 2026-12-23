@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 
 export const USERNAME = 'e2e.owner';
-export const PASSWORD = 'harbor-quartz-meadow-77';
+export const PASSWORD = 'harbor-quartz-meadow-77'; // gitleaks:allow (e2e test owner)
 export const enabled = process.env.E2E_OWNER_RESET === '1';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -128,4 +128,37 @@ export function addEvents(n: number): void {
     `INSERT INTO security_events (event_type, outcome)
      SELECT 'throttle_cleared', 'info' FROM generate_series(1, ${Math.trunc(n)});`,
   );
+}
+
+/**
+ * Test-only, for the visual references (T087): moves the dates shown as text (security events,
+ * account dates) to exactly three days back, keeping the events' order, so "3 days ago" holds
+ * for 12 hours after setup (the label rounds to the nearest day). Session times are left alone: they are shown only in masked <time> elements.
+ */
+export function pinTimes(): void {
+  sql(`
+    CREATE TEMP TABLE pin AS SELECT now() - interval '3 days' AS at;
+    UPDATE security_events SET occurred_at = (SELECT at FROM pin)
+      + (occurred_at - (SELECT min(occurred_at) FROM security_events));
+    UPDATE owner SET created_at = (SELECT at FROM pin), password_changed_at = (SELECT at FROM pin);
+    UPDATE owner_totp SET created_at = (SELECT at FROM pin),
+      verified_at = CASE WHEN verified_at IS NULL THEN NULL ELSE (SELECT at FROM pin) END;
+    UPDATE recovery_codes SET created_at = (SELECT at FROM pin);
+  `);
+}
+
+/** Test-only, for the R16 workload (T091): `sessions` extra live sessions and `events` events. */
+export function seedWorkload(sessions: number, events: number): void {
+  sql(`
+    INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at, idle_expires_at,
+                          absolute_expires_at, browser, source, owner_id)
+    SELECT gen_random_uuid(), sha256(gen_random_uuid()::text::bytea),
+           sha256(gen_random_uuid()::text::bytea), 'full', now(), now(),
+           now() + interval '1 hour', now() + interval '12 hours', 'Seeded', '192.0.2.' || g,
+           (SELECT id FROM owner)
+    FROM generate_series(1, ${Math.trunc(sessions)}) g;
+    INSERT INTO security_events (event_type, outcome, occurred_at)
+    SELECT 'throttle_cleared', 'info', now() - g * interval '1 second'
+    FROM generate_series(1, ${Math.trunc(events)}) g;
+  `);
 }

@@ -43,8 +43,8 @@ export function AuthLayout({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="ws-mark"
-            src="/brand/mark-28.png"
-            srcSet="/brand/mark-56.png 2x, /brand/mark-84.png 3x"
+            src="/brand/mark-32.png"
+            srcSet="/brand/mark-64.png 2x, /brand/mark-96.png 3x"
             width={79}
             height={32}
             alt=""

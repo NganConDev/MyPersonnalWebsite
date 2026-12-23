@@ -789,6 +789,87 @@ html:has(.ws-bottombar) {
   text-align: center;
 }
 
+/* Rail groups (C1): a 13px caption; collapsed rails show a Rule instead. */
+.ds .ws-navgroup {
+  display: grid;
+  gap: 2px;
+}
+.ds .ws-navgroup + .ws-navgroup {
+  margin-top: 0.5rem;
+}
+.ds .ws-navcaption {
+  padding: 0.5rem 0.75rem 0.25rem;
+  color: var(--ds-muted);
+  font: 600 0.8125rem/1.2 var(--ds-sans);
+}
+
+/* Phone bottom bar (C2): Overview · Portfolio · Media · More. */
+.ds .ws-bottombar .ws-navlist > li {
+  display: grid;
+}
+.ds .ws-more > summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 3.5rem;
+  padding: 0.25rem;
+  border-radius: var(--ws-r-ctl);
+  color: var(--ds-muted);
+  font: 500 0.75rem/1 var(--ds-sans);
+  list-style: none;
+  cursor: pointer;
+}
+.ds .ws-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ds .ws-more > summary:hover,
+.ds .ws-more[open] > summary {
+  background: var(--ws-sunken);
+  color: var(--ds-text);
+}
+.ds .ws-more > summary[aria-current='page'] {
+  color: var(--ds-accent);
+}
+.ds .ws-morepanel {
+  position: fixed;
+  inset: auto 0 3.5rem 0;
+  z-index: 15;
+  display: grid;
+  gap: 0.5rem;
+  max-height: calc(100dvh - 7rem);
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--ws-chrome);
+  border-top: 1px solid var(--ds-rule);
+  box-shadow: var(--ws-overlay);
+}
+.ds .ws-morepanel .ws-navlist {
+  grid-auto-flow: row;
+}
+.ds .ws-morepanel .ws-navlist a {
+  flex-direction: row;
+  min-height: var(--ws-ctl);
+  font-size: 0.90625rem;
+  text-align: start;
+}
+.ds .ws-morepanel .ws-prefs {
+  padding-block: 0.5rem;
+  border-block: 1px solid var(--ds-rule);
+}
+/* One way in on phones: the bar's More replaces the header menu button, except on editors,
+   where the action bar replaces the bottom bar so two sticky bars never stack (§4). */
+.ds .ws-app:has(.ws-bottombar):not(:has(.adm-actionbar)) .ws-sheet {
+  display: none;
+}
+.ds .ws-app:has(.adm-actionbar) .ws-bottombar {
+  display: none;
+}
+html:has(.adm-actionbar) {
+  scroll-padding-block-end: 0;
+}
+
 /* Content */
 .ds .ws-main {
   width: 100%;
@@ -967,6 +1048,12 @@ html:has(.ws-bottombar) {
     width: 4.5rem;
     align-items: center;
   }
+  .ds .ws-app[data-sidebar='collapsed'] .ws-navcaption {
+    height: 0;
+    margin: 0.5rem 0.5rem 0;
+    padding: 0;
+    border-top: 1px solid var(--ds-rule);
+  }
   .ds .ws-app[data-sidebar='collapsed'] .ws-collapsible {
     position: absolute;
     width: 1px;
@@ -996,6 +1083,12 @@ html:has(.ws-bottombar) {
 }
 /* Tablet with no stored choice: start as the rail. */
 @media (min-width: 48rem) and (max-width: 63.99rem) {
+  .ds .ws-app[data-sidebar='auto'] .ws-navcaption {
+    height: 0;
+    margin: 0.5rem 0.5rem 0;
+    padding: 0;
+    border-top: 1px solid var(--ds-rule);
+  }
   .ds .ws-app[data-sidebar='auto'] .ws-sidebar {
     width: 4.5rem;
     align-items: center;

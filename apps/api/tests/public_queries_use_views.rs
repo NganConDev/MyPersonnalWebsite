@@ -194,6 +194,34 @@ fn it_flags_base_tables_in_every_table_position() {
     }
 }
 
+/// The join views added beyond the data-model list are views, not base tables (migration
+/// 20261224090400): naming them is allowed, naming the tables behind them is not.
+#[test]
+fn it_treats_the_join_views_as_views() {
+    for view in [
+        "public_skills",
+        "public_experience_skills",
+        "public_project_skills",
+        "public_experience_projects",
+    ] {
+        for kw in ["FROM", "JOIN"] {
+            let sql = format!("SELECT * FROM public_projects p {kw} {view} v ON v.x = p.id");
+            assert!(violations(&sql).is_empty(), "{view} wrongly flagged: {sql}");
+        }
+    }
+    for table in [
+        "skills",
+        "experience_skills",
+        "project_skills",
+        "experience_projects",
+    ] {
+        assert!(
+            !violations(&format!("SELECT * FROM {table}")).is_empty(),
+            "{table} must stay a flagged base table"
+        );
+    }
+}
+
 #[test]
 fn it_accepts_views_comments_and_unrelated_words() {
     for ok in [

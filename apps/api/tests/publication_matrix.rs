@@ -98,18 +98,20 @@ async fn seed(admin: &PgPool, entity: &str, state: &str, vis: &str) -> Uuid {
     // Column lists follow data-model.md; reconcile with the real migrations (T010) if they differ.
     let sql = match entity {
         "experiences" => {
-            r#"INSERT INTO experiences (id, organization, title_en, title_vi, kind, start_month,
+            r#"INSERT INTO experiences (id, organization_en, organization_vi, title_en, title_vi,
+                 kind, start_month,
                  location_en, location_vi, remote, contributions_en, contributions_vi, position,
                  state, visibility, scheduled_at, published_at)
-               VALUES ($1, $2, $2, $2, 'full-time', '2024-01-01', 'x', 'x', false,
+               VALUES ($1, $2, $2, $2, $2, 'full-time', '2024-01-01', 'x', 'x', false,
                        ARRAY[$2], ARRAY[$2], 1, $3::publish_state, $4::publish_visibility,
                        $5::timestamptz, $6::timestamptz)"#
         }
         "education" => {
-            r#"INSERT INTO education (id, institution, qualification_en, qualification_vi,
+            r#"INSERT INTO education (id, institution_en, institution_vi, qualification_en,
+                 qualification_vi,
                  field_en, field_vi, start_month, position,
                  state, visibility, scheduled_at, published_at)
-               VALUES ($1, $2, $2, $2, 'x', 'x', '2020-01-01', 1, $3::publish_state,
+               VALUES ($1, $2, $2, $2, $2, 'x', 'x', '2020-01-01', 1, $3::publish_state,
                        $4::publish_visibility, $5::timestamptz, $6::timestamptz)"#
         }
         "skill_groups" => {
@@ -148,15 +150,15 @@ async fn seed(admin: &PgPool, entity: &str, state: &str, vis: &str) -> Uuid {
     id
 }
 
-/// The singletons (`id = 1`): one row, replaced per (state, visibility).
+/// The singletons (`id = 1`, state draft|published only): one row, replaced per case.
 async fn seed_singleton(admin: &PgPool, entity: &str, state: &str, vis: &str) {
     let sql = match entity {
         "profile" => {
-            r#"INSERT INTO profile (id, name, role_en, role_vi, positioning_en, positioning_vi,
+            r#"INSERT INTO profile (id, name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
                  bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en, location_vi,
                  availability_en, availability_vi, name_confirmed,
                  state, visibility, scheduled_at, published_at)
-               VALUES (1, $1, $1, $1, $1, $1, $1, $1, ARRAY[$1], ARRAY[$1], 'x', 'x', 'x', 'x',
+               VALUES (1, $1, $1, $1, $1, $1, $1, $1, $1, ARRAY[$1], ARRAY[$1], 'x', 'x', 'x', 'x',
                        true, $2::publish_state, $3::publish_visibility,
                        $4::timestamptz, $5::timestamptz)"#
         }
@@ -246,8 +248,9 @@ async fn only_published_public_rows_reach_the_public_portfolio(admin: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn singletons_appear_only_when_published_and_public(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
+    // Singletons allow only draft and published (CHECK state IN ('draft','published')).
     for entity in ["profile", "contact_channel"] {
-        for s in STATES {
+        for s in ["draft", "published"] {
             for v in VISIBILITIES {
                 sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {entity}")))
                     .execute(&admin)
@@ -448,4 +451,111 @@ async fn public_routes_accept_get_only(admin: PgPool) {
             );
         }
     }
+}
+
+/// Child rows are visible only through a public parent: the join views and `public_skills` /
+/// `public_project_links` (migration 20261224090400) hide children of draft or private parents.
+#[ignore = "needs 005 migrations + public API (T010, T011, T035)"]
+#[sqlx::test(migrations = false)]
+async fn child_views_follow_their_parents_visibility(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let mut cases = Vec::new(); // (marker, public?)
+    for s in STATES {
+        for v in VISIBILITIES {
+            let group = seed(&admin, "skill_groups", s, v).await;
+            let project = seed(&admin, "projects", s, v).await;
+            let exp = seed(&admin, "experiences", s, v).await;
+            let m = marker("children", s, v);
+            let skill = Uuid::new_v4();
+            sqlx::query("INSERT INTO skills (id, group_id, name) VALUES ($1, $2, $3)")
+                .bind(skill)
+                .bind(group)
+                .bind(&m)
+                .execute(&admin)
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO project_links (id, project_id, url, label_en, label_vi, verified)
+                 VALUES (gen_random_uuid(), $1, $2, $3, $3, true)",
+            )
+            .bind(project)
+            .bind(format!("https://example.com/{m}"))
+            .bind(&m)
+            .execute(&admin)
+            .await
+            .unwrap();
+            for (q, x, y) in [
+                ("INSERT INTO experience_skills VALUES ($1, $2)", exp, skill),
+                ("INSERT INTO project_skills VALUES ($1, $2)", project, skill),
+                (
+                    "INSERT INTO experience_projects VALUES ($1, $2)",
+                    exp,
+                    project,
+                ),
+            ] {
+                sqlx::query(q)
+                    .bind(x)
+                    .bind(y)
+                    .execute(&admin)
+                    .await
+                    .unwrap();
+            }
+            cases.push((m, skill, is_public(s, v)));
+        }
+    }
+    // Unverified link on a public project stays hidden too.
+    let public_project: Uuid = sqlx::query_scalar(
+        "SELECT id FROM projects WHERE state = 'published' AND visibility = 'public'",
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO project_links (id, project_id, url, label_en, label_vi, verified)
+         VALUES (gen_random_uuid(), $1, 'https://example.com/unverified', 'UNVERIFIED', 'UNVERIFIED', false)",
+    )
+    .bind(public_project)
+    .execute(&admin)
+    .await
+    .unwrap();
+
+    let skills: Vec<String> = sqlx::query_scalar("SELECT name FROM public_skills")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    let links: Vec<String> = sqlx::query_scalar("SELECT label_en FROM public_project_links")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    for (m, _, public) in &cases {
+        assert_eq!(skills.contains(m), *public, "public_skills {m}: {skills:?}");
+        assert_eq!(
+            links.contains(m),
+            *public,
+            "public_project_links {m}: {links:?}"
+        );
+    }
+    assert!(
+        !links.iter().any(|l| l == "UNVERIFIED"),
+        "unverified link leaked"
+    );
+
+    let public_skill_ids: Vec<Uuid> = cases.iter().filter(|c| c.2).map(|c| c.1).collect();
+    for view in ["public_experience_skills", "public_project_skills"] {
+        let ids: Vec<Uuid> =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT skill_id FROM {view}")))
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        // Only the fully public chain (public parent and public skill group) survives.
+        assert_eq!(ids, public_skill_ids, "{view}");
+    }
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM public_experience_projects")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        n, 1,
+        "only (public experience, public project) pairs are visible"
+    );
 }

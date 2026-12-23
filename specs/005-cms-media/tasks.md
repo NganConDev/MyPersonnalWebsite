@@ -78,7 +78,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T018 [US3] [BE] Test then Impl `media/ingest.rs`: streamed 10 MB cap, header-only
   dimension check, decode limits, re-encode (metadata gone), WebP variants 320–1,920 never
   upscaled; PDF Info/Metadata removal, refuse encrypted/JS PDFs (R7, FR-016, FR-017, SC-003).
-- [ ] T019 [US3] [BE] Impl `media/store.rs` (`MediaStore` + `DiskStore`, tmp → rename after
+- [x] T019 [US3] [BE] Impl `media/store.rs` (`MediaStore` + `DiskStore`, tmp → rename after
   commit) and `media/sweep.rs` (hourly); tests for interrupted upload leaving nothing (FR-023).
 - [ ] T020 [US3] [BE] Owner media API `media/routes.rs` (contract § Owner media rows): list
   (keyset R15), upload (throttle R12, events), get with `usedBy`, metadata PUT, replace (keeps
@@ -86,7 +86,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   reservation and at most once per session per window when throttled (004 review F1); timeout
   and error responses keep `Cache-Control: no-store` (F14). Integration tests incl. 401/403
   **(neg)** (FR-027, FR-029, FR-030).
-- [ ] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
+- [x] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
   hash match, R8 headers chosen per disposition (a header-set function keyed by inline/attachment so
   007 can add its inline PDF view route), `X-Robots-Tag: noindex` on `/files/*`; integration tests assert every header and 404 for non-public **(neg)**
   (FR-018, FR-019).

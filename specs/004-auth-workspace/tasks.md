@@ -537,7 +537,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   Done with the 2026-12-23 refinement (W1–W8); re-check it against the shipped pages at T092.
 - [X] T090 [P] Add an operator runbook to `README.md`: provisioning, reset modes and `--throttle`,
   key backup, restore and loss (R18), and the old-volume upgrade.
-- [ ] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
+- [X] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
   endpoints) and record it in `specs/004-auth-workspace/acceptance.md`.
 - [ ] T092 Run `make check` and `make e2e` in full, and record the commands and their output in
   `specs/004-auth-workspace/acceptance.md`.

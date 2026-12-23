@@ -4,8 +4,8 @@ Results recorded by the agent. The owner-gated items (G001–G005) are not recor
 
 ## T091 Performance: p95 under the R16 workload
 
-**Result: every p95 is within its target. One defect is open (D-091-1, below). It made 2 of 4
-runs fail before the Argon2 measurements finished, so T091 must be re-run after the fix.**
+**Result: pass. Every p95 is within its target in two consecutive runs on the merged tree
+(628235b). The defect found during measurement (D-091-1, below) is fixed.**
 
 ### Method
 
@@ -30,11 +30,12 @@ runs fail before the Argon2 measurements finished, so T091 must be re-run after 
 ### Environment
 
 - Host: Intel Core i5-1038NG7 (4 cores, 8 threads), 16 GB RAM, macOS 13. Docker VM: 6 CPUs, 3.8 GiB.
-  Other Compose stacks (personal002, platform, t177) were running. Load average was about 10–13
-  during the run.
-- Stack: Compose project `personal004t`, images `platform-api:ui004` (sha256:5da72789a4d3) and
-  `platform-web:ui004`, `postgres:18.7-bookworm`. The images are built from feat/004-auth-workspace
-  at 77a755c (0ab4012 changes only the web brand mark). The `api` runs in development mode.
+  Other Compose stacks (personal002, platform, t177) were running. Load average was about 10–12
+  during the runs.
+- Stack: Compose project `personal004t`, images `platform-api:ui004` (sha256:cafe3bd72fa2) and
+  `platform-web:ui004` (sha256:02c80028e7d1), built from feat/004-auth-workspace at 628235b
+  (security fixes and the D-091-1 fix merged), `postgres:18.7-bookworm`. The `api` runs in
+  development mode.
 - Argon2id parameters are the production values (`password.rs`: m = 19 MiB, t = 2, p = 1).
 - Command, from `e2e/`, with the personal004t variables exported
   (`COMPOSE_PROJECT_NAME=personal004t HTTP_PORT=8082 SITE_ADDRESS=http://localhost:8082
@@ -45,32 +46,35 @@ runs fail before the Argon2 measurements finished, so T091 must be re-run after 
     pnpm exec playwright test workspace-perf
   ```
 
-### Numbers (2026-12-23 21:44 UTC, `1 passed (2.8m)`; ms)
+### Numbers (2026-12-23, run A 22:00 UTC `1 passed (2.7m)`, run B 22:03 UTC `1 passed (3.0m)`; ms)
 
-| Endpoint | Concurrency | n | p50 | p95 | max | Target (p95) |
+| Endpoint | Concurrency | n | p50 (A / B) | p95 (A / B) | max (A / B) | Target (p95) |
 | --- | --- | --- | --- | --- | --- | --- |
-| GET /auth/session | 1 | 500 | 5.4 | 8.6 | 59.8 | < 200 |
-| GET /owner/account | 1 | 300 | 5.8 | 8.4 | 44.5 | < 200 |
-| GET /owner/sessions | 1 | 300 | 5.6 | 9.0 | 18.1 | < 200 |
-| GET /owner/security-events (newest page) | 1 | 300 | 6.3 | 10.0 | 15.3 | < 200 |
-| GET /owner/security-events (20,000 deep) | 1 | 300 | 7.1 | 11.3 | 220.9 | < 200 |
-| GET /auth/session | 5 | 500 | 8.9 | 13.6 | 17.5 | < 200 |
-| GET /owner/account | 5 | 300 | 8.5 | 13.0 | 39.3 | < 200 |
-| GET /owner/sessions | 5 | 300 | 9.9 | 13.7 | 35.0 | < 200 |
-| GET /owner/security-events (newest page) | 5 | 300 | 12.1 | 21.7 | 31.2 | < 200 |
-| GET /owner/security-events (20,000 deep) | 5 | 300 | 11.2 | 15.7 | 22.3 | < 200 |
-| POST /auth/sign-in (Argon2) | 5 | 60 | 107.1 | 573.0 | 943.1 | < 800 |
-| POST /auth/reauthenticate (Argon2 + TOTP) | 1 | 6 | 118.2 | 183.4 | 183.4 | < 800 |
+| GET /auth/session | 1 | 500 | 6.4 / 6.1 | 9.6 / 13.1 | 17.5 / 34.2 | < 200 |
+| GET /owner/account | 1 | 300 | 7.3 / 5.9 | 10.5 / 8.5 | 27.7 / 15.6 | < 200 |
+| GET /owner/sessions | 1 | 300 | 8.0 / 6.5 | 11.8 / 10.2 | 17.0 / 140.9 | < 200 |
+| GET /owner/security-events (newest page) | 1 | 300 | 9.7 / 6.1 | 18.3 / 8.3 | 36.9 / 14.7 | < 200 |
+| GET /owner/security-events (20,000 deep) | 1 | 300 | 8.7 / 5.8 | 21.4 / 8.8 | 42.8 / 27.6 | < 200 |
+| GET /auth/session | 5 | 500 | 10.5 / 8.0 | 19.8 / 12.1 | 28.9 / 18.9 | < 200 |
+| GET /owner/account | 5 | 300 | 10.9 / 8.1 | 16.5 / 11.6 | 22.5 / 20.1 | < 200 |
+| GET /owner/sessions | 5 | 300 | 11.6 / 9.7 | 18.1 / 14.7 | 59.8 / 23.8 | < 200 |
+| GET /owner/security-events (newest page) | 5 | 300 | 11.9 / 10.3 | 20.3 / 15.8 | 43.3 / 23.1 | < 200 |
+| GET /owner/security-events (20,000 deep) | 5 | 300 | 13.2 / 9.1 | 22.1 / 14.9 | 40.5 / 28.0 | < 200 |
+| POST /auth/sign-in (Argon2) | 5 | 60 | 82.1 / 73.7 | 176.6 / 131.5 | 199.2 / 151.4 | < 800 |
+| POST /auth/reauthenticate (Argon2 + TOTP) | 1 | 6 | 84.8 / 58.1 | 141.4 / 60.3 | 141.4 / 60.3 | < 800 |
 
 Notes:
 
-- At 5 concurrent requests the password-step p95 (573 ms) includes queueing behind the Argon2
-  semaphore. The single max of 943 ms is one sample in 60, on a loaded host.
+- No 429 and no failed request in either run. Every sample had the expected status.
+- At 5 concurrent requests the password-step times include queueing behind the Argon2 semaphore.
 - The reauthentication sample is small (6), because a TOTP step cannot be reused.
 - The recovery-code sign-in was not measured separately. It uses the same Argon2 verify behind
   the same semaphore as the password step.
+- The earlier measurement on the pre-fix image (77a755c, 21:44 UTC) was also within target. It
+  gave a sign-in p95 of 573 ms at c5, and its reads ranged 8.4–21.7 ms. It is superseded by the
+  runs above.
 
-### Open defect D-091-1: concurrent valid sign-ins can be refused with 429
+### Defect D-091-1 (fixed): concurrent valid sign-ins could be refused with 429
 
 - **Seen:** runs 2 and 3 of 4 failed in the first Argon2 batch with `429 rate-limited`,
   `Retry-After: 1`. The password was correct, `owner.failed_attempts = 0`, `ceiling_until` was
@@ -83,6 +87,6 @@ Notes:
   Postgres, `now()` is each transaction's start time. A transaction that started first but
   waited for the row lock compares against the later timestamp, finds no row and returns
   `Wait` (at least 1 s).
-- **Status:** reported to the orchestrator for a backend fix with a regression test. The spec
-  is not weakened: no lower concurrency, and no retry on 429. After the fix, re-run this section
-  and replace the numbers.
+- **Status:** fixed in 0061b9d (`reserve()` compares with `clock_timestamp()`, with a
+  deterministic regression test), merged in 5612064. Both runs above had no 429. The spec was
+  not weakened: no lower concurrency, and no retry on 429.

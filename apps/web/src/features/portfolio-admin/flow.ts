@@ -1,0 +1,198 @@
+/**
+ * What a form post does, as plain data: which transitions follow a save (`planSteps`), the
+ * request paths, and the notices and redirects the answers lead to. Pure, so it is unit-tested;
+ * `actions.ts` only performs the plan.
+ */
+import { resolveIntent } from '../admin/publish.ts';
+import type { ItemState, Visibility } from '../admin/status.ts';
+import { safeReturnPath } from '../admin/table.ts';
+import { parseUsedBy } from './problems.ts';
+import { LIST_TYPES, PORTFOLIO, type Kind, type ListKind, type SingletonKind } from './types.ts';
+import type { FieldProblem, UsedBy } from './wire.ts';
+import type { Values } from './forms.ts';
+
+export const isSingleton = (k: Kind): k is SingletonKind => k === 'profile' || k === 'contact';
+
+export type Op =
+  'publish' | 'unpublish' | 'schedule' | 'cancel-schedule' | 'archive' | 'restore' | 'visibility';
+
+/** `/owner/...` path of a transition; singletons have no id. `id` is already validated. */
+export function opPath(kind: Kind | 'resumes', id: string, op: Op): string {
+  if (kind === 'profile' || kind === 'contact') return `/owner/${kind}/${op}`;
+  const api = kind === 'resumes' ? 'resumes' : LIST_TYPES[kind].api;
+  return `/owner/${api}/${id}/${op}`;
+}
+
+export function itemPath(kind: Kind, id: string): string {
+  return isSingleton(kind) ? `/owner/${kind}` : `/owner/${LIST_TYPES[kind].api}/${id}`;
+}
+
+export const collectionPath = (kind: ListKind) => `/owner/${LIST_TYPES[kind].api}`;
+
+export type Step =
+  | { op: 'publish'; visibility: Visibility; alsoPublishMedia: boolean }
+  | { op: 'schedule'; at: string; visibility: Visibility; alsoPublishMedia: boolean }
+  | { op: 'cancel-schedule' }
+  | { op: 'restore' }
+  | { op: 'visibility'; visibility: Visibility };
+
+export type PlanInput = {
+  /** The submit button's value (`save`, `publish`, `update`, `restore`, `publishNow`). */
+  intent: string;
+  /** The `when` radio: now | schedule. */
+  when: string | null;
+  stored: { state: ItemState; visibility: Visibility; scheduledAt?: string | null };
+  visibility: Visibility;
+  /** The schedule time already converted to UTC; null when absent or unparseable. */
+  at: string | null;
+  alsoPublishMedia: boolean;
+  singleton: boolean;
+};
+
+export type Plan = { steps: Step[] } | { refused: 'needTime' | 'pastTime' };
+
+/** After the save succeeds: the transitions to run, in order. `now` is epoch ms. */
+export function planSteps(p: PlanInput, now: number): Plan {
+  const intent = p.intent === 'publishNow' ? 'publish' : resolveIntent(p.intent, p.when);
+  const media = p.alsoPublishMedia;
+  const future = (at: string | null): Plan | null => {
+    if (!at) return { refused: 'needTime' };
+    return Date.parse(at) <= now ? { refused: 'pastTime' } : null;
+  };
+  switch (intent) {
+    case 'publish':
+      if (p.stored.state === 'published' || p.stored.state === 'archived') return { steps: [] };
+      return { steps: [{ op: 'publish', visibility: p.visibility, alsoPublishMedia: media }] };
+    case 'schedule': {
+      if (p.singleton) return { steps: [] };
+      const bad = future(p.at);
+      if (bad) return bad;
+      return {
+        steps: [
+          { op: 'schedule', at: p.at as string, visibility: p.visibility, alsoPublishMedia: media },
+        ],
+      };
+    }
+    case 'restore':
+      return { steps: [{ op: 'restore' }] };
+    case 'update': {
+      const steps: Step[] = [];
+      if (p.stored.state === 'scheduled' && p.at && p.at !== normalise(p.stored.scheduledAt)) {
+        const bad = future(p.at);
+        if (bad) return bad;
+        steps.push({ op: 'cancel-schedule' });
+        steps.push({ op: 'schedule', at: p.at, visibility: p.visibility, alsoPublishMedia: media });
+        return { steps };
+      }
+      if (p.visibility !== p.stored.visibility)
+        steps.push({ op: 'visibility', visibility: p.visibility });
+      return { steps };
+    }
+    default:
+      return { steps: [] };
+  }
+}
+
+const normalise = (iso: string | null | undefined) => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+};
+
+/** The JSON body of one step at the version it must carry. */
+export function stepBody(step: Step, version: number): Record<string, unknown> {
+  switch (step.op) {
+    case 'publish':
+      return { version, visibility: step.visibility, alsoPublishMedia: step.alsoPublishMedia };
+    case 'schedule':
+      return {
+        version,
+        at: step.at,
+        visibility: step.visibility,
+        alsoPublishMedia: step.alsoPublishMedia,
+      };
+    case 'visibility':
+      return { version, visibility: step.visibility };
+    default:
+      return { version };
+  }
+}
+
+export type EditStatus =
+  | 'idle'
+  | 'saved'
+  | 'invalid'
+  | 'conflict'
+  | 'refused'
+  | 'failed'
+  | 'unavailable'
+  | 'forbidden'
+  | 'rate'
+  | 'invalid-transition'
+  | 'need-time'
+  | 'past-time';
+
+export type EditState = {
+  status: EditStatus;
+  key: number;
+  values?: Values;
+  /** The newest version the server confirmed (after a save). */
+  version?: number;
+  savedAt?: string;
+  changedAt?: string;
+  /** Publish refusal (summary links) or the field problems of a refused save (inline errors). */
+  problems?: FieldProblem[];
+  /** Inline errors by control id, from local checks. */
+  inline?: Record<string, 'required' | 'month'>;
+  state?: string;
+};
+
+/** Notices the redirects carry (`?m=`); anything else is ignored. */
+const NOTICES = [
+  'created',
+  'saved',
+  'published',
+  'published-private',
+  'scheduled',
+  'unpublished',
+  'archived',
+  'restored',
+  'deleted',
+  'cancelled',
+  'failed',
+  'in-use',
+  'invalid-transition',
+  'conflict',
+  'unavailable',
+  'gone',
+  'resume-saved',
+  'featured-saved',
+  'featured-stale',
+  'featured-invalid',
+] as const;
+export type Notice = (typeof NOTICES)[number];
+export const notice = (v: string | string[] | undefined): Notice | null =>
+  typeof v === 'string' && (NOTICES as readonly string[]).includes(v) ? (v as Notice) : null;
+
+/** `?u=` carries the references of a refused delete (JSON; `URLSearchParams` escapes it). */
+export function encodeUsedBy(u: UsedBy[]): string {
+  let list = u.slice(0, 8).map((x) => ({ id: x.id, kind: x.kind, title: x.title.slice(0, 60) }));
+  while (list.length > 1 && JSON.stringify(list).length > 1200) list = list.slice(0, -1);
+  return JSON.stringify(list);
+}
+export function decodeUsedBy(raw: string | string[] | undefined): UsedBy[] {
+  if (typeof raw !== 'string' || raw.length > 2000) return [];
+  try {
+    return parseUsedBy(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+/** A redirect target on the workspace only (F8); the editor returns to itself. */
+export function backTo(path: string, notice: Notice, extra: Record<string, string> = {}): string {
+  const q = new URLSearchParams({ m: notice, ...extra });
+  return safeReturnPath(`${path}?${q.toString()}`, PORTFOLIO);
+}
+
+/** `Values` of the interesting submitted state for the "Saved" status: nothing but the key. */
+export const intentOf = (v: string): string => (/^[a-zA-Z]{1,20}$/.test(v) ? v : 'save');

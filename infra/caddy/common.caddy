@@ -21,6 +21,25 @@
 		}
 	}
 
+	# Feature 005 R8: media bytes and downloads are served by the API from the `media` volume.
+	# Header precedence: the API owns the per-response security headers on these paths
+	# (Content-Security-Policy: default-src 'none'; sandbox, Content-Disposition, Cache-Control,
+	# Cross-Origin-Resource-Policy, X-Content-Type-Options). Caddy sets no CSP or
+	# Content-Disposition here. The shared `header` block above uses `defer` and sets
+	# X-Content-Type-Options "nosniff" (the same value the API sends, so it cannot weaken it) and
+	# Referrer-Policy/Permissions-Policy/X-Frame-Options; none of those is a header the API sets
+	# on media, so the API's CSP, Content-Disposition and Cache-Control reach the client intact.
+	handle /media/* {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle /files/* {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	# Feature 004 R19: workspace responses vary by cookie. Next.js replaces the Vary header the
 	# proxy sets on rendered pages, so the edge appends it after the upstream response.
 	@workspace path /workspace /workspace/*

@@ -27,7 +27,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   `apps/api/Cargo.toml`; enable axum `multipart`. Run `cargo deny check` and `cargo audit` (R7).
 - [x] T002 [P] [BE] Module skeletons `apps/api/src/features/{publishing,media,portfolio}/mod.rs`
   registered in `features/mod.rs`, files per plan § Architecture.
-- [ ] T003 [P] [OPS] Compose: `media` volume mounted at `/var/lib/platform/media` in `api` only
+- [x] T003 [P] [OPS] Compose: `media` volume mounted at `/var/lib/platform/media` in `api` only
   (`infra/compose.yaml`, `compose.prod.yaml`); `MEDIA_ROOT` in `.env.example` and config; Caddy
   `handle /media/* /files/*` → api in `infra/caddy/common.caddy`; `make compose-check` passes.
 - [x] T004 [P] [FE] Create `apps/web/src/features/admin/` and route folders

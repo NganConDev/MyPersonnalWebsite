@@ -66,6 +66,11 @@ services:
       API_BIND_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Fixed in the container: the volume below is mounted here (Feature 005 R8).
+      MEDIA_ROOT: /var/lib/platform/media
+    # Media bytes live on this volume in the api container only (FR-022).
+    volumes:
+      - media:/var/lib/platform/media
     # The schema must be compatible before the API serves (R17); the API still tolerates a
     # database that goes away later.
     depends_on:
@@ -137,5 +142,6 @@ networks:
 
 volumes:
   db-data:
+  media:
   caddy-data:
   caddy-config:

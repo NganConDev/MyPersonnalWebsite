@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help release-check env db-roles owner-create up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
+.PHONY: help artifact-check release-check env db-roles owner-create owner-reset up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -29,6 +29,10 @@ env: ## Create .env, or add any missing generated value (never changes existing 
 owner-create: .env ## Create the workspace owner: make owner-create USERNAME=<name> (hidden password prompt; needs make up)
 	@test -n "$(USERNAME)" || { echo "usage: make owner-create USERNAME=<name>"; exit 2; }
 	$(COMPOSE) run --rm --no-deps api owner create --username "$(USERNAME)"
+
+owner-reset: .env ## Operator reset: make owner-reset MODE=password|second-factor|all|throttle (ends every session except throttle)
+	@case "$(MODE)" in password|second-factor|all|throttle) ;; *) echo "usage: make owner-reset MODE=password|second-factor|all|throttle"; exit 2;; esac
+	$(COMPOSE) run --rm --no-deps api owner reset --$(MODE)
 
 db-roles: .env ## Create or upgrade the database roles on an existing volume (idempotent; fresh volumes do it at init)
 	set -a && . ./.env && set +a && $(COMPOSE) exec -T \
@@ -141,6 +145,14 @@ compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
 RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
+artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential (run after make up)
+	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-api:$(GIT_SHA)); \
+	  docker export $$cid | tar -x -C $$dir; docker rm $$cid >/dev/null; \
+	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir
+	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-web:$(GIT_SHA)); \
+	  docker cp $$cid:/app - | tar -x -C $$dir; docker rm $$cid >/dev/null; \
+	  node scripts/release-scan.mjs $$dir/app --no-fixtures --secrets-from .env; rm -rf $$dir
+
 release-check: ## Release validation (Feature 003): content + online links, release image, artifact scan, tracked files
 	$(PNPM) --filter web content:check --release --online
 	docker build --build-arg CONTENT_RELEASE=1 --build-arg SITE_URL="$$SITE_URL" -f apps/web/Dockerfile -t $(RELEASE_IMAGE) .

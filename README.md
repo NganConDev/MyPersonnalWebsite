@@ -88,10 +88,52 @@ first-party cookies for 365 days.
   the 27 pinned screenshots with the command in
   [`e2e/tests/design-system-visual.spec.ts-snapshots/README.md`](e2e/tests/design-system-visual.spec.ts-snapshots/README.md).
 
+## Owner workspace: operator runbook
+
+The private workspace lives at `/workspace` (Feature 004). There is one owner, no sign-up page, and
+no reset or provisioning route over HTTP: these are operator commands on the host. Passwords are
+read from a 0600 file, standard input or a hidden prompt, never from the command line
+([CLI contract](specs/004-auth-workspace/contracts/cli.md)).
+
+**Provision** (once, with the stack up). The owner then signs in and sets up an authenticator app
+before anything else is reachable.
+
+```sh
+make owner-create USERNAME=<name>   # exit 3 if an owner already exists, 4 if the password is refused
+```
+
+**Reset** (one transaction each; every mode except `throttle` ends every session and pending
+sign-in, and records a security event):
+
+| Situation                                    | Command                               | Effect                                                                     |
+| -------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| Password forgotten, authenticator still held | `make owner-reset MODE=password`      | Asks for a new password; the authenticator and recovery codes are kept     |
+| Authenticator and recovery codes lost        | `make owner-reset MODE=second-factor` | Deletes the authenticator and every recovery code; the owner enrolls again |
+| Both lost, or suspected compromise           | `make owner-reset MODE=all`           | Both of the above                                                          |
+| Locked out by failed attempts only           | `make owner-reset MODE=throttle`      | Clears the account delay and ceiling; no session or credential changes     |
+
+Exit codes: 0 done, 4 password refused by the policy, 5 no owner yet, 1 other errors. A lost
+authenticator with a saved recovery code needs no operator: "Use a recovery code" on the sign-in
+code step leads straight to enrolling a new authenticator.
+
+**Authenticator encryption key** (`TOTP_ENCRYPTION_KEY`, `TOTP_KEY_ID` in `.env`; research R18):
+
+- **Back up** the key in a password manager plus one offline copy, **separately from database
+  backups**. A database backup holds only ciphertext.
+- **Restore** the database together with the same key and key id. A mismatch fails closed: codes
+  are refused and `totp_decrypt_failed` is recorded, with no fallback.
+- **Lost or compromised key**: set a new key and key id (`make env` never overwrites, so edit
+  `.env` or the secret store), restart, run `make owner-reset MODE=second-factor`, then sign in
+  with the password and enroll again. The password alone never opens the workspace.
+
+**Old volumes**: a database created before Feature 004 needs the one-time `make db-roles` upgrade
+described under [Run it](#run-it) before `make up`; nothing is deleted.
+
 ## Status
 
-- Acceptance evidence: [`specs/001-platform-foundation/acceptance.md`](specs/001-platform-foundation/acceptance.md)
-  and [`specs/002-design-system/acceptance.md`](specs/002-design-system/acceptance.md)
+- Acceptance evidence: [`specs/001-platform-foundation/acceptance.md`](specs/001-platform-foundation/acceptance.md),
+  [`specs/002-design-system/acceptance.md`](specs/002-design-system/acceptance.md)
+  and [`specs/004-auth-workspace/acceptance.md`](specs/004-auth-workspace/acceptance.md)
 - **Branch protection: pending GitHub remote.** The CI workflow (`.github/workflows/ci.yml`,
   required check `ci-ok`) has not run on GitHub yet. Branch protection on `main` is not
   configured.

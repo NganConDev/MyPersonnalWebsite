@@ -205,6 +205,8 @@ jobs:
       - run: make compose-check
       # Builds both production images (FR-019). Nothing is pushed to any registry.
       - run: make up
+      # Feature 004 T088: no .env, e2e content, test key or local credential in either image.
+      - run: make artifact-check
       - run: make e2e
       - run: make down && make prod-up && make trust
       - run: make e2e-prod

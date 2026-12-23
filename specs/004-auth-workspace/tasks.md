@@ -522,7 +522,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   EN and VI, Light and Dark, at 320, 768 and 1,280 px (SC-009, SC-010).
 - [ ] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
   page. The public references and Lighthouse budgets are unchanged.
-- [ ] T088 [P] Test `[V:G]`: the release-artifact check in `Makefile` (`release-check`) and
+- [X] T088 [P] Test `[V:G]`: the release-artifact check in `Makefile` (`release-check`) and
   `.github/workflows/ci.yml`. The `api` and `web` images contain none of:
   - `.env` files;
   - test keys or seeded TOTP secrets;
@@ -535,7 +535,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   Gitleaks covers the new paths.
 - [X] T089 [P] Add the workspace section and new icons to `DESIGN.md` (Impeccable document step).
   Done with the 2026-12-23 refinement (W1–W8); re-check it against the shipped pages at T092.
-- [ ] T090 [P] Add an operator runbook to `README.md`: provisioning, reset modes and `--throttle`,
+- [X] T090 [P] Add an operator runbook to `README.md`: provisioning, reset modes and `--throttle`,
   key backup, restore and loss (R18), and the old-volume upgrade.
 - [ ] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
   endpoints) and record it in `specs/004-auth-workspace/acceptance.md`.

@@ -14,27 +14,13 @@ export type VerifyState =
   | { status: 'failed' | 'expired' | 'busy' | 'unavailable' }
   | { status: 'rate'; wait: number };
 
-/** The session's CSRF token, read server-side from Rust; never taken from the form. */
-async function sessionCsrf(): Promise<string> {
-  const r = await forward(apiBase(), 'GET', '/auth/session', await incomingNow());
-  const token = (r.body as { csrfToken?: unknown } | null)?.csrfToken;
-  if (r.status === 401) redirect(signInUrl({ m: 'expired' }));
-  if (r.status !== 200 || typeof token !== 'string') throw new Error('session unavailable');
-  return token;
-}
-
 /**
  * Step 2 and 3 of enrollment. Runs as a Server Action so the codes, which are shown only once,
  * come back in this response and never in a URL; works without JavaScript through React's
  * progressive enhancement.
  */
 export async function verifyEnrollment(_prev: VerifyState, form: FormData): Promise<VerifyState> {
-  let csrf: string;
-  try {
-    csrf = await sessionCsrf();
-  } catch {
-    return { status: 'unavailable' };
-  }
+  const csrf = field(form, 'csrf', 64);
   const incoming = await incomingNow();
   const r = await forward(apiBase(), 'POST', '/auth/totp/enrollment/verify', incoming, {
     body: { code: field(form, 'code', 16) },
@@ -74,13 +60,8 @@ export async function verifyEnrollment(_prev: VerifyState, form: FormData): Prom
 }
 
 /** Starts (or restarts) enrollment from a form post, which carries the browser's Origin. */
-export async function startEnrollment(): Promise<void> {
-  let csrf: string;
-  try {
-    csrf = await sessionCsrf();
-  } catch {
-    redirect('/workspace/enroll?m=unavailable');
-  }
+export async function startEnrollment(form: FormData): Promise<void> {
+  const csrf = field(form, 'csrf', 64);
   const r = await forward(apiBase(), 'POST', '/auth/totp/enrollment', await incomingNow(), {
     csrfToken: csrf,
   });

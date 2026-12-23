@@ -113,6 +113,7 @@ export function EnrollFlow({
   expires,
   finished,
   unavailable,
+  csrf,
   t,
   icons,
   start = startEnrollment,
@@ -120,7 +121,9 @@ export function EnrollFlow({
   nested = false,
 }: {
   /** Starts (or restarts) the pending key: enrollment, or replacement from Account. */
-  start?: () => Promise<void>;
+  start?: (form: FormData) => Promise<void>;
+  /** The session's CSRF token, submitted with every form here. */
+  csrf: string;
   /** Where Continue goes once the codes are saved. */
   doneHref?: string;
   /** Inside a page that already has its heading (Account): h3 headings. */
@@ -205,6 +208,7 @@ export function EnrollFlow({
         <Head title={t.enrollTitle} intro={t.enrollIntro} nested={nested} />
         <Problem state={unavailable ? { status: 'unavailable' } : state} t={t} />
         <form className="ws-form" action={start}>
+          <input type="hidden" name="csrf" value={csrf} />
           <SubmitButton label={t.showKey} pending={t.verifying} loader={icons.loader} />
         </form>
       </>
@@ -245,6 +249,7 @@ export function EnrollFlow({
       </div>
       <Problem state={state} t={t} />
       <form className="ws-form" action={action}>
+        <input type="hidden" name="csrf" value={csrf} />
         <OtpField id="code" label={t.codeFromApp} required invalid={state.status === 'failed'} />
         <SubmitButton label={t.verify} pending={t.verifying} loader={icons.loader} />
       </form>

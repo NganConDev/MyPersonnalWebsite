@@ -86,7 +86,7 @@ export default async function AccountPage({
     ) : recent ? (
       form
     ) : (
-      <ReauthPanel next={s} t={t} />
+      <ReauthPanel next={s} csrf={session.csrfToken} t={t} />
     );
 
   return (
@@ -141,7 +141,7 @@ export default async function AccountPage({
               {m === 'reauth' && open === 'password' && (
                 <Alert kind="warning">{t.reauthAgain}</Alert>
               )}
-              {body('password', <PasswordForm t={t} />, t.changePassword)}
+              {body('password', <PasswordForm csrf={session.csrfToken} t={t} />, t.changePassword)}
             </div>
           </section>
 
@@ -176,6 +176,7 @@ export default async function AccountPage({
                     }
                     finished={false}
                     unavailable={false}
+                    csrf={session.csrfToken}
                     t={t}
                     nested
                     start={startReplacement}
@@ -211,7 +212,7 @@ export default async function AccountPage({
                 </Alert>
               )}
               {m === 'reauth' && open === 'codes' && <Alert kind="warning">{t.reauthAgain}</Alert>}
-              {body('codes', <CodesForm t={t} />, t.generateCodes)}
+              {body('codes', <CodesForm csrf={session.csrfToken} t={t} />, t.generateCodes)}
             </div>
           </section>
         </>

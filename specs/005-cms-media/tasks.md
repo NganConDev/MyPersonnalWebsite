@@ -105,7 +105,8 @@ are serialized through the orchestrator. Integration tests run against the isola
   references for skills (FR-013).
 - [ ] T027 [US2] [BE] Owner API per entity (`profile.rs`, `social.rs`, `experience.rs`,
   `education.rs`, `skills.rs`, `projects.rs` incl. `CaseStudy` type, `resumes.rs`): CRUD with
-  version, order PUT, featured 1–3, transitions with `alsoPublishMedia`, visibility, preview, audit
+  version, order PUT, featured 1–3 (clear `featured` on archive; swaps rely on the deferrable
+  `projects_featured_key`; map PostgreSQL `23001` restrict_violation to `409 in-use`), transitions with `alsoPublishMedia`, visibility, preview, audit
   events. Integration tests per endpoint incl. conflict, in-use, singleton refusals **(neg)**
   (FR-010, FR-011, FR-012, FR-027).
 - [ ] T028 [US2] [BE] `GET /owner/portfolio` overview with counts, next scheduled and attention

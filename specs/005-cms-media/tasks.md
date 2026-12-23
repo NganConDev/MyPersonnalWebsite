@@ -87,7 +87,8 @@ are serialized through the orchestrator. Integration tests run against the isola
   and error responses keep `Cache-Control: no-store` (F14). Integration tests incl. 401/403
   **(neg)** (FR-027, FR-029, FR-030).
 - [ ] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
-  hash match, R8 headers; integration tests assert every header and 404 for non-public **(neg)**
+  hash match, R8 headers chosen per disposition (a header-set function keyed by inline/attachment so
+  007 can add its inline PDF view route), `X-Robots-Tag: noindex` on `/files/*`; integration tests assert every header and 404 for non-public **(neg)**
   (FR-018, FR-019).
 - [x] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
   §6.5 DataTable in `features/admin/` with unit tests and EN/VI strings.

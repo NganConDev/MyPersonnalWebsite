@@ -96,8 +96,39 @@ Every media id in it is mirrored into `media_usages`.
 `public_media`, `public_profile`, `public_contact_channel`, `public_social_profiles` (also
 `verified`), `public_experiences`, `public_education`, `public_skill_groups`, `public_projects`,
 `public_project_links` (also `verified`, parent project public), `public_resumes` (resume and its
-media both public). Each is `WHERE state = 'published' AND visibility = 'public'` plus the stated
-extra conditions. Public JSON omits media ids whose asset is not in `public_media` (FR-007).
+media both public, media kind = document). Each is `WHERE state = 'published' AND visibility =
+'public'` plus the stated extra conditions. Public JSON omits media ids whose asset is not in
+`public_media` (FR-007).
+
+Children have no state of their own, so four more views expose them only through a public parent
+(a draft, private, scheduled or archived parent hides its children):
+
+| View | Rows |
+|---|---|
+| `public_skills` | skills whose group is in `public_skill_groups` |
+| `public_experience_skills` | joins whose experience is in `public_experiences` and skill in `public_skills` |
+| `public_project_skills` | joins whose project is in `public_projects` and skill in `public_skills` |
+| `public_experience_projects` | joins whose experience is in `public_experiences` and project in `public_projects` |
+
+All 14 views are `security_barrier`, owned by `app_migrator`, and `SELECT`-only for
+`app_runtime`. They never expose the owner-only columns `state`, `visibility`, `scheduled_at`,
+`version`, `import_key`, `attention` or `created_at`. They do expose media ids
+(`public_profile.portrait_id` and `share_image_id`, and the ids inside `case_study`) unfiltered,
+so the FR-007 filtering above is the API's job.
+
+**Resolved in the migrations** (verified on PostgreSQL 18, T005/T006/T010/T011):
+- `projects.featured`: `CONSTRAINT projects_featured_key UNIQUE (featured) DEFERRABLE INITIALLY
+  IMMEDIATE`, so one `UPDATE` can swap slots (1↔2). It cannot be an `ON CONFLICT` arbiter. The
+  uniqueness covers every row whatever its state, so a draft or archived project keeps its slot
+  until the API clears `featured`.
+- Completeness rules (both locales, 1–5 contributions, alt text) are checked at publish
+  (§ Validation summary), not by CHECKs. CHECKs enforce only maximum lengths and counts, the
+  formats, and the publishable invariants.
+- Months are `date` with `EXTRACT(day) = 1` and `end_month >= start_month`. Singletons allow only
+  `id = 1` and `state ∈ {draft, published}`.
+- Deleting a referenced media asset, skill or project raises SQLSTATE `23001` (restrict_violation),
+  not `23503`. The API maps `23001` to `409 in-use`.
+- `auth_throttle.scope_key` accepts `src:%` or `media:%` (≤ 64 chars) for the R12 `media_upload` scope.
 
 ## Audit (module `identity`, extended)
 

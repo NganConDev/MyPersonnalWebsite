@@ -36,9 +36,9 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 [DB] Migration `<v>_publishing_types.sql`: `publish_state`, `publish_visibility`,
+- [x] T005 [DB] Migration `<v>_publishing_types.sql`: `publish_state`, `publish_visibility`,
   `slug_history` (DM Publishing).
-- [ ] T006 [DB] Migration `<v>_identity_content_event_types.sql`: add the R11 values to
+- [x] T006 [DB] Migration `<v>_identity_content_event_types.sql`: add the R11 values to
   `security_event_type`; add the `EventType` variants in `identity/events.rs` and the
   `media_upload` throttle scope (R12).
 - [x] T007 [BE] Test then Impl `publishing/model.rs`: State/Visibility, transition table incl.
@@ -52,10 +52,10 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 3: US1 — Publish safety (P1) 🎯 MVP core
 
-- [ ] T010 [DB] Migration `<v>_media_assets.sql` (`media_assets`, `media_usages`, publishable
+- [x] T010 [DB] Migration `<v>_media_assets.sql` (`media_assets`, `media_usages`, publishable
   columns incl. `attention`) and `<v>_portfolio_tables.sql` (all DM Portfolio tables, joins,
   CHECKs, indexes on every FK and `position`), grants to `app_runtime`.
-- [ ] T011 [DB] Migration `<v>_portfolio_public_views.sql`: all `public_*` views (DM Public views),
+- [x] T011 [DB] Migration `<v>_portfolio_public_views.sql`: all `public_*` views (DM Public views),
   `SELECT` to `app_runtime`.
 - [ ] T012 [US1] [QA] Test (neg): publication-safety matrix integration test
   `apps/api/tests/publication_matrix.rs` — every entity × state × visibility × public endpoint;

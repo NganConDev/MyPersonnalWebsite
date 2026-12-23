@@ -238,7 +238,10 @@ CREATE TABLE public.projects (
   role_vi text NULL CHECK (char_length(role_vi) <= 200),
   start_month date NOT NULL CHECK (EXTRACT(day FROM start_month) = 1),
   end_month date NULL CHECK (EXTRACT(day FROM end_month) = 1),
-  featured        smallint NULL UNIQUE CHECK (featured BETWEEN 1 AND 3),
+  -- Unique among all rows. DEFERRABLE INITIALLY IMMEDIATE: checked at the end of the statement
+  -- rather than per row, so one UPDATE can swap or rotate slots (1↔2); a transaction may also
+  -- SET CONSTRAINTS projects_featured_key DEFERRED. It cannot be an ON CONFLICT arbiter.
+  featured        smallint NULL CHECK (featured BETWEEN 1 AND 3),
   position        integer NOT NULL DEFAULT 0 CHECK (position >= 0),
   -- R5: validated by `portfolio::CaseStudy`; read whole; at most 64 KB.
   case_study      jsonb NULL
@@ -259,7 +262,8 @@ CREATE TABLE public.projects (
 
   CHECK ((state = 'scheduled') = (scheduled_at IS NOT NULL)),
   CHECK (state <> 'published' OR published_at IS NOT NULL),
-  CHECK (end_month IS NULL OR end_month >= start_month)
+  CHECK (end_month IS NULL OR end_month >= start_month),
+  CONSTRAINT projects_featured_key UNIQUE (featured) DEFERRABLE INITIALLY IMMEDIATE
 );
 CREATE INDEX projects_position_idx ON public.projects (position);
 CREATE INDEX projects_state_idx ON public.projects (state, visibility);

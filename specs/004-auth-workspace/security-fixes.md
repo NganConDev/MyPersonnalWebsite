@@ -18,3 +18,21 @@ Branch `fix/004-security-review`. Each finding has a regression test that failed
 - `.sqlx` offline metadata refreshed for every changed query; an offline (`SQLX_OFFLINE=true`) build of all targets succeeds.
 
 Open, owner decision pending: **F7**. The only local list is the vendored SecLists derivation (1,420 entries, `identity/data/common-passwords.txt`); no list of 3,000 or more entries exists in the repository or a vendored crate, and nothing was downloaded. The owner either approves deriving a larger list (for example SecLists 1M/10M filtered to 12-128 characters, MIT licence) or accepts the gap. F3, F9 and F12 are owner decisions outside this branch.
+
+## Integration (orchestrator, 2026-12-24)
+
+- **D-091-1** (found by the T091 perf run): concurrent correct sign-ins could get 429 with no failures,
+  because `reserve()` compared with `now()` (transaction start). Fixed in 0061b9d with
+  `clock_timestamp()`; regression test `identity_throttle::concurrent_reservations_with_no_gap_owed_all_go_ahead`.
+- **Independent review** of the branch: `security-fix-review.md`. Verdict: merge with follow-ups; no
+  Critical, High or Medium. Merged into `feat/004-auth-workspace` as 5612064.
+- **Follow-ups** (not blocking; tracked for a later fix commit):
+  - FU-1 (Low): the `csrf_rejected` event cap is per IPv6 /64; add a global cap.
+  - FU-2 (Low): sign-in can create a challenge with a password that a concurrent password change just
+    replaced; create the challenge only if the password hash is unchanged.
+  - FU-3 (Info): an invalid session cookie costs an extra transaction; could be one statement.
+  - FU-4 (Info): the sign-in and code steps share one CSRF event cap key.
+  - FU-5 (Info): `record_failure()` could use `GREATEST(next_attempt_at, …)` so the gap only moves
+    forward by construction.
+  - FU-6 (functional): `workspace-csrf.spec.ts` should cover "change password, then generate recovery
+    codes without reloading".

@@ -518,7 +518,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 ## Phase 11: Polish and cross-cutting
 
-- [ ] T086 [P] Test `[V:H]`: in `e2e/tests/workspace-a11y.spec.ts`, axe on every page and state, in
+- [X] T086 [P] Test `[V:H]`: in `e2e/tests/workspace-a11y.spec.ts`, axe on every page and state, in
   EN and VI, Light and Dark, at 320, 768 and 1,280 px (SC-009, SC-010).
 - [ ] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
   page. The public references and Lighthouse budgets are unchanged.

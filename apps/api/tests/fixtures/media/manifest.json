@@ -17,6 +17,17 @@
     ]
   },
   {
+    "file": "accepted/incremental.pdf",
+    "outcome": "accept",
+    "note": "incremental update: revision 1 Info (object 5) is orphaned by revision 2 Info (object 12); both must be gone",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-REV1-AUTHOR",
+      "NNK-FIXTURE-REV2-AUTHOR",
+      "NNK-FIXTURE-PATH",
+      "Second revision"
+    ]
+  },
+  {
     "file": "accepted/metadata.pdf",
     "outcome": "accept",
     "note": "/Info Author+Producer and catalog /Metadata XMP; all must be gone after ingest",
@@ -27,9 +38,39 @@
     ]
   },
   {
+    "file": "accepted/objstm-small.pdf",
+    "outcome": "accept",
+    "note": "two small object streams: the decompression budget does not refuse ordinary files"
+  },
+  {
+    "file": "accepted/openaction-uri.pdf",
+    "outcome": "accept",
+    "note": "catalog /OpenAction and page /AA with /URI actions; both are removed, not refused",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-OPENACTION",
+      "NNK-FIXTURE-PAGE-AA",
+      "/OpenAction",
+      "/AA"
+    ]
+  },
+  {
     "file": "accepted/pixel.webp",
     "outcome": "accept",
     "note": "1x1 lossless WebP; variants are never upscaled"
+  },
+  {
+    "file": "accepted/rich-metadata.pdf",
+    "outcome": "accept",
+    "note": "page /PieceInfo, /Thumb, /Subtype /XML stream, markup annotation /T /M /CreationDate; all gone, form field /T kept",
+    "mustNotSurvive": [
+      "NNK-FIXTURE-PIECEINFO",
+      "NNK-FIXTURE-THUMB",
+      "NNK-FIXTURE-ANNOT-AUTHOR",
+      "D:19990101000000Z",
+      "NNK-FIXTURE-XML-STREAM",
+      "/PieceInfo",
+      "/Thumb"
+    ]
   },
   {
     "file": "accepted/text-chunk.png",
@@ -38,6 +79,12 @@
     "mustNotSurvive": [
       "NNK-FIXTURE-PNG-AUTHOR"
     ]
+  },
+  {
+    "file": "refused/attachment.pdf",
+    "outcome": "refuse",
+    "note": "/EmbeddedFiles name tree with an /EmbeddedFile HTML stream",
+    "reason": "pdf-unsafe"
   },
   {
     "file": "refused/bomb-30000px.png",
@@ -64,15 +111,63 @@
     "reason": "pdf-unsafe"
   },
   {
+    "file": "refused/file-attachment-annot.pdf",
+    "outcome": "refuse",
+    "note": "/FileAttachment annotation",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/gotoe.pdf",
+    "outcome": "refuse",
+    "note": "link with a /GoToE (embedded document) action",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/gotor.pdf",
+    "outcome": "refuse",
+    "note": "link with a /GoToR (remote document) action",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/hex-escaped-js.pdf",
+    "outcome": "refuse",
+    "note": "/JavaScr#69pt and /J#53: '#xx'-escaped /JavaScript and /JS",
+    "reason": "pdf-unsafe"
+  },
+  {
     "file": "refused/image.svg",
     "outcome": "refuse",
     "note": "SVG (FR-016)",
     "reason": "type"
   },
   {
+    "file": "refused/import-data.pdf",
+    "outcome": "refuse",
+    "note": "link with an /ImportData action",
+    "reason": "pdf-unsafe"
+  },
+  {
     "file": "refused/js.pdf",
     "outcome": "refuse",
     "note": "/OpenAction + /JavaScript + /JS",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/launch.pdf",
+    "outcome": "refuse",
+    "note": "link with a /Launch action",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/objstm-bomb.pdf",
+    "outcome": "refuse",
+    "note": "one object stream inflating to 33 MiB (> 32 MiB per stream)",
+    "reason": "pdf-unsafe"
+  },
+  {
+    "file": "refused/objstm-total.pdf",
+    "outcome": "refuse",
+    "note": "three object streams of 12 MiB each: every one under the per-stream limit, 36 MiB > 32 MiB in total",
     "reason": "pdf-unsafe"
   },
   {
@@ -94,10 +189,22 @@
     "reason": "corrupt"
   },
   {
+    "file": "refused/richmedia.pdf",
+    "outcome": "refuse",
+    "note": "/RichMedia annotation",
+    "reason": "pdf-unsafe"
+  },
+  {
     "file": "refused/script.js",
     "outcome": "refuse",
     "note": "JavaScript",
     "reason": "type"
+  },
+  {
+    "file": "refused/submit-form.pdf",
+    "outcome": "refuse",
+    "note": "link with a /SubmitForm action",
+    "reason": "pdf-unsafe"
   },
   {
     "file": "refused/svg-named.png",
@@ -116,6 +223,12 @@
     "outcome": "refuse",
     "note": "valid headers, scan cut in half, no EOI",
     "reason": "corrupt"
+  },
+  {
+    "file": "refused/xfa.pdf",
+    "outcome": "refuse",
+    "note": "AcroForm /XFA whose XML holds a <script>; no /JS name anywhere",
+    "reason": "pdf-unsafe"
   },
   {
     "file": "(generated at test time) oversize",

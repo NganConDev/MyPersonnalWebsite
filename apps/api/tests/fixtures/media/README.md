@@ -13,7 +13,7 @@ python3 -I generate.py --oversize /tmp/x.bin   # the 10 MB + 1 byte file (never 
 `manifest.json` is the machine-readable form of the tables below (`file`, `outcome`, `reason`,
 `mustNotSurvive`); tests should iterate it so a new fixture is covered automatically. Reasons are the
 `media-refused` values of `contracts/cms-api.md`: `type | size | dimensions | pdf-unsafe | corrupt`.
-The committed total is about 13 KB.
+The committed total is about 100 KB (the two `objstm-*` bombs are about 35 KB each).
 
 ## Refused (`refused/`) — every one: no row, no bytes on disk, one `media_upload_refused` event
 
@@ -27,6 +27,14 @@ The committed total is about 13 KB.
 | `polyglot-html-jpeg.jpg` | HTML first, a valid JPEG after it; first bytes are not an image | type |
 | `js.pdf` | `/OpenAction` → `/S /JavaScript /JS`, plus a `/Names /JavaScript` tree | pdf-unsafe |
 | `encrypted.pdf` | trailer `/Encrypt` with a Standard handler dictionary (never decryptable; must be refused *before* parsing the rest) | pdf-unsafe |
+| `xfa.pdf` | `/AcroForm /XFA` whose XML holds a `<script>`; no `/JS` name anywhere (F1) | pdf-unsafe |
+| `attachment.pdf` | `/EmbeddedFiles` name tree with an `/EmbeddedFile` HTML stream (F1) | pdf-unsafe |
+| `file-attachment-annot.pdf` | `/FileAttachment` annotation (F1) | pdf-unsafe |
+| `richmedia.pdf` | `/RichMedia` annotation (F1) | pdf-unsafe |
+| `submit-form.pdf`, `import-data.pdf`, `gotor.pdf`, `gotoe.pdf`, `launch.pdf` | a link whose action is `/SubmitForm`, `/ImportData`, `/GoToR`, `/GoToE` or `/Launch` (F1) | pdf-unsafe |
+| `hex-escaped-js.pdf` | `/OpenAction` → `/S /JavaScr#69pt /J#53`: `#xx`-escaped names (F9) | pdf-unsafe |
+| `objstm-bomb.pdf` | one object stream that inflates to 33 MiB (> 32 MiB per stream, F3) | pdf-unsafe |
+| `objstm-total.pdf` | three object streams of 12 MiB each: 36 MiB > 32 MiB total (F3) | pdf-unsafe |
 | `bomb-30000px.png` | ~100 bytes; IHDR declares 30,000 × 30,000 (900 MP), 4 scanlines stored. The header-only check must refuse it before any decode | dimensions |
 | `bomb-7000x7000.png` | IHDR 7,000 × 7,000 = 49 MP: under 8,000 px per edge but over the 40 MP limit | dimensions |
 | `edge-8001.png` | valid 8,001 × 1 PNG | dimensions |
@@ -42,6 +50,10 @@ The committed total is about 13 KB.
 | `text-chunk.png` | 64 × 48 RGB PNG with `tEXt Author=NNK-FIXTURE-PNG-AUTHOR` | text chunk gone |
 | `edge-8000.png` | valid 8,000 × 1 PNG (boundary) | accepted; variants never wider than 8,000 and never upscaled |
 | `pixel.webp` | 1 × 1 lossless WebP | accepted; no variant wider than 1 px (never upscaled) |
+| `incremental.pdf` | two revisions; revision 1's Info (object 5, Author `NNK-FIXTURE-REV1-AUTHOR`, a Windows path) is orphaned by revision 2's Info (object 12) (F2) | both Info dictionaries pruned; no marker in the bytes |
+| `rich-metadata.pdf` | page `/PieceInfo`, `/Thumb`, a `/Subtype /XML` stream, a Text annotation with `/T` `/M` `/CreationDate`, a form field with `/T` (F2) | all removed except the form field's name |
+| `openaction-uri.pdf` | catalog `/OpenAction` and page `/AA` with `/URI` actions (F1) | accepted; both keys and actions removed |
+| `objstm-small.pdf` | two 64 KiB object streams | accepted: the inflate budget does not refuse ordinary files |
 | `metadata.pdf` | one page; `/Info` Author `NNK-FIXTURE-AUTHOR`, Producer `NNK-FIXTURE-PRODUCER`; catalog `/Metadata` XMP stream with `NNK-FIXTURE-XMP` | saved PDF has no `/Info` and no `/Metadata`; none of the markers appear in the bytes |
 
 ## Notes for implementers

@@ -180,6 +180,117 @@ def pdf(*, info=True, xmp=False, js=False, encrypt=False):
     return out
 
 
+def _stream(dict_body: bytes, data: bytes) -> bytes:
+    return b"<< " + dict_body + b" /Length %d >>\nstream\n" % len(data) + data + b"\nendstream"
+
+
+def _write_pdf(objs, trailer_extra=b""):
+    """Classic xref table PDF from {number: body}; object 1 is the catalog."""
+    out = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+    offsets = {}
+    for n in sorted(objs):
+        offsets[n] = len(out)
+        out += b"%d 0 obj\n" % n + objs[n] + b"\nendobj\n"
+    size = max(objs) + 1
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % size
+    for n in range(1, size):
+        out += (b"%010d 00000 n \n" % offsets[n]) if n in offsets else b"0000000000 65535 f \n"
+    out += b"trailer\n<< /Size %d /Root 1 0 R" % size + trailer_extra + b" >>\nstartxref\n%d\n%%%%EOF\n" % xref
+    return out
+
+
+def pdf_with(*, catalog=b"", page=b"", objs=None, trailer=b""):
+    """One-page PDF with extra catalog/page entries and extra objects (numbered from 10)."""
+    content = b"BT /F1 12 Tf 20 100 Td (NNK fixture) Tj ET"
+    base = {
+        1: b"<< /Type /Catalog /Pages 2 0 R " + catalog + b">>",
+        2: b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R " + page + b">>",
+        4: _stream(b"", content),
+    }
+    base.update(objs or {})
+    return _write_pdf(base, trailer)
+
+
+MARK_REV1_AUTHOR = b"NNK-FIXTURE-REV1-AUTHOR"
+MARK_REV2_AUTHOR = b"NNK-FIXTURE-REV2-AUTHOR"
+
+
+def pdf_incremental():
+    """Two revisions. Revision 1 has Info object 5 (REV1 author); the incremental update adds a
+    new Info object 12 and points the trailer at it, so object 5 is orphaned but still loaded."""
+    first = pdf_with(objs={5: b"<< /Author (" + MARK_REV1_AUTHOR + b") /Creator (C:\\\\Users\\\\NNK-FIXTURE-PATH) >>"},
+                     trailer=b" /Info 5 0 R")
+    prev = int(first.rsplit(b"startxref\n", 1)[1].split(b"\n", 1)[0])
+    out = first
+    off12 = len(out)
+    out += b"12 0 obj\n<< /Author (" + MARK_REV2_AUTHOR + b") /Title (Second revision) >>\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 1\n0000000000 65535 f \n12 1\n%010d 00000 n \n" % off12
+    out += b"trailer\n<< /Size 13 /Root 1 0 R /Info 12 0 R /Prev %d >>\nstartxref\n%d\n%%%%EOF\n" % (prev, xref)
+    return out
+
+
+MARK_PIECEINFO = b"NNK-FIXTURE-PIECEINFO"
+MARK_THUMB = b"NNK-FIXTURE-THUMB"
+MARK_ANNOT_AUTHOR = b"NNK-FIXTURE-ANNOT-AUTHOR"
+MARK_ANNOT_DATE = b"D:19990101000000Z"
+MARK_XML_STREAM = b"NNK-FIXTURE-XML-STREAM"
+MARK_FIELD_NAME = b"nnk-field-name"  # a form field's /T is its name, and must be kept
+
+
+def pdf_rich_metadata():
+    return pdf_with(
+        page=b"/PieceInfo << /Illustrator << /Private 10 0 R /LastModified (D:2024) >> >> /Thumb 11 0 R "
+             b"/Annots [12 0 R 14 0 R] /XMLData 13 0 R ",
+        catalog=b"/AcroForm << /Fields [14 0 R] >> ",
+        objs={
+            10: b"<< /NNKPrivate (" + MARK_PIECEINFO + b") >>",
+            11: _stream(b"/Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", MARK_THUMB),
+            12: b"<< /Type /Annot /Subtype /Text /Rect [0 0 10 10] /Contents (note) /T (" + MARK_ANNOT_AUTHOR
+                + b") /M (" + MARK_ANNOT_DATE + b") /CreationDate (" + MARK_ANNOT_DATE + b") >>",
+            13: _stream(b"/Subtype /XML", b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>" + MARK_XML_STREAM + b"</x:xmpmeta>"),
+            14: b"<< /Type /Annot /Subtype /Widget /FT /Tx /Rect [0 20 10 30] /T (" + MARK_FIELD_NAME + b") >>",
+        },
+    )
+
+
+MARK_OPENACTION = b"NNK-FIXTURE-OPENACTION"
+MARK_PAGE_AA = b"NNK-FIXTURE-PAGE-AA"
+
+
+def pdf_openaction_uri():
+    return pdf_with(
+        catalog=b"/OpenAction 10 0 R ",
+        page=b"/AA << /O 11 0 R >> ",
+        objs={
+            10: b"<< /S /URI /URI (https://" + MARK_OPENACTION + b".invalid/) >>",
+            11: b"<< /S /URI /URI (https://" + MARK_PAGE_AA + b".invalid/) >>",
+        },
+    )
+
+
+def _link(action: bytes) -> dict:
+    return {10: b"<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] /A << " + action + b" >> >>"}
+
+
+def pdf_objstm(inflated_sizes):
+    """Object streams that each inflate to the given size (whitespace padding after one member),
+    to exercise the per-stream and total decompression limits. Members use numbers 20, 21, ..."""
+    objs = {}
+    for i, size in enumerate(inflated_sizes):
+        member = b"%d 0 " % (20 + i)
+        body = (member + b"<< /NNK %d >>" % i).ljust(size, b" ")
+        data = zlib.compress(body, 9)
+        objs[10 + i] = _stream(b"/Type /ObjStm /N 1 /First %d /Filter /FlateDecode" % len(member), data)
+    return pdf_with(objs=objs)
+
+
+MIB = 1024 * 1024
+XFA_XML = b"<xdp:xdp xmlns:xdp='http://ns.adobe.com/xdp/'><template><script contentType='application/x-javascript'>app.alert(1)</script></template></xdp:xdp>"
+
+
 # ---------------------------------------------------------------- corpus
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script><rect width="10" height="10"/></svg>\n'
 HTML = b"<!doctype html><html><body><script>alert(1)</script></body></html>\n"
@@ -200,6 +311,47 @@ def build():
     f["refused/polyglot-html-jpeg.jpg"] = (HTML + jpeg(), "refuse", "type", "HTML first, valid JPEG after it; first bytes are not an image")
     f["refused/js.pdf"] = (pdf(js=True), "refuse", "pdf-unsafe", "/OpenAction + /JavaScript + /JS")
     f["refused/encrypted.pdf"] = (pdf(encrypt=True), "refuse", "pdf-unsafe", "trailer /Encrypt")
+    # F1: document-level automation and embedded content
+    f["refused/xfa.pdf"] = (pdf_with(catalog=b"/AcroForm << /Fields [] /XFA 10 0 R >> ", objs={10: _stream(b"", XFA_XML)}),
+                            "refuse", "pdf-unsafe", "AcroForm /XFA whose XML holds a <script>; no /JS name anywhere")
+    f["refused/attachment.pdf"] = (
+        pdf_with(catalog=b"/Names << /EmbeddedFiles 10 0 R >> ", objs={
+            10: b"<< /Names [(invoice.html) 11 0 R] >>",
+            11: b"<< /Type /Filespec /F (invoice.html) /EF << /F 12 0 R >> >>",
+            12: _stream(b"/Type /EmbeddedFile", HTML)}),
+        "refuse", "pdf-unsafe", "/EmbeddedFiles name tree with an /EmbeddedFile HTML stream")
+    f["refused/file-attachment-annot.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs={
+            10: b"<< /Type /Annot /Subtype /FileAttachment /Rect [0 0 10 10] /FS 11 0 R >>",
+            11: b"<< /Type /Filespec /F (setup.exe) >>"}),
+        "refuse", "pdf-unsafe", "/FileAttachment annotation")
+    f["refused/richmedia.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs={10: b"<< /Type /Annot /Subtype /RichMedia /Rect [0 0 10 10] >>"}),
+        "refuse", "pdf-unsafe", "/RichMedia annotation")
+    f["refused/submit-form.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs=_link(b"/S /SubmitForm /F (https://collect.invalid/)")),
+        "refuse", "pdf-unsafe", "link with a /SubmitForm action")
+    f["refused/import-data.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs=_link(b"/S /ImportData /F (data.fdf)")),
+        "refuse", "pdf-unsafe", "link with an /ImportData action")
+    f["refused/gotor.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs=_link(b"/S /GoToR /F (other.pdf) /D [0 /Fit]")),
+        "refuse", "pdf-unsafe", "link with a /GoToR (remote document) action")
+    f["refused/gotoe.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs=_link(b"/S /GoToE /T << /R /C /N (x) >>")),
+        "refuse", "pdf-unsafe", "link with a /GoToE (embedded document) action")
+    f["refused/launch.pdf"] = (
+        pdf_with(page=b"/Annots [10 0 R] ", objs=_link(b"/S /Launch /F (calc.exe)")),
+        "refuse", "pdf-unsafe", "link with a /Launch action")
+    # F9: '#xx' escapes in names must not hide them from the raw scan or the parsed check
+    f["refused/hex-escaped-js.pdf"] = (
+        pdf_with(catalog=b"/OpenAction 10 0 R ", objs={10: b"<< /S /JavaScr#69pt /J#53 (app.alert\\(1\\)) >>"}),
+        "refuse", "pdf-unsafe", "/JavaScr#69pt and /J#53: '#xx'-escaped /JavaScript and /JS")
+    # F3: decompression limits (32 MiB per stream and in total)
+    f["refused/objstm-bomb.pdf"] = (pdf_objstm([33 * MIB]), "refuse", "pdf-unsafe",
+                                    "one object stream inflating to 33 MiB (> 32 MiB per stream)")
+    f["refused/objstm-total.pdf"] = (pdf_objstm([12 * MIB] * 3), "refuse", "pdf-unsafe",
+                                     "three object streams of 12 MiB each: every one under the per-stream limit, 36 MiB > 32 MiB in total")
     f["refused/bomb-30000px.png"] = (png(30000, 30000, rows=4), "refuse", "dimensions",
                                      "decompression-bomb shape: ~100 bytes, declares 900 MP; header-only check must refuse before any decode")
     f["refused/bomb-7000x7000.png"] = (png(7000, 7000, rows=4), "refuse", "dimensions",
@@ -216,6 +368,14 @@ def build():
     f["accepted/edge-8000.png"] = (png(8000, 1), "accept", "", "boundary: long edge exactly 8,000 px")
     f["accepted/pixel.webp"] = (WEBP_1X1, "accept", "", "1x1 lossless WebP; variants are never upscaled")
     f["accepted/metadata.pdf"] = (pdf(info=True, xmp=True), "accept", "", "/Info Author+Producer and catalog /Metadata XMP; all must be gone after ingest")
+    f["accepted/incremental.pdf"] = (pdf_incremental(), "accept", "",
+                                     "incremental update: revision 1 Info (object 5) is orphaned by revision 2 Info (object 12); both must be gone")
+    f["accepted/rich-metadata.pdf"] = (pdf_rich_metadata(), "accept", "",
+                                       "page /PieceInfo, /Thumb, /Subtype /XML stream, markup annotation /T /M /CreationDate; all gone, form field /T kept")
+    f["accepted/openaction-uri.pdf"] = (pdf_openaction_uri(), "accept", "",
+                                        "catalog /OpenAction and page /AA with /URI actions; both are removed, not refused")
+    f["accepted/objstm-small.pdf"] = (pdf_objstm([64 * 1024] * 2), "accept", "",
+                                      "two small object streams: the decompression budget does not refuse ordinary files")
     return f
 
 
@@ -230,6 +390,11 @@ def manifest(files):
         "accepted/exif-gps.jpg": [MARK_EXIF.decode(), "NNK-FIXTURE-MODEL", "NNK-FIXTURE-SOFTWARE", "Exif", "GPS"],
         "accepted/text-chunk.png": [MARK_PNG_TEXT.decode()],
         "accepted/metadata.pdf": [MARK_PDF_AUTHOR.decode(), MARK_PDF_PRODUCER.decode(), MARK_PDF_XMP.decode()],
+        "accepted/incremental.pdf": [MARK_REV1_AUTHOR.decode(), MARK_REV2_AUTHOR.decode(), "NNK-FIXTURE-PATH",
+                                     "Second revision"],
+        "accepted/rich-metadata.pdf": [MARK_PIECEINFO.decode(), MARK_THUMB.decode(), MARK_ANNOT_AUTHOR.decode(),
+                                       MARK_ANNOT_DATE.decode(), MARK_XML_STREAM.decode(), "/PieceInfo", "/Thumb"],
+        "accepted/openaction-uri.pdf": [MARK_OPENACTION.decode(), MARK_PAGE_AA.decode(), "/OpenAction", "/AA"],
     }
     rows = []
     for name, (_, outcome, reason, note) in sorted(files.items()):

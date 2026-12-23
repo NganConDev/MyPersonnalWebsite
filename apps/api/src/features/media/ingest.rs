@@ -4,15 +4,20 @@
 //! Order: size cap (also enforced while streaming via [`SizeCap`]) → magic-byte sniff → for
 //! images a header-only dimension check, then a limited decode and a full **re-encode** (every
 //! metadata block is dropped; ICC profiles are dropped, not converted) → WebP variants; for PDFs
-//! parse, refuse encrypted/script-bearing files, delete `/Info` and `/Metadata`, save.
+//! a bounded parse, refuse encrypted files and active or embedded content, strip metadata and
+//! automatic actions, prune unreachable objects, save (security review F1, F2, F3, F9).
+//!
+//! Routes call this through [`super::pool::IngestPool`], which bounds concurrency and turns a
+//! panic into `corrupt` (F3, F12).
 
+use std::collections::BTreeSet;
 use std::io::Cursor;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
-use lopdf::{Document, Object};
+use lopdf::{DecompressError, Dictionary, Document, LoadOptions, Object, ObjectId};
 use sha2::{Digest, Sha256};
 
 use super::sniff::{Sniffed, sniff};
@@ -229,21 +234,152 @@ fn make_variants(img: &DynamicImage) -> Result<Vec<Variant>, MediaRefusal> {
 
 // ---------------------------------------------------------------- PDF
 
-/// Name tokens (without `/`) that make a PDF unsafe to serve.
-const UNSAFE_NAMES: [&[u8]; 4] = [b"JS", b"JavaScript", b"Launch", b"Encrypt"];
+/// Name tokens (decoded, without `/`) that make a PDF unsafe to serve: script, launch,
+/// encryption, XFA forms, embedded files and actions that reach outside the document (security
+/// review F1). Refused whether they appear as a key or as a value.
+const UNSAFE_NAMES: [&[u8]; 13] = [
+    b"JS",
+    b"JavaScript",
+    b"Launch",
+    b"Encrypt",
+    b"XFA",
+    b"EmbeddedFile",
+    b"EmbeddedFiles",
+    b"FileAttachment",
+    b"RichMedia",
+    b"SubmitForm",
+    b"ImportData",
+    b"GoToR",
+    b"GoToE",
+];
 
-/// Raw scan for `/Name` tokens, as a belt for names the parser might not surface (and so that
-/// an encrypted file is refused before parsing anything else).
+/// Keys removed from every dictionary: automatic actions (`OpenAction`, `AA`; F1) and
+/// metadata or private application data (F2).
+const STRIPPED_KEYS: [&[u8]; 5] = [b"OpenAction", b"AA", b"Metadata", b"PieceInfo", b"Thumb"];
+
+/// Markup annotation subtypes (ISO 32000-1 § 12.5.6.2): their `/T` is the author's name. A
+/// form field's `/T` is its name and is kept.
+const MARKUP_SUBTYPES: [&[u8]; 17] = [
+    b"Text",
+    b"FreeText",
+    b"Line",
+    b"Square",
+    b"Circle",
+    b"Polygon",
+    b"PolyLine",
+    b"Highlight",
+    b"Underline",
+    b"Squiggly",
+    b"StrikeOut",
+    b"Stamp",
+    b"Caret",
+    b"Ink",
+    b"FileAttachment",
+    b"Sound",
+    b"Redact",
+];
+
+/// Largest size any one stream may inflate to while the PDF is loaded (lopdf's default is
+/// 256 MiB), and the budget for all object and cross-reference streams together (F3).
+pub const PDF_MAX_STREAM_INFLATE: usize = 32 * 1024 * 1024;
+pub const PDF_MAX_TOTAL_INFLATE: usize = 32 * 1024 * 1024;
+/// More objects than a résumé or portfolio PDF plausibly has.
+pub const PDF_MAX_OBJECTS: usize = 50_000;
+
+/// What object streams are renamed to during the measuring pass, so lopdf keeps them
+/// compressed instead of expanding them.
+const DEFERRED_OBJSTM: &[u8] = b"NNKDeferredObjStm";
+
+fn is_pdf_delimiter(c: u8) -> bool {
+    matches!(
+        c,
+        b'\0'
+            | b'\t'
+            | b'\n'
+            | 0x0C
+            | b'\r'
+            | b' '
+            | b'('
+            | b')'
+            | b'<'
+            | b'>'
+            | b'['
+            | b']'
+            | b'{'
+            | b'}'
+            | b'/'
+            | b'%'
+    )
+}
+
+/// End (exclusive) of the literal string starting at `bytes[start] == b'('`, honouring nesting
+/// and backslash escapes; `None` if it never closes.
+fn literal_string_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut i = start;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 1,
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn hex_val(c: u8) -> Option<u8> {
+    (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok())
+}
+
+/// Every `/Name` token in the raw bytes, with `#xx` escapes decoded (F9). Literal strings are
+/// skipped so that a URL such as `(https://example.com/JS)` is not a name; an unbalanced `(`
+/// is not treated as a string. This is defence in depth: the parsed-object check is
+/// authoritative (lopdf decodes `#xx` itself), but this scan also refuses an encrypted file
+/// before anything else is parsed.
+fn raw_names(bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut names = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' => match literal_string_end(bytes, i) {
+                Some(end) => i = end,
+                None => i += 1,
+            },
+            b'/' => {
+                let mut name = Vec::new();
+                i += 1;
+                while i < bytes.len() && !is_pdf_delimiter(bytes[i]) {
+                    let c = bytes[i];
+                    let escaped = (c == b'#')
+                        .then(|| Some((hex_val(*bytes.get(i + 1)?)?, hex_val(*bytes.get(i + 2)?)?)))
+                        .flatten();
+                    if let Some((hi, lo)) = escaped {
+                        name.push(hi << 4 | lo);
+                        i += 3;
+                    } else {
+                        name.push(c);
+                        i += 1;
+                    }
+                }
+                names.push(name);
+            }
+            _ => i += 1,
+        }
+    }
+    names
+}
+
 fn raw_has_unsafe_name(bytes: &[u8]) -> bool {
-    bytes.windows(2).enumerate().any(|(i, w)| {
-        w[0] == b'/'
-            && UNSAFE_NAMES.iter().any(|n| {
-                bytes[i + 1..].starts_with(n)
-                    && bytes
-                        .get(i + 1 + n.len())
-                        .is_none_or(|c| !(c.is_ascii_alphanumeric() || *c == b'#' || *c == b'_'))
-            })
-    })
+    raw_names(bytes)
+        .iter()
+        .any(|n| UNSAFE_NAMES.contains(&n.as_slice()))
 }
 
 fn object_is_unsafe(obj: &Object) -> bool {
@@ -257,64 +393,182 @@ fn object_is_unsafe(obj: &Object) -> bool {
     }
 }
 
+fn load_error(e: lopdf::Error) -> MediaRefusal {
+    match e {
+        lopdf::Error::Decompress(DecompressError::MemoryLimitExceeded { .. }) => {
+            MediaRefusal::PdfUnsafe
+        }
+        _ => MediaRefusal::Corrupt,
+    }
+}
+
+/// Load filter for the measuring pass: object streams stay compressed (see [`load_pdf`]).
+/// lopdf keeps the object as mutated here for top-level objects and the returned one for
+/// object-stream members, so both must be the same.
+fn defer_object_streams(id: ObjectId, obj: &mut Object) -> Option<(ObjectId, Object)> {
+    if let Object::Stream(s) = obj
+        && s.dict.has_type(b"ObjStm")
+    {
+        s.dict.set("Type", Object::Name(DEFERRED_OBJSTM.to_vec()));
+    }
+    Some((id, obj.clone()))
+}
+
+/// Loads with decompression bounded per stream *and* in total (F3). lopdf only bounds single
+/// streams, so a first pass keeps object streams compressed and inflates each against what is
+/// left of the total budget (freeing it at once); only then is the document really loaded.
+/// Content streams are never inflated: the rewrite copies them as they are.
+fn load_pdf(bytes: &[u8]) -> Result<Document, MediaRefusal> {
+    let probe = Document::load_mem_with_options(
+        bytes,
+        LoadOptions {
+            filter: Some(defer_object_streams),
+            max_decompressed_size: Some(PDF_MAX_STREAM_INFLATE),
+            ..LoadOptions::default()
+        },
+    )
+    .map_err(load_error)?;
+    let mut budget = PDF_MAX_TOTAL_INFLATE;
+    for obj in probe.objects.values() {
+        if let Object::Stream(s) = obj
+            && (s.dict.has_type(DEFERRED_OBJSTM) || s.dict.has_type(b"XRef"))
+        {
+            let inflated = s
+                .decompressed_content_with_limit(budget.min(PDF_MAX_STREAM_INFLATE))
+                .map_err(load_error)?
+                .len();
+            budget = budget.saturating_sub(inflated);
+        }
+    }
+    drop(probe);
+
+    let doc = Document::load_mem_with_options(
+        bytes,
+        LoadOptions::with_max_decompressed_size(PDF_MAX_STREAM_INFLATE),
+    )
+    .map_err(load_error)?;
+    if doc.objects.len() > PDF_MAX_OBJECTS {
+        return Err(MediaRefusal::PdfUnsafe);
+    }
+    Ok(doc)
+}
+
+fn dict_of(obj: &Object) -> Option<&Dictionary> {
+    match obj {
+        Object::Dictionary(d) => Some(d),
+        Object::Stream(s) => Some(&s.dict),
+        _ => None,
+    }
+}
+
+fn name_is(d: &Dictionary, key: &[u8], value: &[u8]) -> bool {
+    matches!(d.get(key), Ok(Object::Name(n)) if n == value)
+}
+
+/// Removes metadata and automatic actions from one object, recursing into inline
+/// dictionaries and arrays, and drops entries that point at a deleted object.
+fn scrub(obj: &mut Object, doomed: &BTreeSet<ObjectId>) {
+    match obj {
+        Object::Dictionary(d) => scrub_dict(d, doomed),
+        Object::Stream(s) => scrub_dict(&mut s.dict, doomed),
+        Object::Array(items) => {
+            for item in items.iter_mut() {
+                if matches!(item, Object::Reference(r) if doomed.contains(r)) {
+                    *item = Object::Null;
+                } else {
+                    scrub(item, doomed);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn scrub_dict(d: &mut Dictionary, doomed: &BTreeSet<ObjectId>) {
+    for key in STRIPPED_KEYS {
+        d.remove(key);
+    }
+    // An annotation: `/Type /Annot` is optional, `/Rect` and `/Subtype` are not.
+    if d.has(b"Rect")
+        && let Ok(Object::Name(subtype)) = d.get(b"Subtype")
+    {
+        let markup = MARKUP_SUBTYPES.contains(&subtype.as_slice());
+        d.remove(b"M");
+        if markup {
+            d.remove(b"T");
+            d.remove(b"CreationDate");
+        }
+    }
+    let dangling: Vec<Vec<u8>> = d
+        .iter()
+        .filter(|(_, v)| matches!(v, Object::Reference(r) if doomed.contains(r)))
+        .map(|(k, _)| k.clone())
+        .collect();
+    for key in dangling {
+        d.remove(&key);
+    }
+    for (_, v) in d.iter_mut() {
+        scrub(v, doomed);
+    }
+}
+
+/// FR-017 / F2: the trailer keeps only `/Root` (no `/Info`, `/ID`); `/Metadata` streams, XML
+/// streams, page thumbnails, `/PieceInfo`, annotation authors and dates and automatic actions
+/// are removed; then everything no longer reachable from `/Root` is pruned, which also drops
+/// the Info dictionaries of earlier revisions of an incrementally updated file.
+fn strip_pdf(doc: &mut Document) -> Result<(), MediaRefusal> {
+    let root = doc
+        .trailer
+        .get(b"Root")
+        .map_err(|_| MediaRefusal::Corrupt)?
+        .clone();
+    let mut doomed = BTreeSet::new();
+    for (id, obj) in &doc.objects {
+        if let Some(d) = dict_of(obj)
+            && (name_is(d, b"Type", b"Metadata")
+                || (matches!(obj, Object::Stream(_)) && name_is(d, b"Subtype", b"XML")))
+        {
+            doomed.insert(*id);
+        }
+    }
+    doc.trailer = Dictionary::new();
+    doc.trailer.set("Root", root);
+    for obj in doc.objects.values_mut() {
+        scrub(obj, &doomed);
+    }
+    for id in &doomed {
+        doc.objects.remove(id);
+    }
+    doc.prune_objects();
+    Ok(())
+}
+
 fn ingest_pdf(bytes: &[u8]) -> Result<Ingested, MediaRefusal> {
     if raw_has_unsafe_name(bytes) {
         return Err(MediaRefusal::PdfUnsafe);
     }
-    let mut doc = Document::load_mem(bytes).map_err(|_| MediaRefusal::Corrupt)?;
+    let mut doc = load_pdf(bytes)?;
     if doc.is_encrypted() || doc.was_encrypted() || doc.trailer.has(b"Encrypt") {
         return Err(MediaRefusal::PdfUnsafe);
     }
+    // Script reachable through `/OpenAction` or `/AA` is refused here, before those keys are
+    // stripped: every object is checked, referenced or not.
     if doc.objects.values().any(object_is_unsafe)
         || doc.trailer.iter().any(|(_, v)| object_is_unsafe(v))
     {
         return Err(MediaRefusal::PdfUnsafe);
     }
-
-    // Collect then delete: the Info object, every Metadata stream, and the Metadata keys that
-    // point at them.
-    let mut doomed = Vec::new();
-    if let Ok(Object::Reference(id)) = doc.trailer.get(b"Info") {
-        doomed.push(*id);
-    }
-    for (id, obj) in &doc.objects {
-        let dict = match obj {
-            Object::Dictionary(d) => Some(d),
-            Object::Stream(s) => Some(&s.dict),
-            _ => None,
-        };
-        if let Some(d) = dict {
-            if matches!(d.get(b"Type"), Ok(Object::Name(n)) if n == b"Metadata") {
-                doomed.push(*id);
-            }
-            if let Ok(Object::Reference(r)) = d.get(b"Metadata") {
-                doomed.push(*r);
-            }
-        }
-    }
-    doc.trailer.remove(b"Info");
-    doc.trailer.remove(b"ID");
-    for obj in doc.objects.values_mut() {
-        match obj {
-            Object::Dictionary(d) => {
-                d.remove(b"Metadata");
-            }
-            Object::Stream(s) => {
-                s.dict.remove(b"Metadata");
-            }
-            _ => {}
-        }
-    }
-    for id in doomed {
-        doc.objects.remove(&id);
-    }
+    strip_pdf(&mut doc)?;
 
     let mut master = Vec::new();
     doc.save_to(&mut master)
         .map_err(|_| MediaRefusal::Corrupt)?;
-    // Defence in depth: the result must still be a PDF and carry no markers.
+    // Defence in depth: the result must still be a PDF and carry no unsafe names.
     if sniff(&master) != Some(Sniffed::Pdf) {
         return Err(MediaRefusal::Corrupt);
+    }
+    if raw_has_unsafe_name(&master) {
+        return Err(MediaRefusal::PdfUnsafe);
     }
     Ok(Ingested {
         kind: Kind::Document,
@@ -511,5 +765,91 @@ mod tests {
         assert!(!raw_has_unsafe_name(
             b"<< /Title (JS and JavaScript talk) >>"
         ));
+        for name in UNSAFE_NAMES {
+            let mut raw = b"<< /".to_vec();
+            raw.extend_from_slice(name);
+            raw.extend_from_slice(b" 1 >>");
+            assert!(
+                raw_has_unsafe_name(&raw),
+                "{}",
+                String::from_utf8_lossy(name)
+            );
+        }
+    }
+
+    #[test]
+    fn raw_scan_decodes_hex_escapes_f9() {
+        assert!(raw_has_unsafe_name(b"<< /S /JavaScr#69pt >>"));
+        assert!(raw_has_unsafe_name(b"<< /J#53 (x) >>"));
+        assert!(raw_has_unsafe_name(b"<</#58#46#41 1>>"));
+        // An invalid escape stays literal and is not a match.
+        assert!(!raw_has_unsafe_name(b"<< /J#5 1 >>"));
+        assert!(!raw_has_unsafe_name(b"<< /JS#zz 1 >>"));
+    }
+
+    #[test]
+    fn raw_scan_ignores_names_inside_literal_strings() {
+        assert!(!raw_has_unsafe_name(
+            b"<< /URI (https://example.com/JS/Launch) >>"
+        ));
+        assert!(!raw_has_unsafe_name(b"<< /T (a \\) /JS (b) c) >>"));
+        // An unclosed '(' is not a string: what follows is still scanned.
+        assert!(raw_has_unsafe_name(b"( /JavaScript"));
+    }
+
+    #[test]
+    fn markup_annotation_author_goes_form_field_name_stays() {
+        let out = ingest(&read("accepted/rich-metadata.pdf")).unwrap();
+        assert!(contains(&out.master, "nnk-field-name"));
+        let doc = Document::load_mem(&out.master).unwrap();
+        assert_eq!(doc.get_pages().len(), 1);
+        for obj in doc.objects.values() {
+            if let Some(d) = dict_of(obj) {
+                assert!(!d.has(b"PieceInfo") && !d.has(b"Thumb") && !d.has(b"M"));
+                assert!(!name_is(d, b"Subtype", b"XML"));
+            }
+        }
+    }
+
+    #[test]
+    fn incremental_revision_info_is_pruned_f2() {
+        let input = read("accepted/incremental.pdf");
+        // The fixture really has the orphan: lopdf loads both Info dictionaries.
+        let before = Document::load_mem(&input).unwrap();
+        assert!(before.objects.contains_key(&(5, 0)));
+        assert!(before.objects.contains_key(&(12, 0)));
+        let out = ingest(&input).unwrap();
+        let doc = Document::load_mem(&out.master).unwrap();
+        assert!(!doc.objects.contains_key(&(5, 0)));
+        assert!(!doc.objects.contains_key(&(12, 0)));
+        assert_eq!(doc.trailer.iter().count(), 2, "only /Root and /Size");
+    }
+
+    #[test]
+    fn automatic_actions_are_stripped_f1() {
+        let out = ingest(&read("accepted/openaction-uri.pdf")).unwrap();
+        let doc = Document::load_mem(&out.master).unwrap();
+        assert!(doc.catalog().unwrap().get(b"OpenAction").is_err());
+        for obj in doc.objects.values() {
+            if let Some(d) = dict_of(obj) {
+                assert!(!d.has(b"AA") && !d.has(b"OpenAction"));
+            }
+        }
+    }
+
+    #[test]
+    fn decompression_limits_refuse_bombs_f3() {
+        assert_eq!(
+            ingest(&read("refused/objstm-bomb.pdf")).err(),
+            Some(MediaRefusal::PdfUnsafe)
+        );
+        assert_eq!(
+            ingest(&read("refused/objstm-total.pdf")).err(),
+            Some(MediaRefusal::PdfUnsafe)
+        );
+        // Small object streams are expanded normally on the real load.
+        let doc = load_pdf(&read("accepted/objstm-small.pdf")).unwrap();
+        assert!(doc.objects.contains_key(&(20, 0)));
+        assert!(doc.objects.contains_key(&(21, 0)));
     }
 }

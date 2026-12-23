@@ -89,9 +89,48 @@ needed for a 1-minute target); fully dynamic `no-store` (slower TTFB, risks SC-0
   can add `video` (50 MB, 120 s) without touching image/PDF paths. `MediaStore` gains
   `open_range` additively in 006 for HTTP Range/206. Variants: WebP at widths 320, 640,
   960, 1,280, 1,920 (never upscaled) plus the original-format master.
-- PDF: parse with `lopdf`, delete the `/Info` dictionary and the catalog `/Metadata` stream,
-  refuse encrypted or JavaScript-bearing (`/JS`, `/JavaScript`, `/OpenAction` with JS) files,
-  save.
+- PDF (amended after security review F1, F2, F9): parse with `lopdf` and **refuse** a file if
+  any of these names appears as a key or value, in the parsed objects or in a raw scan of the
+  bytes that decodes `#xx` escapes and skips literal strings: `/JS`, `/JavaScript`, `/Launch`,
+  `/Encrypt`, `/XFA`, `/EmbeddedFile(s)`, `/FileAttachment`, `/RichMedia`, `/SubmitForm`,
+  `/ImportData`, `/GoToR`, `/GoToE`. Script reachable through `/OpenAction` or `/AA` is refused
+  by that check; the `/OpenAction` and `/AA` keys themselves are then **removed** everywhere (a
+  `/URI` or `/GoTo` open action is not worth refusing a résumé for). Metadata removal: the
+  trailer keeps only `/Root` (no `/Info`, `/ID`); every `/Type /Metadata` and `/Subtype /XML`
+  stream, every `/Metadata`, `/PieceInfo` and `/Thumb` key, `/M` on annotations and `/T` and
+  `/CreationDate` on markup annotations are removed (a form field's `/T` is its name and stays);
+  then `prune_objects()` drops everything unreachable from `/Root`, which removes the Info
+  dictionaries of earlier revisions of incrementally updated files. The saved output is scanned
+  again and must still sniff as PDF. Link annotations with `/URI` actions are kept (user
+  initiated). Corpus: `refused/{xfa,attachment,file-attachment-annot,richmedia,submit-form,
+  import-data,gotor,gotoe,launch,hex-escaped-js}.pdf`, `accepted/{incremental,rich-metadata,
+  openaction-uri}.pdf`.
+- Resource limits (amended after security review F3, F12):
+  - Concurrency: `media::pool::IngestPool`, a semaphore with **2 permits** (constructor
+    parameter; T019 wires it from config). A request that finds no free permit gets `503 #busy`
+    with `Retry-After: 5` at once, never queued, so waiting uploads do not hold memory; routes
+    take the permit before buffering the body, and a permit is held until the blocking work ends
+    even if the client goes away. The web client queues uploads 2 at a time (F3, frontend).
+  - Images: the header check (8,000 px, 40 MP) and decoder `Limits` (512 MB) stay. Estimated
+    peak per image ingest is about 0.8 GB (40 MP 16-bit decode 320 MB, orientation copy, 8-bit
+    copy for the encoder, Lanczos3 f32 intermediate about 150 MB), so 2 permits ≈ 1.6 GB.
+  - PDF: lopdf's per-stream inflate limit is lowered from 256 MiB to **32 MiB**, and a **32 MiB
+    total** budget covers every object and cross-reference stream: a first load keeps object
+    streams compressed (renamed by a load filter) and inflates each against the remaining
+    budget before the real load. Content streams are never inflated (copied as is). More than
+    50,000 objects is refused. Exceeding a limit is `pdf-unsafe`.
+  - Container: `mem_limit: 2g` on `api` in `infra/compose.yaml`. The host has 16 GB and 8 CPUs
+    and also runs Postgres with the owner's real data; 2 GB covers two worst-case ingests plus
+    the base process and Argon2 (2 × 19 MiB). If an estimate is wrong, the kernel kills the
+    `api` container, not Postgres.
+  - Crashes: ingest runs under `spawn_blocking` with `catch_unwind`; a panic or a lost task is
+    refused as `corrupt` and logged (`media_ingest_panicked`). The release profile must keep
+    `panic = "unwind"`; `media/pool.rs` has a `compile_error!` for `panic = "abort"`.
+- Download names (security review F7): `media::filename::sanitize_name` (stored
+  `original_name`) and `pdf_download_name` (always `.pdf`) drop control and bidi characters,
+  replace `" ; \ / : * ? < > |` with `_`, strip leading dots and spaces, and cap at 100
+  characters — a subset of the `is_safe_file_name()` CHECK. `content_disposition()` writes
+  `filename="<ASCII fallback>"; filename*=UTF-8''<RFC 8187 percent-encoding>` (RFC 6266).
 - Atomicity (FR-023): files are written under `tmp/` then `rename`d into `objects/<uuid>/` only
   after the DB row commits; a startup/cron sweep removes `tmp/` entries older than 1 h and
   `objects/` directories without a row.

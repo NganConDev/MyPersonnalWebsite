@@ -52,7 +52,7 @@ uses (`alsoPublishMedia`, default true), validated the same way.
 | bytes | bigint | ≤ 10 MB |
 | width, height | int NULL | images only; long edge ≤ 8,000 |
 | sha256 | bytea(32) | content hash of master; in public URLs |
-| original_name | text | ≤ 200 chars, sanitized, used for PDF download name |
+| original_name | text | owner-only (not in `public_media`); sanitized on ingest; CHECK `is_safe_file_name` (below) |
 | alt_en, alt_vi | text NULL | ≤ 300 chars |
 | decorative | bool | images only; true ⇒ alt not required |
 | caption_en, caption_vi | text NULL | ≤ 300 |
@@ -66,7 +66,9 @@ and lists "used in" (FR-020).
 ## Publishing (module `publishing`)
 
 **slug_history** — `(kind text, old_slug text, item_id uuid, changed_at)`, PK `(kind, old_slug)`.
-Public lookups by an old slug return a 308 to the current slug (FR-009).
+Public lookups by an old slug return a 308 to the current slug (FR-009). Public code reads only
+`public_slug_redirects`, never this table, so an old slug of a non-public project gets the same 404
+as an unknown slug.
 
 ## Portfolio (module `portfolio`) — all publishable
 
@@ -81,7 +83,7 @@ Public lookups by an old slug return a 308 to the current slug (FR-009).
 | **skills** | group_id → skill_groups, name (≤ 60, not localized), position; referenced by `experience_skills`, `project_skills` (FK RESTRICT) |
 | **projects** | slug (UNIQUE, kebab-case ≤ 80), title, summary (≤ 300), role, start_month, end_month, featured smallint NULL UNIQUE CHECK 1–3, position, case_study jsonb (R5) |
 | **project_links** | project_id, url (https), label, verified bool, checked_on, position |
-| **resumes** | locale (UNIQUE), media_id → media (kind = document), updated_on date, filename (≤ 100, `.pdf`) |
+| **resumes** | locale (UNIQUE), media_id → media (kind = document), updated_on date, filename (`is_safe_file_name`, ≥ 5 chars, ends in lowercase `.pdf`) |
 
 Join tables: `experience_skills(experience_id, skill_id)`, `project_skills(project_id, skill_id)`,
 `experience_projects(experience_id, project_id)`.
@@ -93,7 +95,8 @@ Every media id in it is mirrored into `media_usages`.
 
 ## Public views
 
-`public_media`, `public_profile`, `public_contact_channel`, `public_social_profiles` (also
+`public_media` (not `original_name`), `public_profile` (`portrait_id`/`share_image_id` are NULL
+unless the asset is in `public_media`), `public_contact_channel`, `public_social_profiles` (also
 `verified`), `public_experiences`, `public_education`, `public_skill_groups`, `public_projects`,
 `public_project_links` (also `verified`, parent project public), `public_resumes` (resume and its
 media both public, media kind = document). Each is `WHERE state = 'published' AND visibility =
@@ -109,12 +112,12 @@ Children have no state of their own, so four more views expose them only through
 | `public_experience_skills` | joins whose experience is in `public_experiences` and skill in `public_skills` |
 | `public_project_skills` | joins whose project is in `public_projects` and skill in `public_skills` |
 | `public_experience_projects` | joins whose experience is in `public_experiences` and project in `public_projects` |
+| `public_slug_redirects` | `(old_slug, slug)`: project `slug_history` rows whose project is in `public_projects`, excluding an old slug that is the current one again |
 
-All 14 views are `security_barrier`, owned by `app_migrator`, and `SELECT`-only for
+All 15 views are `security_barrier`, owned by `app_migrator`, and `SELECT`-only for
 `app_runtime`. They never expose the owner-only columns `state`, `visibility`, `scheduled_at`,
-`version`, `import_key`, `attention` or `created_at`. They do expose media ids
-(`public_profile.portrait_id` and `share_image_id`, and the ids inside `case_study`) unfiltered,
-so the FR-007 filtering above is the API's job.
+`version`, `import_key`, `attention` or `created_at`. Media ids inside `public_projects.case_study`
+are not filtered by the view, so FR-007 filtering of those stays the API's job.
 
 **Resolved in the migrations** (verified on PostgreSQL 18, T005/T006/T010/T011):
 - `projects.featured`: `CONSTRAINT projects_featured_key UNIQUE (featured) DEFERRABLE INITIALLY
@@ -128,7 +131,15 @@ so the FR-007 filtering above is the API's job.
   `id = 1` and `state ∈ {draft, published}`.
 - Deleting a referenced media asset, skill or project raises SQLSTATE `23001` (restrict_violation),
   not `23503`. The API maps `23001` to `409 in-use`.
-- `auth_throttle.scope_key` accepts `src:%` or `media:%` (≤ 64 chars) for the R12 `media_upload` scope.
+- `auth_throttle.scope_key` accepts `src:%` or `media:%` (≤ 64 chars) for the R12 `media_upload`
+  scope. The old CHECK is removed with a plain `DROP CONSTRAINT auth_throttle_scope_key_check`, so
+  a wrong name fails the migration (security review F11).
+- `is_safe_file_name(text)` (security review F7) guards `media_assets.original_name` and
+  `resumes.filename`, matching the Rust sanitizer `media::filename`: 1–100 characters; no control
+  characters (C0, DEL, C1); no bidi embeddings or isolates (U+202A–202E, U+2066–2069); none of
+  `" ; \ / : * ? < > |`; no leading dot or space; no trailing space. Unicode letters are allowed.
+  The function is `IMMUTABLE` with a fixed `search_path`, and its EXECUTE right is public, which
+  CHECK evaluation needs.
 
 ## Audit (module `identity`, extended)
 

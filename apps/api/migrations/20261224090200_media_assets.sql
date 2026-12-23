@@ -2,6 +2,25 @@
 
 CREATE TYPE public.media_kind AS ENUM ('image', 'document');
 
+-- CHECK helper (security review F7): a file name that is safe in a Content-Disposition header and
+-- on any file system. It matches the output of `media::filename` (the Rust sanitizer): at most
+-- 100 characters; no control characters (C0, DEL, C1), no bidi embeddings or isolates
+-- (U+202A–202E, U+2066–2069), none of " ; \ / : * ? < > |; no leading dot or space, no trailing
+-- space. Unicode letters are allowed (the header carries RFC 6266 filename*=UTF-8'').
+CREATE FUNCTION public.is_safe_file_name(name text)
+  RETURNS boolean
+  LANGUAGE sql
+  IMMUTABLE
+  PARALLEL SAFE
+  SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT pg_catalog.char_length(name) BETWEEN 1 AND 100
+     AND name OPERATOR(pg_catalog.!~) U&'[\0001-\001F\007F-\009F\202A-\202E\2066-\2069]'
+     AND name OPERATOR(pg_catalog.!~) '[";\\/:*?<>|]'
+     AND name OPERATOR(pg_catalog.!~) '^[. ]'
+     AND name OPERATOR(pg_catalog.!~) ' $'
+$$;
+
 CREATE TABLE public.media_assets (
   id              uuid PRIMARY KEY,
   kind            public.media_kind NOT NULL,
@@ -11,7 +30,8 @@ CREATE TABLE public.media_assets (
   width           integer NULL CHECK (width BETWEEN 1 AND 8000),
   height          integer NULL CHECK (height BETWEEN 1 AND 8000),
   sha256          bytea NOT NULL CHECK (octet_length(sha256) = 32),
-  original_name   text NOT NULL CHECK (char_length(original_name) BETWEEN 1 AND 200),
+  -- Owner-only (not in public_media, F6); sanitized on ingest, checked again here (F7).
+  original_name   text NOT NULL CHECK (public.is_safe_file_name(original_name)),
   alt_en          text NULL CHECK (char_length(alt_en) <= 300),
   alt_vi          text NULL CHECK (char_length(alt_vi) <= 300),
   decorative      boolean NOT NULL DEFAULT false,

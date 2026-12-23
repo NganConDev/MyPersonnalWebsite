@@ -290,7 +290,9 @@ CREATE TABLE public.resumes (
   locale          text NOT NULL UNIQUE CHECK (locale IN ('en', 'vi')),
   media_id        uuid NOT NULL REFERENCES public.media_assets (id) ON DELETE RESTRICT,
   updated_on      date NOT NULL,
-  filename        text NOT NULL CHECK (char_length(filename) <= 100 AND filename ~* '\.pdf$'),
+  -- The public download name (F7): a safe file name with a stem, ending in lowercase `.pdf`.
+  filename        text NOT NULL
+    CHECK (public.is_safe_file_name(filename) AND char_length(filename) >= 5 AND filename ~ '\.pdf$'),
 
   -- Publishable columns (DM § Shared types).
   state           public.publish_state NOT NULL DEFAULT 'draft',

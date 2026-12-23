@@ -63,7 +63,8 @@ are serialized through the orchestrator. Integration tests run against the isola
   inside a published project omitted (FR-002, FR-003, FR-007, SC-002).
 - [x] T013 [US1] [BE] Test: static check `apps/api/tests/public_queries_use_views.rs` fails if
   `portfolio/public.rs` or `media/serve.rs` names a base table (R2).
-- [ ] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): 20 s tick, advisory
+- [ ] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): registered `Schedulable`
+  publishers (table + validation callback; portfolio registers its tables, 006 adds posts), 20 s tick, advisory
   lock, validate per row, failed → draft + attention + `content_schedule_failed`. Integration
   tests: on-time publish, two concurrent runners publish once, invalid-at-time path.
 - [ ] T015 [US1] [BE] Impl `publishing/slugs.rs` + 308 on old slugs (FR-009); integration test.
@@ -119,7 +120,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   004 forwarder. **004 review F2**: every form renders the session CSRF token in a hidden `csrf`
   field and each action forwards `field(form, 'csrf', 64)`; actions never fetch the token
   themselves. Negative test: an action posted with a missing or foreign `csrf` → 403 `#csrf`.
-- [ ] T032 [US2] [FE] Preview route `…/[type]/[id]/preview` (design C12): public body components,
+- [ ] T032 [US2] [FE] Shared preview route `app/workspace/(shell)/preview/[type]/[id]` (design §4, C12; 006 reuses it): public body components,
   "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
 - [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media ·
   More (C1, C2); Overview "Content" panel (C13).
@@ -143,7 +144,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   R6, FR-025), `next/image` variant loader (R9, FR-021), sitemap from `/public/sitemap`; remove
   `app/media/[...path]` and the file résumé route; e2e/test stack seeds fixtures via T037.
 - [ ] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
-  (unchanged — do not regenerate) and Lighthouse budgets pass on the CMS-backed site (SC-004).
+  (unchanged — do not regenerate in 005; 006 T054 regenerates them only for its Writing header link, with the diff reviewed) and Lighthouse budgets pass on the CMS-backed site (SC-004).
 
 ## Phase 7: US5 — Audit (P3)
 

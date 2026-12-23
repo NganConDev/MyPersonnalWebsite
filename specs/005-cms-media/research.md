@@ -38,6 +38,9 @@ and runs one `UPDATE … SET state='published', published_at=scheduled_at, sched
 WHERE state='scheduled' AND scheduled_at <= now() RETURNING …` for items that pass publish
 validation (checked per row in the same transaction); invalid rows go to `draft` with
 `attention` set and a `content_schedule_failed` event (FR-031). One audit event per row.
+`publishing` cannot depend on `portfolio` or later modules, so the scheduler iterates registered
+`Schedulable` publishers (each: table name constant, a validation callback, the audit kind) supplied
+at startup by `portfolio` (and by `blog` in 006).
 **Rationale**: FR-004 (≤ 1 min, once, multi-instance safe) with the roadmap's "Tokio + PG lock,
 no queue" rule. Worst case latency 20 s + 60 s web cache ≤ 80 s → tightened by R6 (cache 30 s).
 
@@ -77,7 +80,14 @@ needed for a 1-minute target); fully dynamic `no-store` (slower TTFB, risks SC-0
   first bytes do not match, is refused (FR-016) and a `media_upload_refused` event is written.
 - Images: header-only dimension read first (refuse > 8,000 px long edge or > 40 MP), then full
   decode with `image` crate `Limits` (max alloc 512 MB) and **re-encode** to strip every metadata
-  block (EXIF, GPS, XMP, ICC kept only as sRGB conversion). Variants: WebP at widths 320, 640,
+  block (EXIF, GPS, XMP, text chunks). EXIF orientation is applied before re-encoding. ICC profiles
+  are dropped, not converted (no colour-management crate; owner images are expected to be sRGB —
+  revisit only if a non-sRGB image renders wrongly). WebP variants are lossless (the `image` crate
+  has no lossy WebP encoder); T043/T039 must confirm page weight and Lighthouse budgets still pass,
+  otherwise switch variants to lossy JPEG or adopt a lossy WebP encoder with a plan amendment.
+- Ingest dispatches on the sniffed kind with a per-kind size limit and per-route body limit, so 006
+  can add `video` (50 MB, 120 s) without touching image/PDF paths. `MediaStore` gains
+  `open_range` additively in 006 for HTTP Range/206. Variants: WebP at widths 320, 640,
   960, 1,280, 1,920 (never upscaled) plus the original-format master.
 - PDF: parse with `lopdf`, delete the `/Info` dictionary and the catalog `/Metadata` stream,
   refuse encrypted or JavaScript-bearing (`/JS`, `/JavaScript`, `/OpenAction` with JS) files,

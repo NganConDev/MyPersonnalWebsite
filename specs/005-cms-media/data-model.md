@@ -47,7 +47,7 @@ uses (`alsoPublishMedia`, default true), validated the same way.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid PK | |
-| kind | ENUM image \| document | |
+| kind | `media_kind` ENUM image \| document | 006 adds `video` with `ALTER TYPE … ADD VALUE` |
 | content_type | text | image/jpeg, image/png, image/webp, application/pdf |
 | bytes | bigint | ≤ 10 MB |
 | width, height | int NULL | images only; long edge ≤ 8,000 |

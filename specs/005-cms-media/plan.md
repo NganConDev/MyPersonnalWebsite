@@ -93,7 +93,8 @@ operator: pnpm --filter web content:export → api portfolio import
 | Path | Contents |
 |---|---|
 | `features/admin/` | Shared admin components from design-proposal: StatusBadge, PublishPanel, BilingualField, MediaPicker, DataTable, EmptyState, ValidationSummary, UnsavedGuard, ConflictBanner |
-| `app/workspace/(shell)/portfolio/` | overview, `[type]` list, `[type]/[id]` editor, `[type]/[id]/preview`, `profile`, `resume` |
+| `app/workspace/(shell)/portfolio/` | overview, `[type]` list, `[type]/[id]` editor, `profile`, `resume` |
+| `app/workspace/(shell)/preview/[type]/[id]/` | shared preview route (design C12), reused by 006 with `type=post` |
 | `app/workspace/(shell)/media/` | library, `[id]` detail; upload route handler (R13) |
 | `features/portfolio/` | data source switched from `src/content` to the public API client; `next/image` loader (R9) |
 | `scripts/content-export.ts` | export for the import (R10) |

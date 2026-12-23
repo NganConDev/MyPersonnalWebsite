@@ -164,7 +164,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T042 [P] [QA] Visual references for new workspace pages only (design §11), pinned container.
 - [ ] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
-- [ ] T044 [P] [OPS] README runbook: media volume backup/restore, export + import procedure,
+- [ ] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
   sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`
   excludes `.local/` and nested `.env*` (004 review F11).
 - [ ] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).

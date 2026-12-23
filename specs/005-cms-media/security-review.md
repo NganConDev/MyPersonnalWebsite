@@ -301,3 +301,13 @@ cd .worktrees/005/apps/web && node --experimental-strip-types -e '<refusalMessag
 
 No Docker, no database, no migrations. `make audit` and `make secrets` were not run in this early
 review.
+
+## Resolutions (recorded by the orchestrator)
+
+| Finding | Status | Where |
+|---|---|---|
+| F4 | DB part resolved: `public_slug_redirects` view (only old slug → slug of a public project) | adca213. Open: remove the `slug_history` exemption from `public_queries_use_views.rs` (T013b) and make the public project route read `public_slug_redirects` (T035) |
+| F6 | Resolved: `public_media` no longer exposes `original_name` | adca213 |
+| F7 | DB half resolved: `is_safe_file_name()` CHECK on `media_assets.original_name` (≤ 100) and `resumes.filename` (`.pdf`, case-sensitive) | adca213. Backend half (sanitizer + RFC 6266 encoder): backend-005 |
+| F11 | Resolved: plain `DROP CONSTRAINT auth_throttle_scope_key_check` (fails loudly) | adca213 |
+| F14 | Resolved in the view: `public_profile` nulls non-public `portrait_id`/`share_image_id`; case-study media ids stay an API filter (FR-007) | adca213 |

@@ -16,8 +16,10 @@ export default async function OverviewPage() {
   const { session } = await currentSession();
   const { lang, t, zone } = await workspaceCopy();
   if (!session) return null;
-  // The idle window as the API reports it: this request has just renewed the session.
-  const idle = Math.max(1, Math.round((Date.parse(session.idleExpiresAt) - Date.now()) / 60000));
+  // The idle window as the API reports it. The API renews it at most once a minute (sessions.rs
+  // validate_and_touch), so up to a minute may have passed: round up, or a 60-minute policy reads
+  // 59 or 60 depending on timing (qa D-087-1). Near the absolute cap the smaller value is shown.
+  const idle = Math.max(1, Math.ceil((Date.parse(session.idleExpiresAt) - Date.now()) / 60000));
   return (
     <main className="ws-main" id="main">
       <h1 className="ws-title">{t.overview}</h1>

@@ -417,7 +417,7 @@ pub(crate) async fn delete_item(
         .map(decode)
         .transpose()?
         .ok_or(ApiError::NotFound)?;
-    transition(Kind::Standard, from, Action::Delete).map_err(|_| ApiError::BadRequest)?;
+    transition(Kind::Standard, from, Action::Delete)?;
     crate::features::portfolio::usage::clear(&mut tx, spec.kind, id).await?;
     if spec.kind == ContentKind::Project {
         sqlx::query!(
@@ -437,7 +437,7 @@ pub(crate) async fn delete_item(
         if sqlstate(&e).as_deref() == Some("23001") {
             drop(tx);
             let mut conn = state.pool.acquire().await.map_err(internal("acquire"))?;
-            let used_by = used_by(&mut conn, spec.kind, id).await?;
+            let used_by = used_by(&mut conn, &state.registry, spec.kind, id).await?;
             return Err(ApiError::InUse { used_by });
         }
         return Err(ApiError::internal("owner delete", e));
@@ -456,6 +456,7 @@ pub(crate) async fn delete_item(
 /// Items that reference `id` and block its deletion.
 pub(crate) async fn used_by(
     conn: &mut PgConnection,
+    registry: &crate::features::publishing::registry::Registry,
     kind: ContentKind,
     id: Uuid,
 ) -> Result<Vec<UsedBy>, ApiError> {
@@ -477,15 +478,15 @@ pub(crate) async fn used_by(
     .fetch_all(&mut *conn)
     .await
     .map_err(internal("used by"))?;
-    titled(conn, refs).await
+    titled(conn, registry, refs).await
 }
 
 /// `{kind, id, title}` for each reference, titled through the publishing registry.
 pub(crate) async fn titled(
     conn: &mut PgConnection,
+    registry: &crate::features::publishing::registry::Registry,
     refs: Vec<(String, Uuid)>,
 ) -> Result<Vec<UsedBy>, ApiError> {
-    let registry = crate::features::portfolio::registry();
     let mut out = Vec::with_capacity(refs.len());
     for (kind, id) in refs {
         let title = match ContentKind::parse(&kind) {
@@ -637,11 +638,10 @@ macro_rules! crud {
                 ),
                 responses(
                     (status = 204, description = "Deleted"),
-                    (status = 400, description = "Not a draft or archived item", body = Problem, content_type = "application/problem+json"),
                     (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
                     (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
                     (status = 404, description = "No such item", body = Problem, content_type = "application/problem+json"),
-                    (status = 409, description = "In use (`usedBy`)", body = Problem, content_type = "application/problem+json"),
+                    (status = 409, description = "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)", body = Problem, content_type = "application/problem+json"),
                     (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
                 ))]
             pub async fn delete(

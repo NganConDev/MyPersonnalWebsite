@@ -225,10 +225,10 @@ async fn apply(
     } else {
         Kind::Standard
     };
-    // TODO(lead): a dedicated `409 #invalid-transition` problem; core/error.rs has none yet.
-    let Moved::State(to) = transition(model, from, action).map_err(|_| ApiError::BadRequest)?
-    else {
-        return Err(ApiError::BadRequest);
+    let Moved::State(to) = transition(model, from, action)? else {
+        return Err(ApiError::InvalidTransition {
+            state: from.as_str(),
+        });
     };
 
     let mut media_to_publish = Vec::new();
@@ -380,11 +380,11 @@ macro_rules! item_action {
             ),
             responses(
                 (status = 200, description = "Done", body = PublishStatus),
-                (status = 400, description = "Not allowed from the current state, or a bad time", body = Problem, content_type = "application/problem+json"),
+                (status = 400, description = "Missing, past or unexpected `at`", body = Problem, content_type = "application/problem+json"),
                 (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
                 (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
                 (status = 404, description = "No such type or item", body = Problem, content_type = "application/problem+json"),
-                (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+                (status = 409, description = "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)", body = Problem, content_type = "application/problem+json"),
                 (status = 422, description = "Publish validation failed (`problems`)", body = Problem, content_type = "application/problem+json"),
                 (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
             ))]
@@ -454,11 +454,10 @@ macro_rules! singleton_action {
             ),
             responses(
                 (status = 200, description = "Done", body = PublishStatus),
-                (status = 400, description = "Not allowed from the current state", body = Problem, content_type = "application/problem+json"),
                 (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
                 (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
                 (status = 404, description = "Not a singleton, or not saved yet", body = Problem, content_type = "application/problem+json"),
-                (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+                (status = 409, description = "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)", body = Problem, content_type = "application/problem+json"),
                 (status = 422, description = "Publish validation failed (`problems`)", body = Problem, content_type = "application/problem+json"),
                 (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
             ))]

@@ -314,6 +314,13 @@ async fn upload_read_edit_list_and_delete(admin: PgPool) {
     let r = o.json("DELETE", &format!("/owner/media/{id}"), None).await;
     assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
     assert!(o.objects().is_empty());
+    // Deferred deletion: the files wait in trash/<id>.<secs>.<random>/ for the sweep.
+    let trashed: Vec<String> = std::fs::read_dir(o.root.join("trash"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert_eq!(trashed.len(), 1);
+    assert!(trashed[0].starts_with(&format!("{id}.")), "{trashed:?}");
     assert_eq!(o.events("media_deleted").await.len(), 1);
     let r = o.json("GET", &format!("/owner/media/{id}"), None).await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
@@ -423,6 +430,13 @@ async fn replace_keeps_identity_and_changes_the_hash(admin: PgPool) {
     let res = send(o.browser.app.clone(), get(url)).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.headers()["content-type"], "image/webp");
+    assert_eq!(o.objects(), vec![id.clone()]);
+
+    // A published asset cannot be deleted: unpublish first.
+    let r = o.json("DELETE", &format!("/owner/media/{id}"), None).await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#invalid-transition");
+    assert_eq!(r.json()["state"], "published");
     assert_eq!(o.objects(), vec![id]);
 }
 

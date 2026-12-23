@@ -268,7 +268,9 @@ async fn publish_validates_and_also_publishes_used_images(admin: PgPool) {
     let r = o
         .call("DELETE", &format!("/owner/projects/{id}"), None)
         .await;
-    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json()["type"], "about:blank#invalid-transition");
+    assert_eq!(r.json()["state"], "published");
     let r = o
         .call(
             "POST",
@@ -392,7 +394,7 @@ async fn schedule_cancel_archive_restore_and_featured(admin: PgPool) {
         .await;
     assert_eq!(
         r.status,
-        StatusCode::BAD_REQUEST,
+        StatusCode::CONFLICT,
         "archived → publish is not a transition"
     );
     o.ok(

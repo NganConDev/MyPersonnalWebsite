@@ -35,6 +35,9 @@ pub struct AppState {
     pub identity: Arc<features::identity::Settings>,
     /// Media byte store and ingest limiter (Feature 005 R7, R8).
     pub media: Arc<features::media::Media>,
+    /// Publishers of every content module (Feature 005 R3): titles for `usedBy`, audit and the
+    /// overview, so lower modules (media) never import content modules.
+    pub registry: Arc<features::publishing::registry::Registry>,
 }
 
 impl AppState {
@@ -44,7 +47,14 @@ impl AppState {
             migrator: &MIGRATOR,
             identity: Arc::new(identity),
             media: Arc::new(features::media::Media::on_disk(config::DEFAULT_MEDIA_ROOT)),
+            registry: Arc::new(features::portfolio::registry()),
         }
+    }
+
+    /// The publishing registry (main and tests: every content module's publishers).
+    pub fn with_registry(mut self, registry: features::publishing::registry::Registry) -> Self {
+        self.registry = Arc::new(registry);
+        self
     }
 
     /// The media store and ingest limit to use (main: from config; tests: a temp directory).

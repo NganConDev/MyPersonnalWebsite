@@ -403,7 +403,7 @@ export interface paths {
     /** Saves alt text, captions, rights and omitted locale (R4: `version` must match). */
     put: operations['updateOwnerMedia'];
     post?: never;
-    /** Deletes an unused draft or archived asset and its files (FR-013). */
+    /** Deletes an unused draft or archived asset; its files go to trash for 48 h (FR-013). */
     delete: operations['deleteOwnerMedia'];
     options?: never;
     head?: never;
@@ -1300,6 +1300,8 @@ export interface components {
       reason?: components['schemas']['MediaRefusal'] | null;
       /** @description Equals the `x-request-id` response header. */
       request_id: string;
+      /** @description `invalid-transition`: the item's current state. */
+      state?: string | null;
       /** Format: int32 */
       status: number;
       title: string;
@@ -3109,15 +3111,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not a draft or archived item */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -3145,7 +3138,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -3519,15 +3512,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not a draft or archived item */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -3555,7 +3539,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -3902,15 +3886,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Published or scheduled: unpublish first */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -3938,7 +3913,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or published or scheduled (`invalid-transition`: unpublish first) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -4659,15 +4634,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not a draft or archived item */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -4695,7 +4661,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -5420,15 +5386,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not a draft or archived item */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -5456,7 +5413,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -5830,15 +5787,6 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Not a draft or archived item */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -5866,7 +5814,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description In use (`usedBy`) */
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -5914,15 +5862,6 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -5950,7 +5889,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6007,15 +5946,6 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['Problem'];
-        };
-      };
       /** @description No valid session */
       401: {
         headers: {
@@ -6043,7 +5973,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6177,7 +6107,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6213,7 +6143,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6272,7 +6202,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6308,7 +6238,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6367,7 +6297,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6403,7 +6333,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6462,7 +6392,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6498,7 +6428,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6557,7 +6487,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6593,7 +6523,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;
@@ -6652,7 +6582,7 @@ export interface operations {
           'application/json': components['schemas']['PublishStatus'];
         };
       };
-      /** @description Not allowed from the current state, or a bad time */
+      /** @description Missing, past or unexpected `at` */
       400: {
         headers: {
           [name: string]: unknown;
@@ -6688,7 +6618,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Changed elsewhere (`currentVersion`) */
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
       409: {
         headers: {
           [name: string]: unknown;

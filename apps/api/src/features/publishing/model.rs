@@ -17,6 +17,26 @@ pub enum State {
     Archived,
 }
 
+impl State {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Scheduled => "scheduled",
+            Self::Published => "published",
+            Self::Archived => "archived",
+        }
+    }
+}
+
+impl From<TransitionError> for crate::core::error::ApiError {
+    /// `409 #invalid-transition` with the current state.
+    fn from(e: TransitionError) -> Self {
+        Self::InvalidTransition {
+            state: e.from.as_str(),
+        }
+    }
+}
+
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema, sqlx::Type,
 )]

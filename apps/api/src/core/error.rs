@@ -50,6 +50,10 @@ pub enum ApiError {
     /// Delete of an item that something still references (005 FR-013).
     #[error("in use")]
     InUse { used_by: Vec<UsedBy> },
+    /// The action is not allowed from the item's current state (005 data model § State
+    /// transitions); `state` is that state (`draft`, `scheduled`, `published`, `archived`).
+    #[error("invalid transition")]
+    InvalidTransition { state: &'static str },
     /// An upload was refused (005 FR-016, FR-017).
     #[error("media refused")]
     MediaRefused { reason: MediaRefusal },
@@ -142,6 +146,9 @@ pub struct Problem {
     pub used_by: Option<Vec<UsedBy>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<MediaRefusal>,
+    /// `invalid-transition`: the item's current state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<&'static str>,
 }
 
 impl ApiError {
@@ -168,6 +175,7 @@ impl ApiError {
             Self::ContentChangedElsewhere { .. } => "about:blank#content-changed-elsewhere",
             Self::PublishInvalid { .. } => "about:blank#publish-invalid",
             Self::InUse { .. } => "about:blank#in-use",
+            Self::InvalidTransition { .. } => "about:blank#invalid-transition",
             Self::MediaRefused { .. } => "about:blank#media-refused",
             _ => "about:blank",
         }
@@ -231,6 +239,11 @@ impl ApiError {
                 "publish_invalid",
             ),
             Self::InUse { .. } => (StatusCode::CONFLICT, "In use", "in_use"),
+            Self::InvalidTransition { .. } => (
+                StatusCode::CONFLICT,
+                "Not allowed in this state",
+                "invalid_transition",
+            ),
             Self::MediaRefused { reason } => match reason {
                 MediaRefusal::Size | MediaRefusal::Dimensions => (
                     StatusCode::PAYLOAD_TOO_LARGE,
@@ -281,6 +294,7 @@ impl IntoResponse for ApiError {
             problems: None,
             used_by: None,
             reason: None,
+            state: None,
         };
         match &self {
             Self::ContentChangedElsewhere { current_version } => {
@@ -289,6 +303,7 @@ impl IntoResponse for ApiError {
             Self::PublishInvalid { problems } => problem.problems = Some(problems.clone()),
             Self::InUse { used_by } => problem.used_by = Some(used_by.clone()),
             Self::MediaRefused { reason } => problem.reason = Some(*reason),
+            Self::InvalidTransition { state } => problem.state = Some(state),
             _ => {}
         }
         let mut res = (status, axum::Json(problem)).into_response();
@@ -376,6 +391,10 @@ mod tests {
             id: uuid::Uuid::nil(),
             title: "T".into(),
         }];
+        let (status, v) = body_of(ApiError::InvalidTransition { state: "published" }).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(v["type"], "about:blank#invalid-transition");
+        assert_eq!(v["state"], "published");
         let (status, v) = body_of(ApiError::InUse { used_by }).await;
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(v["type"], "about:blank#in-use");

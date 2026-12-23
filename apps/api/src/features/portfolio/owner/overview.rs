@@ -147,7 +147,10 @@ async fn portfolio_overview(
             .map_err(internal("overview next"))?;
     let next_scheduled = match next {
         Some((label, kind, id, at)) => {
-            let title = titled(&mut conn, vec![(kind, id)]).await?.remove(0).title;
+            let title = titled(&mut conn, &state.registry, vec![(kind, id)])
+                .await?
+                .remove(0)
+                .title;
             Some(ScheduledItem {
                 item: ItemRef {
                     kind: label,
@@ -176,7 +179,10 @@ async fn portfolio_overview(
             .map_err(internal("overview attention"))?;
     let mut attention = Vec::with_capacity(rows.len());
     for (label, kind, id, problems) in rows {
-        let title = titled(&mut conn, vec![(kind, id)]).await?.remove(0).title;
+        let title = titled(&mut conn, &state.registry, vec![(kind, id)])
+            .await?
+            .remove(0)
+            .title;
         attention.push(AttentionItem {
             item: ItemRef {
                 kind: label,

@@ -132,8 +132,14 @@ pub trait MediaStore: Send + Sync + 'static {
     fn commit(&self, staged: Staged) -> io::Result<()>;
     /// The bytes of one file, `None` if it does not exist.
     fn read(&self, id: Uuid, file: StoredFile) -> io::Result<Option<Vec<u8>>>;
-    /// Removes every file of the asset. Missing is not an error.
+    /// Removes every file of the asset. Missing is not an error. For orphans only: a deleted
+    /// asset's files go to [`trash`](Self::trash).
     fn delete(&self, id: Uuid) -> io::Result<()>;
+    /// Moves the asset's files to `trash/<id>.<unix seconds>/` (deferred deletion, so a backup
+    /// taken during a delete never references a missing file). Missing is not an error.
+    fn trash(&self, id: Uuid) -> io::Result<()>;
+    /// Removes `trash/` entries trashed more than `older_than` ago (age from the name).
+    fn sweep_trash(&self, older_than: Duration) -> io::Result<TmpSweep>;
     /// Ids that have an `objects/` directory.
     fn object_ids(&self) -> io::Result<Vec<Uuid>>;
     /// Removes `tmp/` entries last modified more than `older_than` ago.
@@ -260,6 +266,62 @@ impl MediaStore for DiskStore {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         }
+    }
+
+    fn trash(&self, id: Uuid) -> io::Result<()> {
+        let from = self.object_dir(id);
+        if !from.exists() {
+            return Ok(());
+        }
+        let trash = self.root.join("trash");
+        fs::create_dir_all(&trash)?;
+        let secs = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        // The random part keeps two deletes of one id in one second apart.
+        let to = trash.join(format!("{id}.{secs}.{}", random_suffix()?));
+        match fs::rename(&from, &to) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+            other => other?,
+        }
+        sync_dir(&trash)?;
+        sync_dir(&self.objects())
+    }
+
+    fn sweep_trash(&self, older_than: Duration) -> io::Result<TmpSweep> {
+        let rd = match fs::read_dir(self.root.join("trash")) {
+            Ok(rd) => rd,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(TmpSweep::default()),
+            Err(e) => return Err(e),
+        };
+        let now = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut report = TmpSweep::default();
+        for entry in rd {
+            let entry = entry?;
+            // `<uuid>.<secs>.<random>`: a rename keeps the directory's mtime, so the name
+            // carries when it was trashed. Unrecognised names are left for the operator.
+            let name = entry.file_name();
+            let Some(secs) = name
+                .to_str()
+                .and_then(|n| n.split('.').nth(1))
+                .and_then(|t| t.parse::<u64>().ok())
+            else {
+                continue;
+            };
+            if now.saturating_sub(secs) < older_than.as_secs() {
+                continue;
+            }
+            match fs::remove_dir_all(entry.path()) {
+                Ok(()) => report.removed += 1,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(report)
     }
 
     fn object_ids(&self) -> io::Result<Vec<Uuid>> {

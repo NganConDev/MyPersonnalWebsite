@@ -6,6 +6,9 @@
 //!   [`super::store`]), so a directory seen at listing time already had a committed row, and an
 //!   upload finishing during the sweep cannot be mistaken for an orphan.
 //!
+//! - `trash/` entries (files of deleted assets) older than 48 hours are removed, so a backup
+//!   taken around a delete still finds every file it references.
+//!
 //! A transaction-level advisory lock makes one instance do the work.
 
 use std::sync::Arc;
@@ -22,6 +25,8 @@ pub const FIRST_RUN_DELAY: Duration = Duration::from_secs(90);
 pub const PERIOD: Duration = Duration::from_secs(60 * 60);
 /// How long a `tmp/` entry may live: well above the request timeout.
 pub const TMP_MAX_AGE: Duration = Duration::from_secs(60 * 60);
+/// How long a deleted asset's files stay in `trash/`: longer than a backup run (T020, 010).
+pub const TRASH_MAX_AGE: Duration = Duration::from_secs(48 * 60 * 60);
 /// Advisory lock key: "nnk" + feature 005 + job 1.
 pub const LOCK_KEY: i64 = 0x006e_6e6b_0005_0001;
 
@@ -31,6 +36,7 @@ pub enum Run {
     Done {
         tmp_removed: usize,
         orphans_removed: usize,
+        trash_removed: usize,
     },
 }
 
@@ -52,11 +58,12 @@ async fn blocking<T: Send + 'static>(
         .map_err(|_| SweepError::Join)??)
 }
 
-/// One sweep. `tmp_max_age` is [`TMP_MAX_AGE`] in production; tests pass zero.
+/// One sweep. The ages are [`TMP_MAX_AGE`] and [`TRASH_MAX_AGE`] in production.
 pub async fn run_once(
     pool: &PgPool,
     store: Arc<dyn MediaStore>,
     tmp_max_age: Duration,
+    trash_max_age: Duration,
 ) -> Result<Run, SweepError> {
     let mut tx = pool.begin().await?;
     let locked = sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_xact_lock($1)")
@@ -70,6 +77,10 @@ pub async fn run_once(
 
     let s = store.clone();
     let tmp_removed = blocking(move || s.sweep_tmp(tmp_max_age)).await?.removed;
+    let s = store.clone();
+    let trash_removed = blocking(move || s.sweep_trash(trash_max_age))
+        .await?
+        .removed;
 
     let s = store.clone();
     let candidates = blocking(move || s.object_ids()).await?;
@@ -87,6 +98,7 @@ pub async fn run_once(
     Ok(Run::Done {
         tmp_removed,
         orphans_removed,
+        trash_removed,
     })
 }
 
@@ -103,12 +115,18 @@ pub fn spawn(
                 _ = tokio::time::sleep(wait) => {}
                 _ = shutdown.wait_for(|stop| *stop) => return,
             }
-            match run_once(&pool, store.clone(), TMP_MAX_AGE).await {
+            match run_once(&pool, store.clone(), TMP_MAX_AGE, TRASH_MAX_AGE).await {
                 Ok(Run::Skipped) => tracing::info!("media sweep skipped: another instance runs it"),
                 Ok(Run::Done {
                     tmp_removed,
                     orphans_removed,
-                }) => tracing::info!(tmp_removed, orphans_removed, "media sweep done"),
+                    trash_removed,
+                }) => tracing::info!(
+                    tmp_removed,
+                    orphans_removed,
+                    trash_removed,
+                    "media sweep done"
+                ),
                 Err(SweepError::Db(e)) => {
                     tracing::error!(error = error_kind(&e), "media sweep failed")
                 }

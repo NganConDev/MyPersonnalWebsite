@@ -1533,16 +1533,6 @@
           "204": {
             "description": "Deleted"
           },
-          "400": {
-            "description": "Not a draft or archived item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -1574,7 +1564,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2017,16 +2007,6 @@
           "204": {
             "description": "Deleted"
           },
-          "400": {
-            "description": "Not a draft or archived item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -2058,7 +2038,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2464,7 +2444,7 @@
       },
       "delete": {
         "tags": ["owner-media"],
-        "summary": "Deletes an unused draft or archived asset and its files (FR-013).",
+        "summary": "Deletes an unused draft or archived asset; its files go to trash for 48 h (FR-013).",
         "operationId": "deleteOwnerMedia",
         "parameters": [
           {
@@ -2489,16 +2469,6 @@
         "responses": {
           "204": {
             "description": "Deleted"
-          },
-          "400": {
-            "description": "Published or scheduled: unpublish first",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
           },
           "401": {
             "description": "No valid session",
@@ -2531,7 +2501,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or published or scheduled (`invalid-transition`: unpublish first)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3390,16 +3360,6 @@
           "204": {
             "description": "Deleted"
           },
-          "400": {
-            "description": "Not a draft or archived item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -3431,7 +3391,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4306,16 +4266,6 @@
           "204": {
             "description": "Deleted"
           },
-          "400": {
-            "description": "Not a draft or archived item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -4347,7 +4297,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4790,16 +4740,6 @@
           "204": {
             "description": "Deleted"
           },
-          "400": {
-            "description": "Not a draft or archived item",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -4831,7 +4771,7 @@
             }
           },
           "409": {
-            "description": "In use (`usedBy`)",
+            "description": "In use (`usedBy`), or not a draft or archived item (`invalid-transition`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4899,16 +4839,6 @@
               }
             }
           },
-          "400": {
-            "description": "Not allowed from the current state",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -4940,7 +4870,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5018,16 +4948,6 @@
               }
             }
           },
-          "400": {
-            "description": "Not allowed from the current state",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
           "401": {
             "description": "No valid session",
             "content": {
@@ -5059,7 +4979,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5246,7 +5166,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5286,7 +5206,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5374,7 +5294,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5414,7 +5334,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5502,7 +5422,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5542,7 +5462,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5630,7 +5550,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5670,7 +5590,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5758,7 +5678,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5798,7 +5718,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5886,7 +5806,7 @@
             }
           },
           "400": {
-            "description": "Not allowed from the current state, or a bad time",
+            "description": "Missing, past or unexpected `at`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5926,7 +5846,7 @@
             }
           },
           "409": {
-            "description": "Changed elsewhere (`currentVersion`)",
+            "description": "Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7194,6 +7114,10 @@
           "request_id": {
             "type": "string",
             "description": "Equals the `x-request-id` response header."
+          },
+          "state": {
+            "type": ["string", "null"],
+            "description": "`invalid-transition`: the item's current state."
           },
           "status": {
             "type": "integer",

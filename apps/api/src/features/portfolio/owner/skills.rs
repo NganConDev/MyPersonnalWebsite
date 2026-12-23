@@ -91,7 +91,8 @@ async fn save_skills(
         .await
         .map_err(internal("skill references"))?;
         if !refs.is_empty() {
-            let used_by = titled(conn, refs).await?;
+            // Skills are referenced only by portfolio items, which this module's registry names.
+            let used_by = titled(conn, &crate::features::portfolio::registry(), refs).await?;
             return Err(ApiError::InUse { used_by });
         }
         sqlx::query!("DELETE FROM skills WHERE id = ANY($1)", &removed)

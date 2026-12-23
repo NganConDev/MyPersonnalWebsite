@@ -31,7 +31,7 @@ use crate::AppState;
 use crate::core::error::{ApiError, MediaRefusal, Problem, UsedBy, ensure_version_matched};
 use crate::features::identity::events::{self, Details, Event, EventType, Outcome, ThrottleScope};
 use crate::features::identity::extract::{Session, level};
-use crate::features::publishing::registry::ContentKind;
+use crate::features::publishing::registry::{ContentKind, Registry};
 use crate::features::publishing::{State as PublishState, Visibility};
 
 /// Body limit of the media routes: one 10 MB file plus the small text fields.
@@ -303,8 +303,13 @@ async fn fetch(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, ApiErro
 }
 
 /// The items that use an asset: `media_usages` plus the direct references (profile images,
-/// résumés), each named through the publishing registry.
-async fn used_by(conn: &mut PgConnection, id: Uuid) -> Result<Vec<UsedBy>, ApiError> {
+/// résumés), each named through the publishing registry in `AppState` (media never imports the
+/// content modules).
+async fn used_by(
+    conn: &mut PgConnection,
+    registry: &Registry,
+    id: Uuid,
+) -> Result<Vec<UsedBy>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT owner_kind AS "kind!", owner_id AS "id!" FROM media_usages WHERE media_id = $1
            UNION SELECT 'profile', '00000000-0000-0000-0000-000000000000'::uuid FROM profile
@@ -316,7 +321,6 @@ async fn used_by(conn: &mut PgConnection, id: Uuid) -> Result<Vec<UsedBy>, ApiEr
     .fetch_all(&mut *conn)
     .await
     .map_err(internal("media used by"))?;
-    let registry = crate::features::portfolio::registry();
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
         let title = match ContentKind::parse(&r.kind) {
@@ -823,7 +827,7 @@ async fn get_media(
     let id = parse_id(&id)?;
     let mut conn = state.pool.acquire().await.map_err(internal("acquire"))?;
     let row = fetch(&mut conn, id).await?.ok_or(ApiError::NotFound)?;
-    let used_by = used_by(&mut conn, id).await?;
+    let used_by = used_by(&mut conn, &state.registry, id).await?;
     Ok(axum::Json(OwnerMediaDetail {
         media: row.into_owner(),
         used_by,
@@ -1019,7 +1023,7 @@ async fn replace_media(
 
 // --- DELETE /owner/media/{id} ----------------------------------------------------------------
 
-/// Deletes an unused draft or archived asset and its files (FR-013).
+/// Deletes an unused draft or archived asset; its files go to trash for 48 h (FR-013).
 #[utoipa::path(
     delete,
     path = "/media/{id}",
@@ -1031,11 +1035,10 @@ async fn replace_media(
     ),
     responses(
         (status = 204, description = "Deleted"),
-        (status = 400, description = "Published or scheduled: unpublish first", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such asset", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "In use (`usedBy`)", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "In use (`usedBy`), or published or scheduled (`invalid-transition`: unpublish first)", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1055,7 +1058,7 @@ async fn delete_media(
     .await
     .map_err(internal("media delete lookup"))?
     .ok_or(ApiError::NotFound)?;
-    transition(Kind::Standard, current, Action::Delete).map_err(|_| ApiError::BadRequest)?;
+    transition(Kind::Standard, current, Action::Delete)?;
     let deleted = sqlx::query!("DELETE FROM media_assets WHERE id = $1", id)
         .execute(&mut *tx)
         .await;
@@ -1065,7 +1068,7 @@ async fn delete_media(
         Err(sqlx::Error::Database(db)) if db.code().as_deref() == Some("23001") => {
             drop(tx);
             let mut conn = state.pool.acquire().await.map_err(internal("acquire"))?;
-            let used_by = used_by(&mut conn, id).await?;
+            let used_by = used_by(&mut conn, &state.registry, id).await?;
             return Err(ApiError::InUse { used_by });
         }
         Err(e) => return Err(ApiError::internal("media delete", e)),
@@ -1082,12 +1085,14 @@ async fn delete_media(
     .await
     .map_err(internal("media event"))?;
     tx.commit().await.map_err(internal("commit"))?;
-    // Files after the row: a failure leaves an orphan the hourly sweep removes.
+    // Files after the row, into `trash/` (the sweep removes them after 48 h), so a backup taken
+    // during the delete never references a missing file. A failure leaves an orphan in
+    // `objects/`, which the sweep also removes.
     let store = state.media.store.clone();
-    match tokio::task::spawn_blocking(move || store.delete(id)).await {
+    match tokio::task::spawn_blocking(move || store.trash(id)).await {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => tracing::warn!(error = %e.kind(), "media files not deleted; sweep will"),
-        Err(e) => tracing::warn!(error = %e, "media delete task failed; sweep will"),
+        Ok(Err(e)) => tracing::warn!(error = %e.kind(), "media files not trashed; sweep will"),
+        Err(e) => tracing::warn!(error = %e, "media trash task failed; sweep will"),
     }
     Ok(StatusCode::NO_CONTENT)
 }

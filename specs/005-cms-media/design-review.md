@@ -275,8 +275,8 @@ matches the proposal**
 as icon-only buttons (`DataTable.tsx:113–139`), but the inventory says `label: 'visible'`. The
 icon gate then doesn't require the accessible-name check that 004 applies to `Copy` and
 `ShowPassword`.
-*Change:* set `'icon-only'` on all four and update the matching DESIGN.md rows (lines 313–316,
-320). Also fix the column alignment of the `VisibilityPrivate` row at `DESIGN.md:305`.
+*Change:* set `'icon-only'` on all four and update the matching DESIGN.md rows (lines 311–313
+and 318). Also fix the column alignment of the `VisibilityPrivate` row at `DESIGN.md:305`.
 
 **19. Language of parts, a new-tab link, and repeated labels**
 - `BilingualField.tsx:163` and `:124`: the column heading "Tiếng Việt" in the EN workspace, and

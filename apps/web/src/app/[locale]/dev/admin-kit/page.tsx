@@ -1,3 +1,4 @@
+import './admin-kit.css';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -41,7 +42,7 @@ const visibilities: Visibility[] = ['public', 'private'];
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} style={{ display: 'grid', gap: '1rem' }}>
+    <section id={id} aria-labelledby={`${id}-h`} className="kit-stack-md">
       <h2 id={`${id}-h`}>{title}</h2>
       {children}
     </section>
@@ -101,20 +102,14 @@ export default async function AdminKit({ params }: Props) {
   );
 
   return (
-    <div
-      className="ws-app"
-      style={{ display: 'block', background: 'var(--ds-canvas)', color: 'var(--ds-text)' }}
-    >
-      <div className="ws-main" style={{ gap: '3rem' }}>
-        <header style={{ display: 'grid', gap: '0.75rem' }}>
+    <div className="ws-app kit-app">
+      <div className="kit-main">
+        <header className="kit-header">
           <h1>Admin kit preview</h1>
           <p className="ws-hint">
             Dev-only (APP_ENV=development). Sample data is fictional; forms post nowhere.
           </p>
-          <nav
-            aria-label="Preview controls"
-            style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}
-          >
+          <nav aria-label="Preview controls" className="kit-controls">
             <Link
               prefetch={false}
               className="ws-link"
@@ -144,7 +139,7 @@ export default async function AdminKit({ params }: Props) {
               }}
             />
           </nav>
-          <nav aria-label="Sections" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <nav aria-label="Sections" className="kit-sections">
             {[
               'badge',
               'bilingual',
@@ -164,7 +159,7 @@ export default async function AdminKit({ params }: Props) {
         </header>
 
         <Section id="badge" title="StatusBadge">
-          <div style={{ display: 'grid', gap: '0.5rem' }}>
+          <div className="kit-stack-sm">
             {states.flatMap((s) =>
               visibilities.map((v) => (
                 <div key={`${s}-${v}`}>
@@ -187,7 +182,7 @@ export default async function AdminKit({ params }: Props) {
         </Section>
 
         <Section id="bilingual" title="BilingualField">
-          <form id="kit-bilingual" method="dialog" style={{ display: 'grid', gap: '1.5rem' }}>
+          <form id="kit-bilingual" method="dialog" className="kit-stack-lg">
             <BilingualField
               label="Title"
               limit={80}
@@ -228,14 +223,7 @@ export default async function AdminKit({ params }: Props) {
 
         <Section id="panel" title="PublishPanel">
           <form id="kit-panel-form" method="dialog" />
-          <div
-            style={{
-              display: 'grid',
-              gap: '1.5rem',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(20rem, 1fr))',
-              alignItems: 'start',
-            }}
-          >
+          <div className="kit-panels">
             <PublishPanel
               {...panelBase}
               idBase="kit-p-draft"
@@ -298,7 +286,7 @@ export default async function AdminKit({ params }: Props) {
         </Section>
 
         <Section id="picker" title="MediaPicker">
-          <form id="kit-picker" method="dialog" style={{ display: 'grid', gap: '1.5rem' }}>
+          <form id="kit-picker" method="dialog" className="kit-stack-lg">
             <MediaPicker
               name="cover"
               label="Cover (none chosen)"
@@ -394,7 +382,7 @@ export default async function AdminKit({ params }: Props) {
         </Section>
 
         <Section id="actionbar" title="ActionBar and UnsavedGuard">
-          <form id="kit-guard" method="dialog" style={{ display: 'grid', gap: '1rem' }}>
+          <form id="kit-guard" method="dialog" className="kit-stack-md">
             <label className="ws-field">
               Edit this field to make the form dirty
               <input className="ws-input" name="sample" defaultValue="sample text" />

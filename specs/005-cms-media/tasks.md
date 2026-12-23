@@ -23,9 +23,9 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 1: Setup
 
-- [ ] T001 [BE] Add `image` (no default features; `jpeg`, `png`, `webp`) and `lopdf` to
+- [x] T001 [BE] Add `image` (no default features; `jpeg`, `png`, `webp`) and `lopdf` to
   `apps/api/Cargo.toml`; enable axum `multipart`. Run `cargo deny check` and `cargo audit` (R7).
-- [ ] T002 [P] [BE] Module skeletons `apps/api/src/features/{publishing,media,portfolio}/mod.rs`
+- [x] T002 [P] [BE] Module skeletons `apps/api/src/features/{publishing,media,portfolio}/mod.rs`
   registered in `features/mod.rs`, files per plan § Architecture.
 - [ ] T003 [P] [OPS] Compose: `media` volume mounted at `/var/lib/platform/media` in `api` only
   (`infra/compose.yaml`, `compose.prod.yaml`); `MEDIA_ROOT` in `.env.example` and config; Caddy
@@ -41,12 +41,12 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T006 [DB] Migration `<v>_identity_content_event_types.sql`: add the R11 values to
   `security_event_type`; add the `EventType` variants in `identity/events.rs` and the
   `media_upload` throttle scope (R12).
-- [ ] T007 [BE] Test then Impl `publishing/model.rs`: State/Visibility, transition table incl.
+- [x] T007 [BE] Test then Impl `publishing/model.rs`: State/Visibility, transition table incl.
   singleton rules and unpublish → draft keeping visibility (DM state transitions). Unit tests for
   every allowed and refused transition **(neg)**.
-- [ ] T008 [BE] Test then Impl `publishing/validate.rs`: Problem list; locale completeness with
+- [x] T008 [BE] Test then Impl `publishing/validate.rs`: Problem list; locale completeness with
   `omitted_locales`; alt-or-decorative; evidence URLs; https links (DM Validation summary).
-- [ ] T009 [BE] Shared optimistic-lock helper + `409 content-changed-elsewhere`, `422
+- [x] T009 [BE] Shared optimistic-lock helper + `409 content-changed-elsewhere`, `422
   publish-invalid`, `409 in-use`, `415/413 media-refused` problem types in `core/error.rs`
   (contract § Problem types; FR-008).
 
@@ -73,8 +73,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T016 [US3] [QA] Build the refused-upload corpus `apps/api/tests/fixtures/media/` (plan §
   Security verification list) and the metadata samples (JPEG with GPS/EXIF, PDF with
   Author/Producer). No real personal data.
-- [ ] T017 [US3] [BE] Test then Impl `media/sniff.rs` (magic bytes only; SVG/HTML/polyglot refused).
-- [ ] T018 [US3] [BE] Test then Impl `media/ingest.rs`: streamed 10 MB cap, header-only
+- [x] T017 [US3] [BE] Test then Impl `media/sniff.rs` (magic bytes only; SVG/HTML/polyglot refused).
+- [x] T018 [US3] [BE] Test then Impl `media/ingest.rs`: streamed 10 MB cap, header-only
   dimension check, decode limits, re-encode (metadata gone), WebP variants 320–1,920 never
   upscaled; PDF Info/Metadata removal, refuse encrypted/JS PDFs (R7, FR-016, FR-017, SC-003).
 - [ ] T019 [US3] [BE] Impl `media/store.rs` (`MediaStore` + `DiskStore`, tmp → rename after

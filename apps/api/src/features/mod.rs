@@ -2,3 +2,6 @@
 
 pub mod health;
 pub mod identity;
+pub mod media;
+pub mod portfolio;
+pub mod publishing;

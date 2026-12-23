@@ -81,7 +81,9 @@ are serialized through the orchestrator. Integration tests run against the isola
   commit) and `media/sweep.rs` (hourly); tests for interrupted upload leaving nothing (FR-023).
 - [ ] T020 [US3] [BE] Owner media API `media/routes.rs` (contract § Owner media rows): list
   (keyset R15), upload (throttle R12, events), get with `usedBy`, metadata PUT, replace (keeps
-  identity, new hash), delete (`409 in-use`), raw owner bytes. Integration tests incl. 401/403
+  identity, new hash), delete (`409 in-use`), raw owner bytes. Refused-upload events are written only after the `media_upload` throttle
+  reservation and at most once per session per window when throttled (004 review F1); timeout
+  and error responses keep `Cache-Control: no-store` (F14). Integration tests incl. 401/403
   **(neg)** (FR-027, FR-029, FR-030).
 - [ ] T021 [US3] [BE] Public bytes `media/serve.rs` (`/media/…`, `/files/…`): view-only lookup,
   hash match, R8 headers; integration tests assert every header and 404 for non-public **(neg)**
@@ -89,7 +91,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
   §6.5 DataTable in `features/admin/` with unit tests and EN/VI strings.
 - [ ] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
-  to the API with cookie, CSRF and Origin (R13); no-JS form post works.
+  to the API with cookie, the form's own `csrf` field (never a server-fetched token — 004 review
+  F2) and Origin (R13); no-JS form post works; negative test for missing/foreign token.
 - [ ] T024 [US3] [FE] Media library and detail pages (design §5.6, §5.7): grid/list, refusal copy,
   alt EN/VI, decorative, rights, usage list, replace, delete-refused state (FR-020).
 - [ ] T025 [US3] [QA] Playwright `e2e/tests/workspace-media.spec.ts`: upload accepted/refused,
@@ -113,7 +116,9 @@ are serialized through the orchestrator. Integration tests run against the isola
   ValidationSummary (C9) with unit tests (FR-011, FR-015).
 - [ ] T031 [US2] [FE] Portfolio overview, per-type lists (move up/down C6), editors for every
   entity, profile/contact singletons, résumé page (design §5.1–§5.4, §5.8), Server Actions via the
-  004 forwarder.
+  004 forwarder. **004 review F2**: every form renders the session CSRF token in a hidden `csrf`
+  field and each action forwards `field(form, 'csrf', 64)`; actions never fetch the token
+  themselves. Negative test: an action posted with a missing or foreign `csrf` → 403 `#csrf`.
 - [ ] T032 [US2] [FE] Preview route `…/[type]/[id]/preview` (design C12): public body components,
   "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
 - [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media ·
@@ -153,7 +158,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
 - [ ] T044 [P] [OPS] README runbook: media volume backup/restore, export + import procedure,
-  sweep; `make artifact-check` still passes (no media or export in images).
+  sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`
+  excludes `.local/` and nested `.env*` (004 review F11).
 - [ ] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
 - [ ] T046 [SEC] Security review of the 005 diff (ASVS V5, V12, V13) → `security-review.md`;
   fix confirmed findings.

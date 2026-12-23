@@ -1,19 +1,20 @@
-//! Feature 005 T013 (R2, FR-002): public read paths query only the `public_*` views.
+//! Feature 005 T013/T013b (R2, FR-002, security review F4): public read paths query only the
+//! `public_*` views.
 //!
-//! `portfolio/public.rs` and `media/serve.rs` must never name a base table — a mistake in a handler
-//! then cannot read a draft, because the views do not contain one. This is a static check over the
-//! source text: it looks at the table position of SQL (`FROM`, `JOIN`, `UPDATE`, `INTO`, `TABLE`,
-//! `USING`) and at `public.<table>` qualifications, after removing comments.
+//! A public module must never name a base table — a mistake in a handler then cannot read a
+//! draft, because the views do not contain one. This is a static check over the source text: it
+//! looks at the table position of SQL (`FROM`, `JOIN`, `UPDATE`, `INTO`, `TABLE`, `USING`) and at
+//! `public.<table>` qualifications, after removing comments.
 //!
-//! Until T029/T035 add those files the check passes explicitly (it says why on stdout); the
-//! self-tests below always run so the checker itself cannot rot.
+//! List-driven (T013b): a later feature adds its public module to [`PUBLIC_MODULES`] and its base
+//! tables to a table group, by appending; nothing here is rewritten. A listed module that does not
+//! exist fails the check.
 
 use std::path::{Path, PathBuf};
 
-/// Base tables of data-model.md (§ Media, Publishing, Portfolio and the join tables).
-/// `slug_history` is left out on purpose: it is a lookup of retired slugs, holds no content and
-/// carries no state, and the public project route needs it for the 308 (FR-009).
-const BASE_TABLES: &[&str] = &[
+/// Feature 005 base tables (data-model.md § Media, Publishing, Portfolio and the join tables).
+/// `slug_history` is one too (F4): the 308 reads `public_slug_redirects`, never the table.
+const CMS_005: &[&str] = &[
     "media_assets",
     "media_usages",
     "profile",
@@ -29,10 +30,36 @@ const BASE_TABLES: &[&str] = &[
     "experience_skills",
     "project_skills",
     "experience_projects",
+    "slug_history",
 ];
 
-/// Source files that serve public traffic. Each may also be a directory module (`public/`).
-const PUBLIC_MODULES: &[&str] = &["src/features/portfolio/public", "src/features/media/serve"];
+/// Every base-table group; 006/007/008 append theirs.
+const TABLE_GROUPS: &[&[&str]] = &[CMS_005];
+
+/// A module serving public traffic (`<path>.rs` and/or every `.rs` below `<path>/`) and the
+/// table groups it must not name. A public module normally forbids every group.
+struct PublicModule {
+    path: &'static str,
+    forbidden: &'static [&'static [&'static str]],
+}
+
+const PUBLIC_MODULES: &[PublicModule] = &[
+    PublicModule {
+        path: "src/features/portfolio/public",
+        forbidden: TABLE_GROUPS,
+    },
+    PublicModule {
+        path: "src/features/media/serve",
+        forbidden: TABLE_GROUPS,
+    },
+];
+
+fn all_tables() -> Vec<&'static str> {
+    TABLE_GROUPS
+        .iter()
+        .flat_map(|g| g.iter().copied())
+        .collect()
+}
 
 const TABLE_POSITION_KEYWORDS: &[&str] = &["from", "join", "update", "into", "table", "using"];
 
@@ -92,8 +119,8 @@ fn tokens(src: &str) -> Vec<(String, String)> {
     out
 }
 
-/// Every place `source` names a base table where SQL expects a table.
-fn violations(source: &str) -> Vec<String> {
+/// Every place `source` names one of `tables` where SQL expects a table.
+fn violations_of(source: &str, tables: &[&str]) -> Vec<String> {
     let src = strip_comments(source);
     let t = tokens(&src);
     let mut found = Vec::new();
@@ -101,7 +128,7 @@ fn violations(source: &str) -> Vec<String> {
     for (i, pair) in t.windows(2).enumerate() {
         let (word, sep) = (&pair[0].0, &pair[0].1);
         let next = &pair[1].0;
-        if !BASE_TABLES.contains(&next.as_str()) {
+        if !tables.contains(&next.as_str()) {
             continue;
         }
         // `FROM projects`, `JOIN\n  projects` — but not `String::from("projects")`.
@@ -121,6 +148,11 @@ fn violations(source: &str) -> Vec<String> {
     found.sort();
     found.dedup();
     found
+}
+
+/// [`violations_of`] against every known base table.
+fn violations(source: &str) -> Vec<String> {
+    violations_of(source, &all_tables())
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -154,17 +186,19 @@ fn public_modules_name_no_base_table() {
     let mut checked = 0;
     let mut problems = Vec::new();
     for module in PUBLIC_MODULES {
-        let files = module_files(root, module);
+        let tables: Vec<&str> = module
+            .forbidden
+            .iter()
+            .flat_map(|g| g.iter().copied())
+            .collect();
+        let files = module_files(root, module.path);
         if files.is_empty() {
-            println!(
-                "check skipped for {module}: not written yet (T021/T035 add it); \
-                 this test turns into a real check the moment the file exists"
-            );
+            problems.push(format!("{}: listed but no source found", module.path));
         }
         for f in files {
             checked += 1;
             let text = std::fs::read_to_string(&f).unwrap();
-            for v in violations(&text) {
+            for v in violations_of(&text, &tables) {
                 problems.push(format!("{}: names base table {v}", f.display()));
             }
         }
@@ -188,6 +222,8 @@ fn it_flags_base_tables_in_every_table_position() {
         "SELECT 1 FROM public.projects",
         "SELECT * FROM public_projects p, resumes r",
         "UPDATE profile SET name = $1",
+        "SELECT item_id FROM slug_history WHERE kind = $1",
+        "SELECT p.slug FROM public_projects p JOIN slug_history h ON h.item_id = p.id",
         "INSERT INTO media_usages VALUES ($1)",
     ] {
         assert!(!violations(sql).is_empty(), "not flagged: {sql}");
@@ -231,7 +267,7 @@ fn it_accepts_views_comments_and_unrelated_words() {
         "// FROM projects would be a bug here\nlet x = 1;",
         "/* JOIN media_assets */ let y = 2;",
         "let skills = Vec::new(); // profile\nfor project in projects {}",
-        "SELECT * FROM slug_history WHERE kind = $1",
+        "SELECT slug FROM public_slug_redirects WHERE old_slug = $1",
         "String::from(\"profile\")",
     ] {
         assert!(
@@ -240,4 +276,12 @@ fn it_accepts_views_comments_and_unrelated_words() {
             violations(ok)
         );
     }
+}
+
+#[test]
+fn a_module_is_checked_only_against_its_listed_groups() {
+    const OTHER: &[&str] = &["posts"];
+    assert!(violations_of("SELECT * FROM posts", CMS_005).is_empty());
+    assert!(!violations_of("SELECT * FROM posts", OTHER).is_empty());
+    assert!(all_tables().contains(&"slug_history"));
 }

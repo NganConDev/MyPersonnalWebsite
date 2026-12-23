@@ -65,7 +65,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   `portfolio/public.rs` or `media/serve.rs` names a base table (R2).
 - [ ] T014 [US1] [BE] Impl `publishing/scheduler.rs` (R3, FR-004, FR-031): registered `Schedulable`
   publishers (table + validation callback; portfolio registers its tables, 006 adds posts), 20 s tick, advisory
-  lock, validate per row, failed → draft + attention + `content_schedule_failed`. Integration
+  lock, validate per row, failed → draft + attention + `content_schedule_failed`; job-published `content_published` events carry `details.trigger = "schedule"` (006A feed). Integration
   tests: on-time publish, two concurrent runners publish once, invalid-at-time path.
 - [ ] T015 [US1] [BE] Impl `publishing/slugs.rs` + 308 on old slugs (FR-009); integration test.
 
@@ -154,7 +154,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 7: US5 — Audit (P3)
 
-- [ ] T040 [US5] [FE] Security activity "Content" filter with titles looked up at display,
+- [ ] T040 [US5] [FE] Security activity "Content" filter with titles looked up at display (expose the lookup as `publishing::registry::describe(kind, id)` — 006A reuses it),
   "Deleted <type>" for gone rows; [BE] lookup endpoint if needed. Playwright check.
 
 ## Phase 8: Polish and gates

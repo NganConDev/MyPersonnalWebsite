@@ -102,7 +102,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 5: US2 — Portfolio management (P1)
 
-- [ ] T026 [US2] [BE] `portfolio/usage.rs`: maintain `media_usages` on every save; FK-RESTRICT
+- [x] T026 [US2] [BE] `portfolio/usage.rs`: maintain `media_usages` on every save; FK-RESTRICT
   references for skills (FR-013).
 - [ ] T027 [US2] [BE] Owner API per entity (`profile.rs`, `social.rs`, `experience.rs`,
   `education.rs`, `skills.rs`, `projects.rs` incl. `CaseStudy` type, `resumes.rs`): CRUD with
@@ -110,9 +110,9 @@ are serialized through the orchestrator. Integration tests run against the isola
   `projects_featured_key`; map PostgreSQL `23001` restrict_violation to `409 in-use`), transitions with `alsoPublishMedia`, visibility, preview, audit
   events. Integration tests per endpoint incl. conflict, in-use, singleton refusals **(neg)**
   (FR-010, FR-011, FR-012, FR-027).
-- [ ] T028 [US2] [BE] `GET /owner/portfolio` overview with counts, next scheduled and attention
+- [x] T028 [US2] [BE] `GET /owner/portfolio` overview with counts, next scheduled and attention
   items (contract; design C13).
-- [ ] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
+- [x] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
   `make contract-check` passes. Commit with the client.
 - [x] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
   §6.4 MediaPicker (dialog + no-JS link), §6.7 ActionBar/UnsavedGuard (C8), ConflictBanner,

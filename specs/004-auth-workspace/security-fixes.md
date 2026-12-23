@@ -12,4 +12,9 @@ Branch `fix/004-security-review`. Each finding has a regression test that failed
 - **F15** Resolution: production refuses `http://` `SITE_ORIGIN` except loopback hosts (`localhost`, `127.0.0.1`, `[::1]`), because `make prod-up` takes `SITE_ORIGIN` from a development `.env` (`http://localhost:8080`). Test: `config::tests::production_requires_an_https_origin_except_loopback`.
 - **F16** Resolution: second factor reserves the account before the challenge attempt. Test: `an_account_gap_refusal_keeps_the_challenge_attempts`.
 
-Open: F7 (no local list ≥ 3,000 entries checked), F11, F13 (not yet done), `.sqlx` metadata not refreshed. F3, F9, F12 are owner decisions.
+- **F11** Resolution: root `.dockerignore` and `apps/api/.dockerignore` exclude `**/.env`, `**/.env.*` and `**/.local/` at every depth, keeping `.env.example` (no image copies it; kept only as a harmless template). Verified statically with a Docker-semantics pattern check (13 cases, including `apps/web/.env.local`); the same check fails on the previous files. No image was built.
+- **F13** Resolution: `GET /auth/totp/enrollment` added to contracts/auth-api.md and to the FR-016 exception list. It was already in the generated OpenAPI document; regenerating `packages/api-client` produced no diff, so the contract check stays clean.
+- **Additional (005 database verification)**: migration `20261222100200_identity_owner_fk_indexes.sql` indexes `sessions.owner_id` and `recovery_codes.owner_id` (plain `CREATE INDEX`, additive). Test: `migrations::owner_foreign_keys_are_indexed`.
+- `.sqlx` offline metadata refreshed for every changed query; an offline (`SQLX_OFFLINE=true`) build of all targets succeeds.
+
+Open, owner decision pending: **F7**. The only local list is the vendored SecLists derivation (1,420 entries, `identity/data/common-passwords.txt`); no list of 3,000 or more entries exists in the repository or a vendored crate, and nothing was downloaded. The owner either approves deriving a larger list (for example SecLists 1M/10M filtered to 12-128 characters, MIT licence) or accepts the gap. F3, F9 and F12 are owner decisions outside this branch.

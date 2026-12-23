@@ -133,7 +133,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T035 [US4] [BE] `portfolio/public.rs` + public routes (`/public/portfolio`,
   `/public/projects/{slug}`, `/public/sitemap`), views only; `Cache-Control: public, max-age=30`;
   integration tests (locale omission, 308 old slug).
-- [ ] T036 [US4] [FE] `apps/web/scripts/content-export.ts` + `content:export` script (R10);
+- [x] T036 [US4] [FE] `apps/web/scripts/content-export.ts` + `content:export` script (R10);
   unit test proves fixtures are never exported.
 - [ ] T037 [US4] [BE] `portfolio/import.rs` + `api portfolio import` (contracts/cli.md): mapping,
   `import_key` idempotency, ingest assets, SVG listed not imported, attention on invalid items,

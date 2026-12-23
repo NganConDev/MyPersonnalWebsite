@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT experience_id AS \"experience_id!\", project_id AS \"project_id!\"\n           FROM public_experience_projects",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "experience_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_experience_projects",
+            "name": "experience_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_experience_projects",
+            "name": "project_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "7881bb2bcc638209c84e4d962a16d4b16dff9c0a45af89450a5c2cfa693e8e66"
+}

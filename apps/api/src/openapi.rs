@@ -24,6 +24,7 @@ struct ApiDoc;
 pub fn split() -> (Router<AppState>, utoipa::openapi::OpenApi) {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .nest("/health", features::health::router())
+        .nest("/public", features::portfolio::public::router())
         .nest(
             "/auth",
             features::identity::routes::router().layer(axum::extract::DefaultBodyLimit::max(

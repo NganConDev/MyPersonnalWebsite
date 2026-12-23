@@ -332,6 +332,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/public/portfolio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public portfolio in one locale. */
+    get: operations['getPublicPortfolio'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/projects/{slug}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One public project with its case study, or `308` from an old slug. */
+    get: operations['getPublicProject'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/sitemap': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public pages and projects for `sitemap.xml`. */
+    get: operations['getPublicSitemap'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -384,7 +435,31 @@ export interface components {
       | 'totp_decrypt_failed'
       | 'hash_capacity_exceeded'
       | 'throttle_cleared'
-      | 'retention_purge';
+      | 'retention_purge'
+      | 'content_published'
+      | 'content_unpublished'
+      | 'content_scheduled'
+      | 'content_archived'
+      | 'content_restored'
+      | 'content_deleted'
+      | 'content_schedule_failed'
+      | 'content_visibility_changed'
+      | 'media_uploaded'
+      | 'media_replaced'
+      | 'media_deleted'
+      | 'media_upload_refused'
+      | 'content_imported';
+    /**
+     * @description One publish-validation problem, shared by the `publish-invalid` response and the stored
+     *     `attention` list (005 data model).
+     */
+    FieldProblem: {
+      /** @description Stable kebab-case code, e.g. `missing-locale`. */
+      code: string;
+      field: string;
+      locale?: string | null;
+      message: string;
+    };
     /**
      * @description DM `sessions.level`.
      * @enum {string}
@@ -397,6 +472,18 @@ export interface components {
     };
     /** @enum {string} */
     LivenessStatus: 'alive';
+    /** @enum {string} */
+    Locale: 'en' | 'vi';
+    /**
+     * @description Why an upload was refused (`media-refused` problem `reason`).
+     * @enum {string}
+     */
+    MediaRefusal: 'type' | 'size' | 'dimensions' | 'pdf-unsafe' | 'corrupt';
+    MediaVariant: {
+      url: string;
+      /** Format: int32 */
+      width: number;
+    };
     /**
      * @description Schema compatibility reported by readiness (research R17).
      * @enum {string}
@@ -424,7 +511,11 @@ export interface components {
     Problem: {
       /** @description Stable machine-readable snake_case code. */
       code: string;
+      /** Format: int32 */
+      currentVersion?: number | null;
       detail?: string | null;
+      problems?: components['schemas']['FieldProblem'][] | null;
+      reason?: components['schemas']['MediaRefusal'] | null;
       /** @description Equals the `x-request-id` response header. */
       request_id: string;
       /** Format: int32 */
@@ -432,6 +523,140 @@ export interface components {
       title: string;
       /** @description `about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md). */
       type: string;
+      usedBy?: components['schemas']['UsedBy'][] | null;
+    };
+    /** @description Case study in one locale. Built from known keys only; media that is not public is left out. */
+    PublicCaseStudy: {
+      architecture: string[];
+      challenges: components['schemas']['PublicChallenge'][];
+      context: string[];
+      diagrams: components['schemas']['PublicMediaObject'][];
+      results: components['schemas']['PublicResult'][];
+      screenshots: components['schemas']['PublicMediaObject'][];
+      team?: string | null;
+    };
+    PublicChallenge: {
+      challenge: string;
+      solution: string;
+    };
+    PublicContact: {
+      address?: string | null;
+      responseTime?: string | null;
+    };
+    PublicEducation: {
+      endMonth?: string | null;
+      field?: string | null;
+      id: string;
+      institution?: string | null;
+      notes?: string | null;
+      qualification?: string | null;
+      startMonth: string;
+    };
+    PublicExperience: {
+      contributions: string[];
+      /** @description `YYYY-MM`; absent while ongoing. */
+      endMonth?: string | null;
+      id: string;
+      kind: string;
+      location?: string | null;
+      organization?: string | null;
+      /** @description Slugs of public projects done in this role. */
+      projects: string[];
+      remote: boolean;
+      skills: string[];
+      /** @description `YYYY-MM`. */
+      startMonth: string;
+      title?: string | null;
+    };
+    PublicLink: {
+      label?: string | null;
+      url: string;
+    };
+    /** @description A published, public image or document (contract § Media object JSON). */
+    PublicMediaObject: {
+      /** @description Empty when the image is decorative. */
+      alt?: string | null;
+      caption?: string | null;
+      /** Format: int32 */
+      height?: number | null;
+      id: string;
+      url: string;
+      variants: components['schemas']['MediaVariant'][];
+      /** Format: int32 */
+      width?: number | null;
+    };
+    PublicPortfolio: {
+      contact?: components['schemas']['PublicContact'] | null;
+      education: components['schemas']['PublicEducation'][];
+      experience: components['schemas']['PublicExperience'][];
+      /** @description Featured projects in slot order. */
+      featured: components['schemas']['PublicProjectSummary'][];
+      locale: components['schemas']['Locale'];
+      profile?: components['schemas']['PublicProfile'] | null;
+      projects: components['schemas']['PublicProjectSummary'][];
+      /** @description Every public résumé (each locale), whatever the requested locale. */
+      resumes: components['schemas']['PublicResume'][];
+      skills: components['schemas']['PublicSkillGroup'][];
+      social: components['schemas']['PublicSocial'][];
+    };
+    PublicProfile: {
+      availability?: string | null;
+      bioLong: string[];
+      bioShort?: string | null;
+      location?: string | null;
+      name?: string | null;
+      nameConfirmed: boolean;
+      portrait?: components['schemas']['PublicMediaObject'] | null;
+      positioning?: string | null;
+      role?: string | null;
+      shareImage?: components['schemas']['PublicMediaObject'] | null;
+      updatedAt: string;
+    };
+    PublicProject: components['schemas']['PublicProjectSummary'] & {
+      caseStudy: components['schemas']['PublicCaseStudy'];
+      links: components['schemas']['PublicLink'][];
+    };
+    PublicProjectSummary: {
+      endMonth?: string | null;
+      /**
+       * Format: int32
+       * @description 1–3 when featured.
+       */
+      featured?: number | null;
+      role?: string | null;
+      skills: string[];
+      slug: string;
+      startMonth: string;
+      summary?: string | null;
+      title?: string | null;
+      updatedAt: string;
+    };
+    PublicResult: {
+      /** @description `https` only. */
+      evidenceUrl?: string | null;
+      text: string;
+    };
+    PublicResume: {
+      filename: string;
+      locale: string;
+      /** @description `YYYY-MM-DD`. */
+      updatedOn: string;
+      url: string;
+    };
+    PublicSkill: {
+      id: string;
+      name: string;
+    };
+    PublicSkillGroup: {
+      area?: string | null;
+      id: string;
+      skills: components['schemas']['PublicSkill'][];
+    };
+    PublicSocial: {
+      id: string;
+      label?: string | null;
+      platform: string;
+      url: string;
     };
     /**
      * @description A QR code as a row-major string of `0` (light) and `1` (dark) modules (R5); the web draws it
@@ -545,6 +770,12 @@ export interface components {
       csrfToken?: string | null;
       next: components['schemas']['SignInNext'];
     };
+    SitemapEntry: {
+      locales: components['schemas']['Locale'][];
+      /** @description Locale-less site path; the web app prefixes `/en` or `/vi`. */
+      path: string;
+      updatedAt: string;
+    };
     /** @description A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only. */
     TotpEnrollment: {
       /** Format: date-time */
@@ -557,6 +788,12 @@ export interface components {
     TotpStatus: {
       /** Format: date-time */
       verifiedAt?: string | null;
+    };
+    /** @description An item that references something being deleted. */
+    UsedBy: {
+      id: string;
+      kind: string;
+      title: string;
     };
     VerifyRequest: {
       code: string;
@@ -1602,6 +1839,109 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicPortfolio: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published, public content in the requested locale; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicPortfolio'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicProject: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path: {
+        /** @description Current or old project slug */
+        slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The project; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicProject'];
+        };
+      };
+      /** @description Old slug of a public project; Location is the current URL */
+      308: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Unknown or not public (indistinguishable) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicSitemap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published, public pages; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SitemapEntry'][];
         };
       };
     };

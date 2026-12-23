@@ -1249,6 +1249,130 @@
           }
         }
       }
+    },
+    "/public/portfolio": {
+      "get": {
+        "tags": ["public"],
+        "summary": "Public portfolio in one locale.",
+        "operationId": "getPublicPortfolio",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "`en` (default) or `vi`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Locale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published, public content in the requested locale; Cache-Control: public, max-age=30",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPortfolio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown locale",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/projects/{slug}": {
+      "get": {
+        "tags": ["public"],
+        "summary": "One public project with its case study, or `308` from an old slug.",
+        "operationId": "getPublicProject",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Current or old project slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "`en` (default) or `vi`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Locale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project; Cache-Control: public, max-age=30",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProject"
+                }
+              }
+            }
+          },
+          "308": {
+            "description": "Old slug of a public project; Location is the current URL"
+          },
+          "400": {
+            "description": "Unknown locale",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or not public (indistinguishable)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/sitemap": {
+      "get": {
+        "tags": ["public"],
+        "summary": "Public pages and projects for `sitemap.xml`.",
+        "operationId": "getPublicSitemap",
+        "responses": {
+          "200": {
+            "description": "Published, public pages; Cache-Control: public, max-age=30",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SitemapEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1322,8 +1446,41 @@
           "totp_decrypt_failed",
           "hash_capacity_exceeded",
           "throttle_cleared",
-          "retention_purge"
+          "retention_purge",
+          "content_published",
+          "content_unpublished",
+          "content_scheduled",
+          "content_archived",
+          "content_restored",
+          "content_deleted",
+          "content_schedule_failed",
+          "content_visibility_changed",
+          "media_uploaded",
+          "media_replaced",
+          "media_deleted",
+          "media_upload_refused",
+          "content_imported"
         ]
+      },
+      "FieldProblem": {
+        "type": "object",
+        "description": "One publish-validation problem, shared by the `publish-invalid` response and the stored\n`attention` list (005 data model).",
+        "required": ["field", "code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable kebab-case code, e.g. `missing-locale`."
+          },
+          "field": {
+            "type": "string"
+          },
+          "locale": {
+            "type": ["string", "null"]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "Level": {
         "type": "string",
@@ -1346,6 +1503,28 @@
       "LivenessStatus": {
         "type": "string",
         "enum": ["alive"]
+      },
+      "Locale": {
+        "type": "string",
+        "enum": ["en", "vi"]
+      },
+      "MediaRefusal": {
+        "type": "string",
+        "description": "Why an upload was refused (`media-refused` problem `reason`).",
+        "enum": ["type", "size", "dimensions", "pdf-unsafe", "corrupt"]
+      },
+      "MediaVariant": {
+        "type": "object",
+        "required": ["width", "url"],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "MigrationState": {
         "type": "string",
@@ -1405,8 +1584,28 @@
             "type": "string",
             "description": "Stable machine-readable snake_case code."
           },
+          "currentVersion": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          },
           "detail": {
             "type": ["string", "null"]
+          },
+          "problems": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/FieldProblem"
+            }
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MediaRefusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "request_id": {
             "type": "string",
@@ -1423,6 +1622,483 @@
           "type": {
             "type": "string",
             "description": "`about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md)."
+          },
+          "usedBy": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/UsedBy"
+            }
+          }
+        }
+      },
+      "PublicCaseStudy": {
+        "type": "object",
+        "description": "Case study in one locale. Built from known keys only; media that is not public is left out.",
+        "required": ["context", "architecture", "diagrams", "challenges", "screenshots", "results"],
+        "properties": {
+          "architecture": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "challenges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicChallenge"
+            }
+          },
+          "context": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "diagrams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMediaObject"
+            }
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicResult"
+            }
+          },
+          "screenshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMediaObject"
+            }
+          },
+          "team": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "PublicChallenge": {
+        "type": "object",
+        "required": ["challenge", "solution"],
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "solution": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicContact": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": ["string", "null"]
+          },
+          "responseTime": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "PublicEducation": {
+        "type": "object",
+        "required": ["id", "startMonth"],
+        "properties": {
+          "endMonth": {
+            "type": ["string", "null"]
+          },
+          "field": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "institution": {
+            "type": ["string", "null"]
+          },
+          "notes": {
+            "type": ["string", "null"]
+          },
+          "qualification": {
+            "type": ["string", "null"]
+          },
+          "startMonth": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicExperience": {
+        "type": "object",
+        "required": ["id", "kind", "startMonth", "remote", "contributions", "skills", "projects"],
+        "properties": {
+          "contributions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "endMonth": {
+            "type": ["string", "null"],
+            "description": "`YYYY-MM`; absent while ongoing."
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "location": {
+            "type": ["string", "null"]
+          },
+          "organization": {
+            "type": ["string", "null"]
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Slugs of public projects done in this role."
+          },
+          "remote": {
+            "type": "boolean"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startMonth": {
+            "type": "string",
+            "description": "`YYYY-MM`."
+          },
+          "title": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "PublicLink": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "label": {
+            "type": ["string", "null"]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicMediaObject": {
+        "type": "object",
+        "description": "A published, public image or document (contract § Media object JSON).",
+        "required": ["id", "url", "variants"],
+        "properties": {
+          "alt": {
+            "type": ["string", "null"],
+            "description": "Empty when the image is decorative."
+          },
+          "caption": {
+            "type": ["string", "null"]
+          },
+          "height": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          },
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaVariant"
+            }
+          },
+          "width": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          }
+        }
+      },
+      "PublicPortfolio": {
+        "type": "object",
+        "required": [
+          "locale",
+          "social",
+          "experience",
+          "education",
+          "skills",
+          "featured",
+          "projects",
+          "resumes"
+        ],
+        "properties": {
+          "contact": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicEducation"
+            }
+          },
+          "experience": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicExperience"
+            }
+          },
+          "featured": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProjectSummary"
+            },
+            "description": "Featured projects in slot order."
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicProjectSummary"
+            }
+          },
+          "resumes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicResume"
+            },
+            "description": "Every public résumé (each locale), whatever the requested locale."
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSkillGroup"
+            }
+          },
+          "social": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSocial"
+            }
+          }
+        }
+      },
+      "PublicProfile": {
+        "type": "object",
+        "required": ["bioLong", "nameConfirmed", "updatedAt"],
+        "properties": {
+          "availability": {
+            "type": ["string", "null"]
+          },
+          "bioLong": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bioShort": {
+            "type": ["string", "null"]
+          },
+          "location": {
+            "type": ["string", "null"]
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "nameConfirmed": {
+            "type": "boolean"
+          },
+          "portrait": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicMediaObject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "positioning": {
+            "type": ["string", "null"]
+          },
+          "role": {
+            "type": ["string", "null"]
+          },
+          "shareImage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PublicMediaObject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicProject": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PublicProjectSummary"
+          },
+          {
+            "type": "object",
+            "required": ["links", "caseStudy"],
+            "properties": {
+              "caseStudy": {
+                "$ref": "#/components/schemas/PublicCaseStudy"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PublicProjectSummary": {
+        "type": "object",
+        "required": ["slug", "startMonth", "skills", "updatedAt"],
+        "properties": {
+          "endMonth": {
+            "type": ["string", "null"]
+          },
+          "featured": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1–3 when featured."
+          },
+          "role": {
+            "type": ["string", "null"]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slug": {
+            "type": "string"
+          },
+          "startMonth": {
+            "type": "string"
+          },
+          "summary": {
+            "type": ["string", "null"]
+          },
+          "title": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicResult": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "evidenceUrl": {
+            "type": ["string", "null"],
+            "description": "`https` only."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicResume": {
+        "type": "object",
+        "required": ["locale", "filename", "updatedOn", "url"],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "updatedOn": {
+            "type": "string",
+            "description": "`YYYY-MM-DD`."
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicSkill": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicSkillGroup": {
+        "type": "object",
+        "required": ["id", "skills"],
+        "properties": {
+          "area": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSkill"
+            }
+          }
+        }
+      },
+      "PublicSocial": {
+        "type": "object",
+        "required": ["id", "platform", "url"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": ["string", "null"]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -1698,6 +2374,25 @@
           }
         }
       },
+      "SitemapEntry": {
+        "type": "object",
+        "required": ["path", "updatedAt", "locales"],
+        "properties": {
+          "locales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Locale"
+            }
+          },
+          "path": {
+            "type": "string",
+            "description": "Locale-less site path; the web app prefixes `/en` or `/vi`."
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
       "TotpEnrollment": {
         "type": "object",
         "description": "A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.",
@@ -1725,6 +2420,22 @@
           "verifiedAt": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "UsedBy": {
+        "type": "object",
+        "description": "An item that references something being deleted.",
+        "required": ["kind", "id", "title"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT url AS \"url!\", label_en, label_vi FROM public_project_links\n           WHERE project_id = $1 ORDER BY position, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "url!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_project_links",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_project_links",
+            "name": "label_en"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "label_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_project_links",
+            "name": "label_vi"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "025f697868c1ab3202bc91e8a90ae3df22eac4c13953ff270207cb6f49f22df4"
+}

@@ -59,7 +59,20 @@
                 "totp_decrypt_failed",
                 "hash_capacity_exceeded",
                 "throttle_cleared",
-                "retention_purge"
+                "retention_purge",
+                "content_published",
+                "content_unpublished",
+                "content_scheduled",
+                "content_archived",
+                "content_restored",
+                "content_deleted",
+                "content_schedule_failed",
+                "content_visibility_changed",
+                "media_uploaded",
+                "media_replaced",
+                "media_deleted",
+                "media_upload_refused",
+                "content_imported"
               ]
             }
           }

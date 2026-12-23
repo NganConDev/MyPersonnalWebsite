@@ -67,6 +67,8 @@ pub fn build_app(state: AppState) -> Router {
 
     Router::new()
         .nest("/api/v1", api)
+        // Public media bytes (Caddy routes /media/* and /files/* here; Feature 005 R8).
+        .merge(features::media::serve::router())
         .fallback(error::not_found)
         .method_not_allowed_fallback(error::method_not_allowed)
         .with_state(state)

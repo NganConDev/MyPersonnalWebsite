@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT filename AS \"filename!\" FROM public_resumes\n           WHERE media_id = $1 ORDER BY locale LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "filename!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_resumes",
+            "name": "filename"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ef403d6ecb13be6332844871dcffc1966218734bc7776d7b7782e595418cd88c"
+}

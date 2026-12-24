@@ -9,13 +9,15 @@ import { workspaceCopy } from '@/features/workspace/server';
 export default async function WorkspaceNotFoundPage() {
   const { t } = await workspaceCopy();
   return (
-    <div className="ws-pagehead">
-      <h1 className="ws-title">{t.notFound}</h1>
-      <p className="ws-sub">
-        <Link className="ws-link" href="/workspace" prefetch={false}>
-          {t.overview}
-        </Link>
-      </p>
-    </div>
+    <main className="ws-main" id="main">
+      <div className="ws-pagehead">
+        <h1 className="ws-title">{t.notFound}</h1>
+        <p className="ws-sub">
+          <Link className="ws-link" href="/workspace" prefetch={false}>
+            {t.overview}
+          </Link>
+        </p>
+      </div>
+    </main>
   );
 }

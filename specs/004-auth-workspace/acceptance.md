@@ -2,6 +2,85 @@
 
 Results recorded by the agent. The owner-gated items (G001–G005) are not recorded here yet.
 
+## T087 Visual references for every workspace page
+
+**Result: pass. All 56 references (7 pages × EN/VI × Light/Dark × 390/1440) matched in two
+consecutive full passes, at threshold 0 with zero allowed pixels. Public references and Lighthouse
+budgets are unchanged.**
+
+### Method and environment
+
+- Spec: `e2e/tests/workspace-visual.spec.ts`, using the Feature 002 screenshot profile.
+  - Pinned image `mcr.microsoft.com/playwright@sha256:6e51ecaf…`, Chromium 161.0.8219.4 r1260,
+    amd64, `fonts.conf`.
+  - Comparison: `threshold: 0`, `maxDiffPixels: 0`.
+  - Masks: only `time.ws-time` (live session and health times), each in a fixed-width box.
+  - Reproduction and the 1-hour session window:
+    `e2e/tests/workspace-visual.spec.ts-snapshots/README.md`.
+- Stack: `personal004t`, web `platform-web:ui004` (sha256:4283bd15d63b), built from
+  feat/004-auth-workspace at ba5de54 plus the uncommitted T087 web edits: the not-found `<main>`
+  and the tz chip `nowrap`.
+- Setup at 2026-12-24 02:33 UTC: `1 passed (34.6s)`.
+- Regenerate (`--update-snapshots=changed`): `56 passed (1.9m)`, 26 rewritten. Every changed image
+  was reviewed by sampling across pages, languages, modes and widths.
+- Pass 1 (`--update-snapshots=none`): `56 passed (1.5m)`.
+- Pass 2: `56 passed (1.9m)`. Both passes had 0 diffs.
+- The brand mark is also checked functionally on every page:
+  - visible and `complete`;
+  - natural size 79×32 (auth card) or 59×24 (shell);
+  - `currentSrc` is `mark-32.png` or `mark-24.png` at DPR 1;
+  - rendered box, ±0.5 px: card 79×32 at 390 and 83.94×34 at 1440; shell header 54.08×22 at 390;
+    rail 62.69×25.5 at 1440.
+
+### What made the references unstable, and how each cause was resolved
+
+- **D-087-1 (fixed in 6ba7071).** The overview's "or after N min idle" read 59 or 60. The API
+  renews the idle expiry at most once a minute, and the page used `Math.round`. It now uses
+  `Math.ceil`.
+- **The screenshot CSS never applied (fixed in the spec).** Playwright's `stylePath` injects an
+  inline `<style>`, which the page's CSP refuses silently. So the fixed-width mask boxes were not
+  in effect. The CSS is now applied as a constructed stylesheet (`adoptedStyleSheets`), and the CSP
+  stays as served.
+- **D-087-2, logo varying between launches: resolved by D-087-4 (ba5de54, root cause).**
+  - Symptom: 1,523–1,858 px diffs, ≤16 levels, inside the mark box only.
+  - Hypotheses rejected:
+    - non-integer scaling: it still varied at native 79×32;
+    - capture-time style injection: rarer without it, but still seen;
+    - GPU vs software raster: it still varied with `--disable-gpu`;
+    - colour management: the PNGs are untagged RGBA, with no iCCP or gAMA chunk.
+  - Root cause: the SSR preload `<link rel="preload" as="image" imageSrcSet="… 2x, … 3x">` had no
+    1x candidate. At DPR 1 the browser preloaded the 2x file, and sometimes showed it downscaled.
+    In 40 launches, 36 used `mark-32.png` (one pixel hash) and 4 used `mark-64.png` (the other
+    hash); the hash matched the file exactly. The not-found page always showed the 2x file.
+  - Fix: every density `srcSet` lists its 1x file explicitly, with a unit test (ba5de54). This
+    also covers the public header.
+- **Tolerance considered and withdrawn.** A per-pixel `threshold: 0.02` was tried and failed its
+  own negative control on `overview-en-light-1440`:
+  - a 1 px card shift was caught (12,163 px);
+  - a one-digit change beside a masked time was caught (69 px);
+  - a one-step token colour change (`--ds-light-muted` #4b5d78 → #4c5e79) **passed**.
+  The tolerance was withdrawn, and the threshold stays 0.
+- **D-087-5, card-edge anti-aliasing noise: resolved in the capture.**
+  - Symptom: 43–48 px, 1–3 levels, only on anti-aliased rounded borders of `.ws-card`; mostly at
+    1440, once at 390.
+  - Over 20 launches, the full-page hash came out in 3 variants with identical geometry, and the
+    rail mark was always the 1x file.
+  - Attempts, 20 fresh launches each, unless noted:
+
+    | Attempt | Variants | Outcome |
+    | --- | --- | --- |
+    | Baseline | 3 | — |
+    | `--disable-gpu` | 3 | Rejected |
+    | Viewport resized to full height, capture without `fullPage` | 3 | Rejected |
+    | `contain: paint` on `.ws-main` | 2 | Rejected |
+    | Whole-pixel geometry snap in `workspace.css` (`round(…, 1px)` on sidebar width and main padding) | 1/20 as a prototype; in the product, passes still failed (3, then 2) | Reverted |
+    | **Forced full repaint before capture** (no-op layout toggle, then two animation frames) | **1/20 on overview vi/light/1440 and sessions vi/light/390** | **Adopted** |
+    | Raster flags `--num-raster-threads=1 --disable-partial-raster`, without the repaint | 1/20 on both pages, same hashes | Not needed |
+
+  - Conclusion: the first raster after load varies between launches (multi-threaded or partial
+    raster). A full repaint before capture makes it deterministic. This changes the capture only,
+    not the product rendering.
+
 ## T091 Performance: p95 under the R16 workload
 
 **Result: pass. Every p95 is within its target in two consecutive runs on the merged tree

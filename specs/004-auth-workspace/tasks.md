@@ -520,7 +520,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 - [X] T086 [P] Test `[V:H]`: in `e2e/tests/workspace-a11y.spec.ts`, axe on every page and state, in
   EN and VI, Light and Dark, at 320, 768 and 1,280 px (SC-009, SC-010).
-- [ ] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
+- [X] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
   page. The public references and Lighthouse budgets are unchanged.
 - [X] T088 [P] Test `[V:G]`: the release-artifact check in `Makefile` (`release-check`) and
   `.github/workflows/ci.yml`. The `api` and `web` images contain none of:

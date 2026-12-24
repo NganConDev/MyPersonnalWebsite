@@ -646,6 +646,9 @@
   color: var(--ds-muted);
   font: 500 0.8125rem/1 var(--ds-sans);
   font-variant-numeric: tabular-nums;
+  /* A zone name never breaks ("UT / C" beside a long workspace title at 390 px). */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ds .ws-tzchip .icon {
   width: 0.9375rem;

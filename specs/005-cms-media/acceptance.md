@@ -183,7 +183,8 @@ Run by qa-004 under the protocol above, on 2026-12-24 from 10:31:54 to 11:34:37 
 - **Passes:** one warm-up pass per side, then cms → base ×5, all exiting 0. The timeline is in
   `evidence/sc007-remeasure/times.txt`.
 - **Analysis:** qa-004 hit its usage limit as the last pass ended, so the orchestrator ran its
-  `analyse.py` unchanged over the raw results. Those are copied into
+  `analyse.py` over the raw results, unchanged except the input path (`{n}.json` instead of
+  `{n}/lighthouse.json`, for the flat evidence layout). Those are copied into
   `evidence/sc007-remeasure/`.
 
 **Result: 13 of 14 routes within 10% at LCP p95 (nearest rank of 15); `/en/experience` is over,
@@ -244,3 +245,34 @@ The warm-up pass (information only) had every route within 10%.
 It is listed for the owner's G-gate review. The recommendation is to re-measure on the production
 host (Feature 010), where the dedicated environment removes host-load noise. No product cause has been identified: the medians
 are equal and only one run is slow. The route was not investigated further.
+
+#### SC-007 re-measure: additions to the record (checked by qa-004)
+
+**Attempt 1 (invalid; step 8).**
+
+- The warm-up cms pass ran 10:29:40–10:29:48Z and exited 1: Lighthouse got 404 on `/en`.
+- **Cause:** the reseed truncates content, and the web cached the empty state for one revalidate
+  window. The readiness poll checked only `/en/projects/sample-platform`.
+- On the repeat reseed (10:30:27–10:30:33Z), `/en` stayed non-200 for about 33 s.
+- No measured pass ran. The logs are in `evidence/sc007-remeasure/invalid-1/`.
+
+**Readiness gate added for attempt 2 (beyond step 2, disclosed).** Before the warm-up, all 14
+measured routes had to return 200, and again 35 s later. The stack was ready at 10:31:43Z.
+
+**Commits after 448c1a8.** The shipped web is 94d32e0. The visibility fixes 9cab5a8, 9fee9bc,
+8ecc689, 63f90ea and a8724a0 change only owner workspace code:
+
+- `portfolio-admin/{actions.ts, flow.ts, flow.test.ts, components/ItemEditor.tsx, api-contract.test.ts}`;
+- `admin/components/PublishPanel.tsx`, `admin/publish.ts`, `admin/admin.test.ts`.
+
+No public path changed since 448c1a8, so this result also stands for 94d32e0.
+
+**Conditions (step 9).**
+
+| Item | Value |
+| --- | --- |
+| 005 side | `platform-api:448c1a8` (17a695d898a4), `platform-web:448c1a8` (24e6bcedba72), web `mem_limit` 1 GiB, `APP_ENV=test`, Caddy 2.11.9 over http with the T046 request-body limits, port 8082 |
+| Baseline | `platform-*:1643a53`, no memory limit, `APP_ENV=development`, port 8080 |
+| Host | macOS 13.7.5, Intel i5-1038NG7, Docker 24.0.6 (VM: 6 CPUs, 3.8 GiB) |
+| Tools | Lighthouse 13.9.1, Chrome 159, Node 24.24.0 |
+| Content | fixture reseed: 10 projects, 4 media, 2 experience entries |

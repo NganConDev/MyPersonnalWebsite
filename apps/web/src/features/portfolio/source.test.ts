@@ -34,6 +34,10 @@ test('the fetch layer calls only public GET endpoints, with the 30 s cache and n
   );
   assert.equal(api.match(/\bfetch\(/g)?.length, 1);
   assert.match(api, /revalidate: REVALIDATE_SECONDS/);
+  // Never during the image build, which has no API: every read waits for a request first,
+  // without force-dynamic (which would drop the data cache).
+  assert.match(api, /await connection\(\);[\s\S]*fetch\(/);
+  assert.doesNotMatch(api, /force-dynamic|no-store/);
   // Paths come from source.ts only.
   assert.doesNotMatch(api, /['"`]\/api\/v1/);
 });

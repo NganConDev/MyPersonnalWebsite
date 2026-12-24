@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { connection } from 'next/server';
 import { cache } from 'react';
 
 import type { Locale } from '../../content/model.ts';
@@ -15,6 +16,9 @@ import { CACHE_TAG, publicPath, REVALIDATE_SECONDS, slugFromLocation } from './s
 export class PublicApiError extends Error {}
 
 async function read(path: string, init?: { manual?: boolean }): Promise<Response> {
+  // Render at request time, never at build: the image build has no API (R6). Unlike
+  // `dynamic = 'force-dynamic'`, this keeps the fetch data cache below.
+  await connection();
   let res: Response;
   try {
     res = await fetch(`${apiBase()}${path}`, {

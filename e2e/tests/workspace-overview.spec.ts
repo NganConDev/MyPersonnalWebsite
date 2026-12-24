@@ -129,18 +129,30 @@ test('navigation lists exactly the working modules at 320, 768 and 1,280 px', as
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/workspace');
     // The modules whose page and API work (nav.ts); update as each story ships.
-    const modules = ['Overview', 'Account', 'Sessions', 'Security activity'];
+    // 005 adds Portfolio and Media (the Content group); they take bottom-bar slots 2 and 3.
+    const modules = ['Overview', 'Portfolio', 'Media', 'Account', 'Sessions', 'Security activity'];
+    const barred = ['Overview', 'Portfolio', 'Media'];
     const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
-    // Three working modules: the labelled bottom bar appears on phones only (W5).
+    // Three or more working modules: the labelled bottom bar appears on phones only (W5), with
+    // three slots (BAR_SLOTS); the rest are in the More sheet.
     const bottom = page.getByRole('navigation', { name: 'Quick navigation' });
     if (width === 320) {
       await expect(nav).toHaveCount(0);
-      await expect(bottom.getByRole('link')).toHaveText(modules);
-      await page.locator('.ws-sheet > summary').click();
+      await expect(bottom.getByRole('link')).toHaveText(barred);
+      // 005 (T033, C2): with a bottom bar the header Menu is hidden; the bar's More lists the rest.
+      await expect(page.locator('.ws-sheet > summary')).toBeHidden();
+      await bottom.locator('summary', { hasText: 'More' }).click();
+      await expect(
+        bottom
+          .getByRole('group', { name: 'More navigation' })
+          .getByRole('list')
+          .first()
+          .getByRole('link'),
+      ).toHaveText(modules.filter((m) => !barred.includes(m)));
     } else {
       await expect(bottom).toHaveCount(0);
+      await expect(nav.getByRole('link')).toHaveText(modules);
     }
-    await expect(nav.getByRole('link')).toHaveText(modules);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );

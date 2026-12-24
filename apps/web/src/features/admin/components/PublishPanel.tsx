@@ -60,6 +60,7 @@ export function PublishPanel({
   hidden,
   state,
   visibility,
+  visibilityChoice,
   actions,
   slug,
   slugPrefix,
@@ -89,6 +90,8 @@ export function PublishPanel({
   hidden: Record<string, string>;
   state: ItemState;
   visibility: Visibility;
+  /** What the visibility radios show: the owner's pending choice. `visibility` stays the server's. */
+  visibilityChoice?: Visibility;
   /** Server Actions (or URLs) for the main form (`save`) and each lifecycle action. */
   actions: { main: FormAction } & Partial<Record<Lifecycle, FormAction>>;
   slug?: string;
@@ -215,7 +218,7 @@ export function PublishPanel({
                     name="visibility"
                     form={f}
                     value="private"
-                    defaultChecked={visibility === 'private'}
+                    defaultChecked={(visibilityChoice ?? visibility) === 'private'}
                   />
                   <span>
                     {t.visPrivate}
@@ -228,7 +231,7 @@ export function PublishPanel({
                     name="visibility"
                     form={f}
                     value="public"
-                    defaultChecked={visibility === 'public'}
+                    defaultChecked={(visibilityChoice ?? visibility) === 'public'}
                   />
                   <span>
                     {t.visPublic}

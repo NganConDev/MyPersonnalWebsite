@@ -208,7 +208,9 @@ export function ItemEditor({
           csrf={m.csrf}
           hidden={{ kind: m.kind, id: m.id ?? '', version: String(version) }}
           state={m.state}
-          visibility={(v.visibility as Visibility) || m.visibility}
+          // The status shows what the server stores; only the radios keep the owner's pending choice.
+          visibility={m.visibility}
+          visibilityChoice={(v.visibility as Visibility) || m.visibility}
           actions={actions}
           compact={singleton}
           slug={m.kind === 'projects' ? (v.slug ?? '') : undefined}

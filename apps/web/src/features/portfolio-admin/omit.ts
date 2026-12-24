@@ -36,3 +36,11 @@ export function toggle(
 ): Kept {
   return omitted ? { ...kept, ...capture(entries, locale) } : kept;
 }
+
+/** Address prefixes (`[en, vi]`) of the languages an item shows; an omitted one has no URL. */
+export function shownPrefixes(
+  prefixes: readonly string[] | undefined,
+  omit: { en: boolean; vi: boolean },
+): string[] | undefined {
+  return prefixes?.filter((_, i) => !(i === 0 ? omit.en : omit.vi));
+}

@@ -193,7 +193,6 @@ export const en = {
   nNeedTime: 'Choose a date and time to schedule.',
   slugTaken: 'That slug is already used by another project.',
   slugInvalid: 'Use lowercase letters, numbers and single hyphens.',
-  slugRedirectNote: 'The old address keeps redirecting here.',
   // Problem field labels (publish validation)
   pfTitle: 'title',
   pfSummary: 'summary',
@@ -459,7 +458,6 @@ const vi: PortfolioCopy = {
   nNeedTime: 'Hãy chọn ngày và giờ để lên lịch.',
   slugTaken: 'Đường dẫn này đã được dự án khác dùng.',
   slugInvalid: 'Dùng chữ thường, số và dấu gạch ngang đơn.',
-  slugRedirectNote: 'Địa chỉ cũ vẫn chuyển hướng về đây.',
   pfTitle: 'tiêu đề',
   pfSummary: 'tóm tắt',
   pfRole: 'vai trò',

@@ -15,7 +15,7 @@ import type { EditState } from '../flow';
 import type { Values } from '../forms';
 import { inlineErrors, summaryProblems } from '../summary';
 import { isSingleton } from '../flow';
-import { toggle, type Locale } from '../omit';
+import { shownPrefixes, toggle, type Locale } from '../omit';
 import type { Kind } from '../types';
 import type { FieldProblem } from '../wire';
 import { KindFields, type Pickers, type Related } from './Fields';
@@ -214,7 +214,7 @@ export function ItemEditor({
           slug={m.kind === 'projects' ? (v.slug ?? '') : undefined}
           slugPrefix={m.slugPrefix}
           // Only the languages the project actually has (an omitted one has no public address).
-          slugPrefixes={m.slugPrefixes?.filter((_, i) => !(i === 0 ? omit.en : omit.vi))}
+          slugPrefixes={shownPrefixes(m.slugPrefixes, omit)}
           initialSlug={m.kind === 'projects' ? (m.initial.slug ?? '') : undefined}
           earlierSlugs={m.earlierSlugs}
           at={m.at}

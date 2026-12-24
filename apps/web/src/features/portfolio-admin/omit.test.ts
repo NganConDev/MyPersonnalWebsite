@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { capture, localeOf, toggle, valueOf } from './omit.ts';
+import { capture, localeOf, shownPrefixes, toggle, valueOf } from './omit.ts';
 
 test('controls are assigned to their language, checkboxes and others to none', () => {
   assert.equal(localeOf('titleEn'), 'en');
@@ -39,4 +39,12 @@ test('toggling a language off and on keeps what was typed', () => {
     ),
     { titleVi: 'new' },
   );
+});
+
+test('the slug redirect note lists only the languages the item shows', () => {
+  const p = ['/en/projects/', '/vi/projects/'];
+  assert.deepEqual(shownPrefixes(p, { en: false, vi: false }), p);
+  assert.deepEqual(shownPrefixes(p, { en: false, vi: true }), ['/en/projects/']);
+  assert.deepEqual(shownPrefixes(p, { en: true, vi: false }), ['/vi/projects/']);
+  assert.equal(shownPrefixes(undefined, { en: false, vi: false }), undefined);
 });

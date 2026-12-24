@@ -27,7 +27,7 @@ export function ResumeLink({
       </a>
       <a
         className="action secondary with-icon"
-        href={`${href}?download=1`}
+        href={href}
         hrefLang={hrefLang}
         type="application/pdf"
         download

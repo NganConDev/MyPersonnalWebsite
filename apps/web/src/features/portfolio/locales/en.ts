@@ -50,6 +50,7 @@ export const en = {
   view: 'View PDF',
   download: 'Download PDF',
   fileFacts: '{language} · PDF · {size} · updated {date}',
+  fileFactsNoSize: '{language} · PDF · updated {date}',
   englishOnly: 'The résumé is available in English.',
   contactIntro: 'Email is the best way to reach me.',
   responseTime: 'Response time',

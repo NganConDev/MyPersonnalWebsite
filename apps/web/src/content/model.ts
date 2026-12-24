@@ -31,6 +31,9 @@ export type Media = Approval & {
   kind: 'screenshot' | 'diagram' | 'portrait' | 'share';
   decorative?: true;
   caption?: Text;
+  /** Set when the image comes from the public API (FR-025): its served URL and width variants. */
+  url?: string;
+  variants?: { width: number; url: string }[];
 };
 
 /** YYYY-MM. `end` is absent or 'present' for ongoing periods. */

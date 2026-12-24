@@ -144,7 +144,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   unit test proves fixtures are never exported.
 - [ ] T027b [US2] [BE][FE] Follow-up: profile/home preview (`GET /owner/profile/preview`) and its
   preview page; projects preview shipped in 5886bee.
-- [ ] T037 [US4] [BE] `portfolio/import.rs` + `api portfolio import` (contracts/cli.md): mapping,
+- [x] T037 [US4] [BE] `portfolio/import.rs` + `api portfolio import` (contracts/cli.md): mapping,
   `import_key` idempotency, ingest assets, SVG listed not imported, attention on invalid items,
   `--fixtures` only in `APP_ENV=test`. Integration tests: run twice → 0 created (SC-005); edited
   rows untouched; exit 7 outside test **(neg)**.
@@ -169,7 +169,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
   sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`
   excludes `.local/` and nested `.env*` (004 review F11).
-- [ ] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
+- [x] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
 - [ ] T046 [SEC] Security review of the 005 diff (ASVS V5, V12, V13) → `security-review.md`;
   fix confirmed findings.
 - [ ] T047 Full `make check` and `make e2e` against the isolated stack; record commands and output

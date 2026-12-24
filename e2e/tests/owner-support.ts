@@ -147,6 +147,39 @@ export function pinTimes(): void {
   `);
 }
 
+/**
+ * Test-only (Feature 005 T042): every content row's times move to 3 days ago, so lists and panels
+ * read the same for 12 hours after the setup pass ("3 days ago"). Scheduled times are left alone:
+ * the visual setup schedules on a fixed future date.
+ */
+export function pinContentTimes(): void {
+  const tables = [
+    'projects',
+    'project_links',
+    'experiences',
+    'education',
+    'skill_groups',
+    'skills',
+    'profile',
+    'contact_channel',
+    'social_profiles',
+    'resumes',
+    'media_assets',
+  ];
+  sql(
+    `CREATE TEMP TABLE pin AS SELECT date_trunc('minute', now()) - interval '3 days' AS at;\n` +
+      tables
+        .map((t) =>
+          // These two have no published_at.
+          t === 'project_links' || t === 'skills'
+            ? `UPDATE ${t} SET created_at = (SELECT at FROM pin), updated_at = (SELECT at FROM pin);`
+            : `UPDATE ${t} SET created_at = (SELECT at FROM pin), updated_at = (SELECT at FROM pin),
+                 published_at = CASE WHEN published_at IS NULL THEN NULL ELSE (SELECT at FROM pin) END;`,
+        )
+        .join('\n'),
+  );
+}
+
 /** Test-only, for the R16 workload (T091): `sessions` extra live sessions and `events` events. */
 export function seedWorkload(sessions: number, events: number): void {
   sql(`

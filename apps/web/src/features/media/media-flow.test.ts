@@ -19,6 +19,8 @@ import {
   pickedHref,
   previewUrl,
   refusalFromQuery,
+  refusalLines,
+  splitOwner,
   submittedValues,
   uploadJson,
 } from './media-flow.ts';
@@ -295,4 +297,46 @@ test('picked values are validated against the page’s own field names and a UUI
   assert.equal(parsePicked({ ...ok, mediaId: '../x' }, ['heroImage']), null);
   assert.equal(parsePicked({ picked: 'heroImage' }, ['heroImage']), null);
   assert.equal(parsePicked({ ...ok, picked: ['heroImage'] }, ['heroImage']), null);
+});
+
+const PID = '9a1b2c3d-1111-4222-8333-444455556666';
+
+test('a 422 publish-invalid save is "refused" with its problems; other 422s stay "invalid" (N1)', () => {
+  const body = {
+    type: 'about:blank#publish-invalid',
+    problems: [{ field: `project[${PID}].caseStudy.screenshots[0]`, code: 'alt-required' }],
+  };
+  const r = interpretSave({ status: 422, body } as unknown as Forwarded, null);
+  assert.equal(r.status, 'refused');
+  if (r.status === 'refused') assert.equal(r.problems[0]?.field.startsWith('project['), true);
+  assert.equal(
+    interpretSave({ status: 422, body: { code: 'invalid_input' } } as never, null).status,
+    'invalid',
+  );
+});
+
+test('live-item problems read as the item kind, an editor link and the inner field (N1)', () => {
+  assert.deepEqual(splitOwner(`project[${PID}].a.b`), { kind: 'project', id: PID, rest: 'a.b' });
+  assert.equal(splitOwner('summary'), null);
+  const lines = refusalLines(
+    [
+      {
+        field: `project[${PID}].caseStudy.results[0].text`,
+        locale: 'vi',
+        code: 'missing-locale',
+        message: '',
+      },
+      { field: `profile[${PID}].photo`, locale: null, code: 'alt-required', message: '' },
+    ],
+    (k) => `L:${k}`,
+    (p) => `msg:${p.field}`,
+  );
+  assert.deepEqual(lines, [
+    {
+      kind: 'L:ownerProject',
+      href: `/workspace/portfolio/projects/${PID}`,
+      message: 'msg:caseStudy.results[0].text',
+    },
+    { kind: 'L:ownerProfile', href: '/workspace/portfolio/profile', message: 'msg:photo' },
+  ]);
 });

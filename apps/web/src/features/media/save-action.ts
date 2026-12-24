@@ -3,7 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
+import { adminCopy } from '../admin/copy';
 import { safeReturnPath } from '../admin/table';
+import { portfolioCopy } from '../portfolio-admin/copy';
+import { problemMessage } from '../portfolio-admin/summary';
+import { mediaCopy } from './copy';
 import { forward } from '../workspace/forward';
 import { apiBase, field, incomingNow, workspaceCopy } from '../workspace/server';
 import { zoned } from '../workspace/time';
@@ -11,6 +15,7 @@ import {
   type SaveState,
   type Values,
   interpretSave,
+  refusalLines,
   mediaId,
   metadataFromForm,
   submittedValues,
@@ -62,6 +67,22 @@ export async function saveMedia(_prev: SaveState, form: FormData): Promise<SaveS
         values,
         changedAt: result.changedAt ?? new Date().toISOString(),
       };
+    case 'refused': {
+      const { lang } = await workspaceCopy();
+      const t = adminCopy(lang);
+      const p = portfolioCopy(lang);
+      const m = mediaCopy(lang) as Record<string, string>;
+      return {
+        status: 'refused',
+        key,
+        values,
+        lines: refusalLines(
+          result.problems,
+          (k) => m[k] ?? '',
+          (pr) => problemMessage(pr, t, p),
+        ),
+      };
+    }
     default:
       return { status: result.status, key, values };
   }

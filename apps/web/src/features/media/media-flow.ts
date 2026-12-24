@@ -7,6 +7,8 @@ import type { components } from '@platform/api-client';
 
 import { pickerHref, safeReturnPath } from '../admin/table.ts';
 import type { Forwarded } from '../workspace/forward-core.ts';
+import { parseProblems, problemKind } from '../portfolio-admin/problems.ts';
+import type { FieldProblem } from '../portfolio-admin/wire.ts';
 
 export type OwnerMedia = components['schemas']['OwnerMedia'];
 export type OwnerMediaDetail = components['schemas']['OwnerMediaDetail'];
@@ -339,6 +341,7 @@ export function submittedValues(get: (name: string) => string): Values {
 
 export type SaveResult =
   | { status: 'saved' }
+  | { status: 'refused'; problems: FieldProblem[] }
   | { status: 'conflict'; changedAt: string | null }
   | { status: 'invalid' | 'failed' | 'gone' | 'expired' };
 
@@ -355,13 +358,20 @@ export function interpretSave(r: Forwarded, latest: unknown): SaveResult {
     const at = (latest as { updatedAt?: unknown } | null)?.updatedAt;
     return { status: 'conflict', changedAt: isStr(at) ? at : null };
   }
+  // 422 publish-invalid: the live items that use this file would stop passing publish (N1).
+  if (r.status === 422 && problemKind(r.body) === 'publish-invalid') {
+    const problems = parseProblems((r.body as { problems?: unknown } | null)?.problems);
+    if (problems.length > 0) return { status: 'refused', problems };
+  }
   if (r.status === 400 || r.status === 422) return { status: 'invalid' };
   return { status: 'failed' };
 }
 
 /** What the metadata form shows after a save attempt (the server action's state). */
 export type SaveState = {
-  status: 'idle' | 'saved' | 'conflict' | 'invalid' | 'failed';
+  status: 'idle' | 'saved' | 'conflict' | 'invalid' | 'refused' | 'failed';
+  /** One readable line per live-item problem of a refused save (N1). */
+  lines?: RefusalLine[];
   /** Changes with every response, so the form re-initialises from `values` or the saved data. */
   key: number;
   /** The owner's own text from a refused save; absent after a save, when the saved data is shown. */
@@ -370,3 +380,45 @@ export type SaveState = {
   changedAt?: string;
   savedAt?: string;
 };
+
+export type RefusalLine = { kind: string; href: string | null; message: string };
+
+/** Owner kind (API `snake_case`) → its label key and the workspace page that edits it. */
+const OWNERS: Record<string, { label: string; page: string; perItem: boolean } | undefined> = {
+  project: { label: 'ownerProject', page: 'projects', perItem: true },
+  experience: { label: 'ownerExperience', page: 'experience', perItem: true },
+  education: { label: 'ownerEducation', page: 'education', perItem: true },
+  skill_group: { label: 'ownerSkillGroup', page: 'skills', perItem: true },
+  social_profile: { label: 'ownerSocial', page: 'contact', perItem: false },
+  profile: { label: 'ownerProfile', page: 'profile', perItem: false },
+  contact_channel: { label: 'ownerContact', page: 'contact', perItem: false },
+  resume: { label: 'ownerResume', page: 'resume', perItem: false },
+};
+
+/** `project[<uuid>].caseStudy.results[0].text` → its owner and the field inside it. */
+export function splitOwner(field: string): { kind: string; id: string; rest: string } | null {
+  const m = /^([a-z_]+)\[([0-9a-f-]{36})\]\.(.+)$/.exec(field);
+  return m ? { kind: m[1]!, id: m[2]!, rest: m[3]! } : null;
+}
+
+/**
+ * Readable lines for the problems a metadata change would cause in live items: the item's kind,
+ * a link to its editor, and the problem sentence (built by `messageOf` from the inner field).
+ */
+export function refusalLines(
+  problems: readonly FieldProblem[],
+  label: (key: string) => string,
+  messageOf: (p: FieldProblem) => string,
+): RefusalLine[] {
+  return problems.map((p) => {
+    const o = splitOwner(p.field);
+    const info = o ? OWNERS[o.kind] : undefined;
+    const href =
+      o && info ? `/workspace/portfolio/${info.page}${info.perItem ? `/${o.id}` : ''}` : null;
+    return {
+      kind: label(info?.label ?? 'ownerItem'),
+      href,
+      message: messageOf(o ? { ...p, field: o.rest } : p),
+    };
+  });
+}

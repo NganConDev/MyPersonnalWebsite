@@ -54,7 +54,12 @@ export function MetadataForm({
   // React resets the form after an action, and the guard treats a reset as "clean". A refused save
   // leaves the owner's text in the form, so mark it unsaved again once the reset has passed.
   useEffect(() => {
-    if (state.status !== 'conflict' && state.status !== 'invalid' && state.status !== 'failed')
+    if (
+      state.status !== 'conflict' &&
+      state.status !== 'invalid' &&
+      state.status !== 'refused' &&
+      state.status !== 'failed'
+    )
       return;
     const t = setTimeout(
       () => document.getElementById(FORM_ID)?.dispatchEvent(new Event('input', { bubbles: true })),
@@ -76,6 +81,23 @@ export function MetadataForm({
         />
       )}
       {state.status === 'invalid' && <Alert kind="error">{m.nInvalid}</Alert>}
+      {state.status === 'refused' && (
+        <Alert kind="error">
+          <p>{m.nSaveRefused}</p>
+          <ul>
+            {(state.lines ?? []).map((l, i) => (
+              <li key={i}>
+                <strong>{l.kind}</strong>: {l.message}{' '}
+                {l.href && (
+                  <a className="ws-link" href={l.href}>
+                    {m.ownerOpen}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
       {state.status === 'failed' && <Alert kind="error">{m.nFailed}</Alert>}
       <form id={FORM_ID} className="ws-card med-section med-form" action={action}>
         <input type="hidden" name="csrf" value={csrf} />

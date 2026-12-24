@@ -104,7 +104,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 - [x] T026 [US2] [BE] `portfolio/usage.rs`: maintain `media_usages` on every save; FK-RESTRICT
   references for skills (FR-013).
-- [ ] T027 [US2] [BE] Owner API per entity (`profile.rs`, `social.rs`, `experience.rs`,
+- [x] T027 [US2] [BE] Owner API per entity (`profile.rs`, `social.rs`, `experience.rs`,
   `education.rs`, `skills.rs`, `projects.rs` incl. `CaseStudy` type, `resumes.rs`): CRUD with
   version, order PUT, featured 1–3 (clear `featured` on archive; swaps rely on the deferrable
   `projects_featured_key`; map PostgreSQL `23001` restrict_violation to `409 in-use`), transitions with `alsoPublishMedia`, visibility, preview, audit
@@ -142,6 +142,8 @@ are serialized through the orchestrator. Integration tests run against the isola
   integration tests (locale omission, 308 old slug).
 - [x] T036 [US4] [FE] `apps/web/scripts/content-export.ts` + `content:export` script (R10);
   unit test proves fixtures are never exported.
+- [ ] T027b [US2] [BE][FE] Follow-up: profile/home preview (`GET /owner/profile/preview`) and its
+  preview page; projects preview shipped in 5886bee.
 - [ ] T037 [US4] [BE] `portfolio/import.rs` + `api portfolio import` (contracts/cli.md): mapping,
   `import_key` idempotency, ingest assets, SVG listed not imported, attention on invalid items,
   `--fixtures` only in `APP_ENV=test`. Integration tests: run twice → 0 created (SC-005); edited

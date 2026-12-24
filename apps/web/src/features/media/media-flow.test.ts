@@ -340,3 +340,12 @@ test('live-item problems read as the item kind, an editor link and the inner fie
     { kind: 'L:ownerProfile', href: '/workspace/portfolio/profile', message: 'msg:photo' },
   ]);
 });
+
+test('picker tiles are named from their visible content, not an aria-label (WCAG 2.5.3)', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['components/MediaTile.tsx', '../admin/components/MediaPicker.tsx']) {
+    const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /aria-label=\{fill\(t\.(pickUse|pickerSelect)/, f);
+    assert.match(src, /adm-sr/, f);
+  }
+});

@@ -3,9 +3,11 @@ import { Pill } from '@/features/workspace/components/Alert';
 
 import { type OwnerMedia, altStatus } from '../media-flow';
 import type { MediaCopy } from '../copy';
-import { fill } from '../../admin/copy';
 
 /** The thumbnail well: the smallest variant for an image, the file icon for a PDF. */
+/** "Use {name}" → "Use ": the action word as a hidden prefix, so the name is the visible text (WCAG 2.5.3). */
+const actionPrefix = (template: string) => template.split('{name}')[0] ?? '';
+
 export function Thumb({ m, t }: { m: OwnerMedia; t: MediaCopy }) {
   return (
     <span className="adm-thumb med-thumb">
@@ -61,13 +63,9 @@ export function MediaTile({
 }) {
   return (
     <li>
-      <a
-        className="adm-tile med-tile"
-        href={href}
-        aria-label={pick ? fill(t.pickUse, { name: m.originalName }) : undefined}
-        title={m.originalName}
-      >
+      <a className="adm-tile med-tile" href={href} title={m.originalName}>
         <Thumb m={m} t={t} />
+        {pick && <span className="adm-sr">{actionPrefix(t.pickUse)}</span>}
         <span className="adm-tile-name">{m.originalName}</span>
         <AltPill m={m} t={t} />
       </a>

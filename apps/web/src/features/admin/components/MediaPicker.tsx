@@ -168,7 +168,6 @@ export function MediaPicker({
                       type="button"
                       className="adm-tile"
                       onClick={() => pick(i)}
-                      aria-label={fill(t.pickerSelect, { name: i.name })}
                       aria-describedby={i.hasAlt ? undefined : `${uid}-${i.id}-alt`}
                     >
                       <span className="adm-thumb">
@@ -179,6 +178,7 @@ export function MediaPicker({
                           <Icon name="MissingImage" />
                         )}
                       </span>
+                      <span className="adm-sr">{t.pickerSelect.split('{name}')[0]}</span>
                       <span className="adm-tile-name" title={i.name}>
                         {i.name}
                       </span>

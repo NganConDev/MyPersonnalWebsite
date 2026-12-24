@@ -61,3 +61,72 @@ After the mix it measures media bytes and the upload, in the same test.
 
 Runs 3 and 4 measured the mix and media and met their targets (public p95 77.4 / 69.5 ms).
 Neither measured the upload, so they are not evidence.
+
+## SC-007 — Public pages against pre-005, same session
+
+**Result: not met in this measurement.** At the per-route LCP p95, three routes are more than
+10% slower than the pre-005 web measured alongside them: `/vi` +10.5%, `/vi/contact` +12.3% and
+`/vi/projects/sample-platform` +30.3%. Every constitution budget still holds on every route.
+The two larger excesses come from single slow runs in the first 005 pass. `/vi` is about 5%
+slower in every pass. With n = 9 per side, p95 is the slowest run, so this is a small sample.
+Re-measure on the final build before deciding.
+
+**Why same session:** the 003 and 003A tables were measured on other days. Like for like, the
+script ran in alternating passes against both stacks on the same host, one pass at a time,
+2026-12-24 09:44–10:20Z:
+
+`cms1 → base1 → cms2 → base2 → cms3 → base3`
+
+```sh
+node e2e/tests/portfolio-lighthouse.mjs http://localhost:8082 <out>   # 005 (cms)
+node e2e/tests/portfolio-lighthouse.mjs http://localhost:8080 <out>   # pre-005 (base)
+```
+
+| | Pre-005 (base) | 005 (cms) |
+| --- | --- | --- |
+| Stack | `platform` on `http://localhost:8080` | `personal004t` on `http://localhost:8082` |
+| Web | `platform-web:1643a53` (an ancestor of 005, file content), no memory limit | `platform-web:b51c68a`, `mem_limit` 1 GiB |
+| API | `platform-api:1643a53` | `platform-api:85a4ce8`, content from the CMS (fixtures reseeded) |
+| Build / mode | production build, `APP_ENV=development` | production build, `APP_ENV=test` |
+| Edge | Caddy 2.11.9, http | Caddy 2.11.9, http, 005 routes and T046 body limits |
+
+Both sides used the same settings and host: Lighthouse 13.9.1, Chrome 159, Node 24.24.0, mobile,
+simulated throttling (150 ms RTT, 1,638.4 kbps, 4× CPU), a cold profile per run, 3 runs per
+route per pass. That gives 9 runs per route per side. The host was the same macOS 13.7.5 Intel
+machine.
+
+LCP in ms over the 9 pooled runs (p95 = nearest rank, which is the slowest run):
+
+| Route | p50 base | p50 005 | Δ | p95 base | p95 005 | Δ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/en` | 958 | 981 | +2.4% | 1,080 | 1,052 | −2.6% |
+| `/en/about` | 953 | 963 | +1.0% | 982 | 986 | +0.4% |
+| `/en/experience` | 963 | 957 | −0.6% | 986 | 990 | +0.4% |
+| `/en/projects` | 959 | 972 | +1.4% | 979 | 1,018 | +4.0% |
+| `/en/projects/sample-platform` | 958 | 979 | +2.2% | 1,049 | 1,058 | +0.9% |
+| `/en/resume` | 941 | 981 | +4.3% | 987 | 1,054 | +6.8% |
+| `/en/contact` | 955 | 1,007 | +5.4% | 999 | 1,089 | +9.0% |
+| `/vi` | 951 | 1,015 | +6.7% | 983 | 1,086 | **+10.5%** |
+| `/vi/about` | 964 | 1,006 | +4.4% | 995 | 1,083 | +8.8% |
+| `/vi/experience` | 956 | 979 | +2.4% | 989 | 1,018 | +2.9% |
+| `/vi/projects` | 953 | 984 | +3.3% | 998 | 1,076 | +7.8% |
+| `/vi/projects/sample-platform` | 948 | 1,001 | +5.6% | 966 | 1,259 | **+30.3%** |
+| `/vi/resume` | 950 | 965 | +1.6% | 1,011 | 1,058 | +4.6% |
+| `/vi/contact` | 949 | 965 | +1.7% | 994 | 1,116 | **+12.3%** |
+
+The runs behind the three excesses (LCP ms per run, in pass order):
+
+- `/vi/projects/sample-platform`: cms1 1,231 / 1,259 / 1,025, then cms2 and cms3 all
+  951–1,007. The base passes were 935–966.
+- `/vi/contact`: one 1,116 in cms1. Every other run was 943–989, with base 936–994.
+- `/vi`: cms 974–1,086 in every pass, base 942–983.
+
+**Budgets:** every route meets constitution V on its median in every pass. Performance is 93
+or higher, Accessibility, Best Practices and SEO are 100, LCP is at most 1,259 ms and CLS is 0.
+One single run of `/vi/projects` scored Performance 88 (its pass median was 99).
+
+**Caveats:**
+
+- cms1 started right after a T041 run against the same stack.
+- The 005 web runs with a 1 GiB memory limit, which the base does not have.
+- Both effects are plausible contributors, but neither was isolated here.

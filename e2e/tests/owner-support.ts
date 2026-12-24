@@ -166,16 +166,25 @@ export function pinContentTimes(): void {
     'resumes',
     'media_assets',
   ];
+  // Each row gets its own second, in a stable order, so lists sorted by time never meet a tie
+  // (identical times let the database return tied rows in either order between runs).
+  const order: Record<string, string> = {
+    projects: 'slug',
+    media_assets: 'original_name',
+    resumes: 'locale',
+  };
   sql(
     `CREATE TEMP TABLE pin AS SELECT date_trunc('minute', now()) - interval '3 days' AS at;\n` +
       tables
-        .map((t) =>
+        .map((t) => {
+          const at = `(SELECT at FROM pin) + k.n * interval '1 second'`;
+          const rank = `FROM (SELECT id, row_number() OVER (ORDER BY ${order[t] ?? 'created_at, id'}) AS n FROM ${t}) k WHERE ${t}.id = k.id`;
           // These two have no published_at.
-          t === 'project_links' || t === 'skills'
-            ? `UPDATE ${t} SET created_at = (SELECT at FROM pin), updated_at = (SELECT at FROM pin);`
-            : `UPDATE ${t} SET created_at = (SELECT at FROM pin), updated_at = (SELECT at FROM pin),
-                 published_at = CASE WHEN published_at IS NULL THEN NULL ELSE (SELECT at FROM pin) END;`,
-        )
+          return t === 'project_links' || t === 'skills'
+            ? `UPDATE ${t} SET created_at = ${at}, updated_at = ${at} ${rank};`
+            : `UPDATE ${t} SET created_at = ${at}, updated_at = ${at},
+                 published_at = CASE WHEN published_at IS NULL THEN NULL ELSE ${at} END ${rank};`;
+        })
         .join('\n'),
   );
 }

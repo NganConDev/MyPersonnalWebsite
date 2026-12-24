@@ -591,3 +591,10 @@
     animation: none;
   }
 }
+
+/* Small status pills carry longer Vietnamese labels: wrap inside the container at 320 px. */
+.ds .ws-pill-sm {
+  white-space: normal;
+  max-inline-size: 100%;
+  line-height: 1.25;
+}

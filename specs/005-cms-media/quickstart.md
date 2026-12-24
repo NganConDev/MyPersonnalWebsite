@@ -28,10 +28,26 @@ and `sandbox`.
 
 ```sh
 pnpm --filter web content:export --out .local/005/export.json
-docker compose … run --rm api portfolio import /import/export.json   # twice
+# Dry run: always allowed, prints the plan, writes nothing.
+docker compose … run --rm -v "$PWD/.local/005:/import:ro" \
+  api portfolio import /import/export.json --assets /import --dry-run
+# Real run: needs --confirm-real-import on every database (the port proves nothing).
+docker compose … run --rm -v "$PWD/.local/005:/import:ro" \
+  api portfolio import /import/export.json --assets /import --confirm-real-import   # twice
 ```
-Expected: second run reports 0 created. Public visual suite and Lighthouse budgets pass
-unchanged.
+
+Expected: the second run reports 0 created. Public visual suite and Lighthouse budgets pass
+unchanged. Details and exit codes: [contracts/cli.md](contracts/cli.md).
+
+- **Media directory.** Imported files are written to `MEDIA_ROOT` (default
+  `/var/lib/platform/media`, where Compose mounts the stack's `media` volume). Run the import
+  inside the stack (`docker compose run … api`) so the files land where that stack's API serves
+  them; outside a container, set `MEDIA_ROOT` to the directory the running API uses.
+- **Fixtures (test stacks only).** `content:export --fixtures` then `portfolio import --fixtures`
+  with `APP_ENV=test` on that one container. It refuses (exit 7) a database holding any portfolio
+  or media row a fixture import did not create, so start from an empty content database (the
+  e2e content reset). Fixture keys are `fixture:<key>`; reruns skip them.
+- **Owner's stack.** The real import on `personal002` is an owner-gated step: dry run first.
 
 ## 5. Acceptance gates
 

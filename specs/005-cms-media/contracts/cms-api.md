@@ -48,7 +48,8 @@ if the asset is in `public_media`.
 | `PUT /owner/{type}/order` | `{ids: [...]}` full order |
 | `POST /owner/{type}/{id}/publish` · `/unpublish` · `/schedule {at}` · `/cancel-schedule` · `/archive` · `/restore` | state transitions; `422 publish-invalid`; body `{version, visibility?, alsoPublishMedia?}`; singletons (`profile`, `contact`) accept publish/unpublish only |
 | `PUT /owner/{type}/{id}/visibility {visibility, version}` | |
-| `GET /owner/{type}/{id}/preview?locale=` | same shape as public JSON, from base tables; `no-store`, `X-Robots-Tag: noindex` |
+| `GET /owner/projects/{id}/preview?locale=` | `PublicProject` shape for a project in any state, from base tables; media URLs point at the owner raw route; `no-store`, `X-Robots-Tag: noindex` |
+| `GET /owner/profile/preview?locale=` | `PublicPortfolio` shape (home/portfolio) with the profile and every item in any state, built by the same shaping code as `/public/portfolio`; every project link (verified or not); media and résumé URLs are owner raw URLs; `no-store`, `X-Robots-Tag: noindex` |
 | `GET /owner/resumes` · `PUT /owner/resumes/{locale}` | `{mediaId, filename, updatedOn, version}` |
 | `GET /owner/media?cursor=&kind=&q=` | keyset, 50/page (R15) |
 | `POST /owner/media` | `multipart/form-data`: `file`, `rights`, optional alt/caption; 10 MB limit; rate limit R12; `201` with the asset |
@@ -76,3 +77,24 @@ Keeps 003's public behaviour now that the public pages read this API:
   publish validation instead: an optional text present in one locale must be present in every
   non-omitted locale (003 rule D6), else 422 with a `missing-locale` problem. Items whose locale is
   omitted stay hidden in that locale.
+
+## Amendment (T027b, T037, T040, 2026-12-24): what landed
+
+- **Previews.** Two owner previews exist: `/owner/projects/{id}/preview` and
+  `/owner/profile/preview` (table above). There is no generic `/owner/{type}/{id}/preview`.
+- **Result evidence.** Case-study results are `{text, evidenceNote?, evidenceUrl?}` on the owner
+  API (stored as `evidence_note` / `evidence_url`). Publishing needs a non-empty `evidenceNote` or
+  an https `evidenceUrl`; an `evidenceUrl`, when present, must be https even with a note. Problems
+  are reported on `caseStudy.results[i].evidenceUrl` with `evidence-required` or `url-not-https`.
+  `evidenceNote` is owner-only: `public_projects` strips it (migration 20261224090600), and the
+  public API and both previews never return it. The public result stays `{text, evidenceUrl}`.
+- **Content activity.** `GET /owner/security-events` takes `group=content`: the page and its
+  cursors keep only the 13 content and media event types (R11); any other value, an empty value
+  or a repeated `group` is `400`. Content events carry `subject: {kind, title?}`: `kind` from
+  `details.kind`; `title` looked up when the page is read (current title, at most 300
+  characters), absent when the item no longer exists. `content_imported` and identity events have
+  no `subject`. `details` is typed in the OpenAPI document (`count`, `retryAfterSecs`, `scope`,
+  `step`, `csrf`, `recoveryCodesRemaining`, `kind`, `id`, `trigger`); R11 details carry
+  `{kind, id}`, no slug.
+- **Import.** `api portfolio import` is a CLI, not an endpoint: see [cli.md](cli.md).
+

@@ -6,20 +6,44 @@
  * Public responses carry `Cache-Control: public, max-age=30`, so the public site may show the
  * previous content for up to 30 s after a reset (backend-005 review). Setup waits until a fixture
  * page answers 200 before any spec runs.
+ *
+ * That project page reads fresh, but the portfolio data behind the masthead and the other pages
+ * uses the 30 s data cache (REVALIDATE_SECONDS): on a fresh stack something may have cached it
+ * while the database was still empty. So setup also waits until /en/about and /vi/about show the
+ * fixture owner's name in the masthead.
  */
+import { fixtures } from '../apps/web/src/content/fixtures/index.ts';
 import { seedFixtures } from './tests/content-support.ts';
 
 const SENTINEL = '/en/projects/sample-platform';
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Portfolio-backed pages and the fixture owner's name each must show in the masthead. */
+const PORTFOLIO = (['en', 'vi'] as const).map((lang) => {
+  const name = fixtures.profile?.name[lang];
+  if (!name) throw new Error(`the fixture profile has no ${lang} name`);
+  return { path: `/${lang}/about`, name };
+});
+
+/** True when the page answers 200 and its <header> carries the owner's name. */
+async function showsOwner(baseURL: string, path: string, name: string) {
+  const r = await fetch(new URL(path, baseURL), { redirect: 'manual' });
+  if (r.status !== 200) return `${path} answered ${r.status}`;
+  const header = /<header[\s\S]*?<\/header>/.exec(await r.text())?.[0] ?? '';
+  return header.includes(escapeHtml(name)) ? null : `${path} masthead lacks "${name}"`;
+}
 
 async function waitForPublicFixtures(baseURL: string, timeoutMs = 90_000) {
   const started = Date.now();
-  let last = 0;
+  let last = '';
   while (Date.now() - started < timeoutMs) {
-    last = (await fetch(new URL(SENTINEL, baseURL), { redirect: 'manual' })).status;
-    if (last === 200) return Date.now() - started;
+    const status = (await fetch(new URL(SENTINEL, baseURL), { redirect: 'manual' })).status;
+    last = status === 200 ? '' : `${SENTINEL} answered ${status}`;
+    for (const p of PORTFOLIO) last ||= (await showsOwner(baseURL, p.path, p.name)) ?? '';
+    if (!last) return Date.now() - started;
     await new Promise((r) => setTimeout(r, 2_000));
   }
-  throw new Error(`seeded fixtures not public: ${SENTINEL} answered ${last} after ${timeoutMs} ms`);
+  throw new Error(`seeded fixtures not public: ${last} after ${timeoutMs} ms`);
 }
 
 export default async function globalSetup() {

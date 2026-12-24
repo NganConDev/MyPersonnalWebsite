@@ -7259,7 +7259,7 @@
           },
           "publicUrl": {
             "type": ["string", "null"],
-            "description": "The public address, only while the asset is published and public."
+            "description": "The public address; null when no published public item uses the file (it is then not\nserved, security review N2)."
           },
           "publishedAt": {
             "type": ["string", "null"],

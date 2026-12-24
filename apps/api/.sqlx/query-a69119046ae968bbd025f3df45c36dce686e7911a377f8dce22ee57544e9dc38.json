@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id AS \"id!\" FROM public_media m\n           WHERE m.id = ANY($1)\n             AND (EXISTS (SELECT 1 FROM public_resumes r WHERE r.media_id = m.id)\n                  OR EXISTS (SELECT 1 FROM public_profile p\n                             WHERE m.id IN (p.portrait_id, p.share_image_id))\n                  OR EXISTS (SELECT 1 FROM public_projects p\n                             WHERE p.case_study -> 'screenshots' @> to_jsonb(m.id::text)\n                                OR p.case_study -> 'architecture' -> 'diagrams'\n                                   @> to_jsonb(m.id::text)))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_media",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "a69119046ae968bbd025f3df45c36dce686e7911a377f8dce22ee57544e9dc38"
+}

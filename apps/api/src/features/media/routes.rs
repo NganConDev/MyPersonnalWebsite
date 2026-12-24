@@ -129,7 +129,8 @@ pub struct OwnerMedia {
     pub raw_url: String,
     /// Owner-only preview of the smallest variant (images).
     pub thumbnail_url: Option<String>,
-    /// The public address, only while the asset is published and public.
+    /// The public address; null when no published public item uses the file (it is then not
+    /// served, security review N2).
     pub public_url: Option<String>,
 }
 
@@ -239,12 +240,12 @@ fn path_segment(s: &str) -> String {
 }
 
 impl Row {
-    fn into_owner(self) -> OwnerMedia {
+    /// `served`: whether the public routes serve the file ([`super::serve::served`]).
+    fn into_owner(self, served: bool) -> OwnerMedia {
         let kind = MediaKind::parse(&self.kind).unwrap_or(MediaKind::Image);
         let base = format!("/api/v1/owner/media/{}/raw", self.id);
         let h = sha8(&self.sha256);
-        let public_url = (self.state == PublishState::Published
-            && self.visibility == Visibility::Public)
+        let public_url = served
             .then(|| match kind {
                 MediaKind::Image => Ext::from_content_type(&self.content_type)
                     .map(|e| format!("/media/{}/{h}/original.{}", self.id, e.as_str())),
@@ -286,8 +287,8 @@ impl Row {
     }
 }
 
-async fn fetch(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, ApiError> {
-    sqlx::query_as!(
+async fn fetch(conn: &mut PgConnection, id: Uuid) -> Result<Option<OwnerMedia>, ApiError> {
+    let row = sqlx::query_as!(
         Row,
         r#"SELECT id, kind::text AS "kind!", content_type, bytes, width, height, sha256,
                   original_name, alt_en, alt_vi, decorative, caption_en, caption_vi, rights,
@@ -297,9 +298,16 @@ async fn fetch(conn: &mut PgConnection, id: Uuid) -> Result<Option<Row>, ApiErro
            FROM media_assets WHERE id = $1"#,
         id
     )
-    .fetch_optional(conn)
+    .fetch_optional(&mut *conn)
     .await
-    .map_err(internal("media fetch"))
+    .map_err(internal("media fetch"))?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let used = super::serve::served(conn, &[id])
+        .await
+        .map_err(internal("media served"))?;
+    Ok(Some(row.into_owner(used.contains(&id))))
 }
 
 /// The items that use an asset: `media_usages` plus the direct references (profile images,
@@ -705,8 +713,18 @@ async fn list_media(
     let next_cursor = more
         .then(|| rows.last().map(|r| encode_cursor(r.created_at, r.id)))
         .flatten();
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let used = super::serve::served(&state.pool, &ids)
+        .await
+        .map_err(internal("media served"))?;
     Ok(axum::Json(OwnerMediaPage {
-        items: rows.into_iter().map(Row::into_owner).collect(),
+        items: rows
+            .into_iter()
+            .map(|r| {
+                let served = used.contains(&r.id);
+                r.into_owner(served)
+            })
+            .collect(),
         next_cursor,
     }))
 }
@@ -836,7 +854,7 @@ async fn upload_media(
         }
         return Err(e);
     }
-    Ok((StatusCode::CREATED, axum::Json(row.into_owner())).into_response())
+    Ok((StatusCode::CREATED, axum::Json(row)).into_response())
 }
 
 // --- GET /owner/media/{id} -------------------------------------------------------------------
@@ -870,7 +888,7 @@ async fn get_media(
     let row = fetch(&mut conn, id).await?.ok_or(ApiError::NotFound)?;
     let used_by = used_by(&mut conn, &state.registry, id).await?;
     Ok(axum::Json(OwnerMediaDetail {
-        media: row.into_owner(),
+        media: row,
         used_by,
     }))
 }
@@ -962,7 +980,7 @@ async fn update_media(
     }
     let row = fetch(&mut tx, id).await?.ok_or(ApiError::NotFound)?;
     tx.commit().await.map_err(internal("commit"))?;
-    Ok(axum::Json(row.into_owner()))
+    Ok(axum::Json(row))
 }
 
 // --- POST /owner/media/{id}/replace ----------------------------------------------------------
@@ -1078,7 +1096,7 @@ async fn replace_media(
     let row = fetch(&mut tx, id).await?.ok_or(ApiError::NotFound)?;
     tx.commit().await.map_err(internal("commit"))?;
     commit_files(&state, staged).await?;
-    Ok(axum::Json(row.into_owner()))
+    Ok(axum::Json(row))
 }
 
 // --- DELETE /owner/media/{id} ----------------------------------------------------------------

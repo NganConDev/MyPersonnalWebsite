@@ -384,6 +384,18 @@ async fn replace_keeps_identity_and_changes_the_hash(admin: PgPool) {
         .execute(&admin)
         .await
         .unwrap();
+    // A published project shows it (security review N2: only used files are served).
+    sqlx::query(
+        "INSERT INTO projects (id, slug, title_en, start_month, case_study, state, visibility,
+                               published_at)
+         VALUES (gen_random_uuid(), 'shows-it', 'Atlas', '2024-01-01',
+                 jsonb_build_object('screenshots', jsonb_build_array($1::text)),
+                 'published', 'public', now())",
+    )
+    .bind(&id)
+    .execute(&admin)
+    .await
+    .unwrap();
     let csrf = o.csrf.clone();
 
     // Another kind is refused; a stale version is a conflict.
@@ -426,19 +438,7 @@ async fn replace_keeps_identity_and_changes_the_hash(admin: PgPool) {
     let url = after["publicUrl"].as_str().unwrap();
     assert!(url.ends_with("/original.webp"), "{url}");
     assert_eq!(o.events("media_replaced").await.len(), 1);
-    // The public route serves the new file under the new hash, while a published project shows
-    // it (security review N2: only used files are served).
-    sqlx::query(
-        "INSERT INTO projects (id, slug, title_en, start_month, case_study, state, visibility,
-                               published_at)
-         VALUES (gen_random_uuid(), 'shows-it', 'Atlas', '2024-01-01',
-                 jsonb_build_object('screenshots', jsonb_build_array($1::text)),
-                 'published', 'public', now())",
-    )
-    .bind(&id)
-    .execute(&admin)
-    .await
-    .unwrap();
+    // The public route serves the new file under the new hash.
     let res = send(o.browser.app.clone(), get(url)).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.headers()["content-type"], "image/webp");
@@ -513,4 +513,69 @@ async fn owner_media_refuses_anonymous_and_cross_site_requests(admin: PgPool) {
         .await
         .unwrap();
     assert_eq!(rows, 0);
+}
+
+/// Security review N2: `publicUrl` is set only while the public routes serve the file — a
+/// published public item uses it (the same rule as the byte routes), in the detail and the list.
+#[sqlx::test(migrations = false)]
+async fn the_public_url_is_set_only_while_the_file_is_served(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let r = o.upload("a.png", fixture("accepted/text-chunk.png")).await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.text);
+    let id = r.json()["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE media_assets SET state = 'published', visibility = 'public', published_at = now() WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&admin)
+        .await
+        .unwrap();
+    // Published but unused: not served, so no public URL.
+    assert_eq!(public_urls(&mut o, &id).await, Value::Null);
+
+    // A live project shows it: the URL, and it serves.
+    let project = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO projects (id, slug, title_en, start_month, case_study, state, visibility,
+                               published_at)
+         VALUES ($1, 'shows-it', 'Atlas', '2024-01-01',
+                 jsonb_build_object('screenshots', jsonb_build_array($2::text)),
+                 'published', 'public', now())",
+    )
+    .bind(project)
+    .bind(&id)
+    .execute(&admin)
+    .await
+    .unwrap();
+    let url = public_urls(&mut o, &id).await;
+    let url = url.as_str().expect("a public URL while used").to_owned();
+    assert!(url.starts_with(&format!("/media/{id}/")), "{url}");
+    let res = send(o.browser.app.clone(), get(&url)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+
+    // The project is unpublished: no URL, and the address no longer serves.
+    sqlx::query("UPDATE projects SET state = 'draft' WHERE id = $1")
+        .bind(project)
+        .execute(&admin)
+        .await
+        .unwrap();
+    assert_eq!(public_urls(&mut o, &id).await, Value::Null);
+    let res = send(o.browser.app.clone(), get(&url)).await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+}
+
+/// The asset's `publicUrl` from the detail and the list (which must agree).
+async fn public_urls(o: &mut Owner, id: &str) -> Value {
+    let detail = o
+        .json("GET", &format!("/owner/media/{id}"), None)
+        .await
+        .json();
+    let list = o.json("GET", "/owner/media", None).await.json();
+    let listed = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == id)
+        .unwrap()["publicUrl"]
+        .clone();
+    assert_eq!(detail["publicUrl"], listed, "detail and list agree");
+    listed
 }

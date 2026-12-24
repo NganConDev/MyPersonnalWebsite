@@ -1328,7 +1328,10 @@ export interface components {
       omittedLocales: string[];
       /** @description The sanitized upload name (owner only; never public). */
       originalName: string;
-      /** @description The public address, only while the asset is published and public. */
+      /**
+       * @description The public address; null when no published public item uses the file (it is then not
+       *     served, security review N2).
+       */
       publicUrl?: string | null;
       /** Format: date-time */
       publishedAt?: string | null;

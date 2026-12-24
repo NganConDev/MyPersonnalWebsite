@@ -17,6 +17,8 @@
 //! a non-public asset, a wrong hash, a missing file — is the same `404`, with the same security
 //! headers as a hit (F4/FR-003: indistinguishable).
 
+use std::collections::HashSet;
+
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
@@ -113,6 +115,31 @@ struct PublicAsset {
     variants: Vec<i32>,
 }
 
+/// Security review N2 (FR-005): the ids among `ids` whose files the public routes serve — public
+/// assets that a published + public item uses (the published profile's portrait or share image, a
+/// published résumé, or a published project's screenshots and architecture diagrams). The single
+/// definition of the rule: the byte routes below and the owner's `publicUrl` both call it.
+pub(crate) async fn served<'e, E: sqlx::PgExecutor<'e>>(
+    conn: E,
+    ids: &[Uuid],
+) -> Result<HashSet<Uuid>, sqlx::Error> {
+    let rows: Vec<Uuid> = sqlx::query_scalar!(
+        r#"SELECT m.id AS "id!" FROM public_media m
+           WHERE m.id = ANY($1)
+             AND (EXISTS (SELECT 1 FROM public_resumes r WHERE r.media_id = m.id)
+                  OR EXISTS (SELECT 1 FROM public_profile p
+                             WHERE m.id IN (p.portrait_id, p.share_image_id))
+                  OR EXISTS (SELECT 1 FROM public_projects p
+                             WHERE p.case_study -> 'screenshots' @> to_jsonb(m.id::text)
+                                OR p.case_study -> 'architecture' -> 'diagrams'
+                                   @> to_jsonb(m.id::text)))"#,
+        ids
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows.into_iter().collect())
+}
+
 async fn lookup(state: &AppState, id: &str, hash: &str) -> Result<Option<PublicAsset>, ApiError> {
     let Ok(id) = Uuid::try_parse(id) else {
         return Ok(None);
@@ -121,24 +148,19 @@ async fn lookup(state: &AppState, id: &str, hash: &str) -> Result<Option<PublicA
         PublicAsset,
         r#"SELECT kind::text AS "kind!", content_type AS "content_type!",
                   sha256 AS "sha256!", variants AS "variants!"
-           FROM public_media m
-           WHERE m.id = $1
-             -- Security review N2 (FR-005): a file is public only while a published + public
-             -- item that uses it is; unpublishing a project, the profile or a résumé takes its
-             -- files off the site even though the asset row stays published.
-             AND (EXISTS (SELECT 1 FROM public_resumes r WHERE r.media_id = m.id)
-                  OR EXISTS (SELECT 1 FROM public_profile p
-                             WHERE m.id IN (p.portrait_id, p.share_image_id))
-                  OR EXISTS (SELECT 1 FROM public_projects p
-                             WHERE p.case_study -> 'screenshots' @> to_jsonb(m.id::text)
-                                OR p.case_study -> 'architecture' -> 'diagrams'
-                                   @> to_jsonb(m.id::text)))"#,
+           FROM public_media WHERE id = $1"#,
         id
     )
     .fetch_optional(&state.pool)
     .await
     .map_err(|e| ApiError::internal("media serve lookup", e))?;
-    Ok(row.filter(|a| sha8(&a.sha256) == hash))
+    let Some(row) = row.filter(|a| sha8(&a.sha256) == hash) else {
+        return Ok(None);
+    };
+    let used = served(&state.pool, &[id])
+        .await
+        .map_err(|e| ApiError::internal("media serve use", e))?;
+    Ok(used.contains(&id).then_some(row))
 }
 
 async fn read(state: &AppState, id: Uuid, file: StoredFile) -> Result<Option<Vec<u8>>, ApiError> {

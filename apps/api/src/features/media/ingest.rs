@@ -208,6 +208,7 @@ fn variant_widths(original: u32) -> Vec<u32> {
 
 fn make_variants(img: &DynamicImage) -> Result<Vec<Variant>, MediaRefusal> {
     let (w, h) = (img.width(), img.height());
+    let mut resizer = Resizer::new(img);
     variant_widths(w)
         .into_iter()
         .map(|vw| {
@@ -215,11 +216,7 @@ fn make_variants(img: &DynamicImage) -> Result<Vec<Variant>, MediaRefusal> {
                 img.clone()
             } else {
                 let vh = (u64::from(h) * u64::from(vw) + u64::from(w) / 2) / u64::from(w);
-                img.resize_exact(
-                    vw,
-                    u32::try_from(vh).unwrap_or(1).max(1),
-                    FilterType::Lanczos3,
-                )
+                resizer.resize(vw, u32::try_from(vh).unwrap_or(1).max(1))
             };
             let mut bytes = Vec::new();
             encode_webp(&scaled, &mut bytes).map_err(|_| MediaRefusal::Corrupt)?;
@@ -230,6 +227,74 @@ fn make_variants(img: &DynamicImage) -> Result<Vec<Variant>, MediaRefusal> {
             })
         })
         .collect()
+}
+
+/// Lanczos3 variant resizes with `fast_image_resize` (005 T043: about 10x faster than
+/// `image::imageops::resize`, output within ±1–2 levels of it). The crate picks its backend at
+/// run time — AVX2 or SSE4.1 on x86-64, NEON on aarch64, plain Rust on any other CPU — so no CPU
+/// is unsupported. The source is converted once to 8-bit RGB or RGBA, the form every variant is
+/// encoded in. Should the crate ever refuse, the variant falls back to `image`'s resize.
+struct Resizer<'a> {
+    img: &'a DynamicImage,
+    src: Option<fast_image_resize::images::Image<'static>>,
+    pixel: fast_image_resize::PixelType,
+    inner: fast_image_resize::Resizer,
+}
+
+impl<'a> Resizer<'a> {
+    fn new(img: &'a DynamicImage) -> Self {
+        use fast_image_resize::PixelType;
+        let (raw, pixel) = if img.color().has_alpha() {
+            (img.to_rgba8().into_raw(), PixelType::U8x4)
+        } else {
+            (img.to_rgb8().into_raw(), PixelType::U8x3)
+        };
+        let src =
+            fast_image_resize::images::Image::from_vec_u8(img.width(), img.height(), raw, pixel)
+                .ok();
+        Self {
+            img,
+            src,
+            pixel,
+            inner: fast_image_resize::Resizer::new(),
+        }
+    }
+
+    fn resize(&mut self, w: u32, h: u32) -> DynamicImage {
+        match self.fast(w, h) {
+            Some(out) => out,
+            None => {
+                tracing::warn!(
+                    w,
+                    h,
+                    "media: SIMD resize refused; using the reference resize"
+                );
+                reference_resize(self.img, w, h)
+            }
+        }
+    }
+
+    fn fast(&mut self, w: u32, h: u32) -> Option<DynamicImage> {
+        use fast_image_resize::{FilterType as F, ResizeAlg, ResizeOptions, images::Image};
+        let src = self.src.as_ref()?;
+        let mut dst = Image::new(w, h, self.pixel);
+        // Straight (not premultiplied) alpha, as `image`'s resize does: same semantics as before.
+        let options = ResizeOptions::new()
+            .resize_alg(ResizeAlg::Convolution(F::Lanczos3))
+            .use_alpha(false);
+        self.inner.resize(src, &mut dst, &options).ok()?;
+        let raw = dst.into_vec();
+        Some(if self.pixel == fast_image_resize::PixelType::U8x4 {
+            DynamicImage::ImageRgba8(image::RgbaImage::from_raw(w, h, raw)?)
+        } else {
+            DynamicImage::ImageRgb8(image::RgbImage::from_raw(w, h, raw)?)
+        })
+    }
+}
+
+/// The previous resize (`image`, Lanczos3): the fallback, and the reference tests compare with.
+fn reference_resize(img: &DynamicImage, w: u32, h: u32) -> DynamicImage {
+    img.resize_exact(w, h, FilterType::Lanczos3)
 }
 
 // ---------------------------------------------------------------- PDF
@@ -588,6 +653,98 @@ mod tests {
 
     fn fixtures() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/media")
+    }
+
+    /// Deterministic test images: smooth RGB with fine detail, and RGBA with hard and partial
+    /// transparency.
+    fn resize_sources() -> [(&'static str, DynamicImage); 2] {
+        let mut seed = 7u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let rgb = image::RgbImage::from_fn(1500, 1000, |x, y| {
+            let g = (next() % 9) as f32 - 4.0;
+            let c = |a: f32, b: f32| {
+                (128.0 + 100.0 * ((a * 9.0).sin() * (b * 5.0).cos()) + g).clamp(0.0, 255.0) as u8
+            };
+            let (fx, fy) = (x as f32 / 1500.0, y as f32 / 1000.0);
+            image::Rgb([c(fx, fy), c(fy, fx), (x ^ y) as u8])
+        });
+        let rgba = image::RgbaImage::from_fn(1500, 1000, |x, y| {
+            let a = if (x / 50 + y / 50) % 2 == 0 {
+                255
+            } else if x % 7 == 0 {
+                0
+            } else {
+                128
+            };
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, 200, a])
+        });
+        [
+            ("rgb", DynamicImage::ImageRgb8(rgb)),
+            ("rgba", DynamicImage::ImageRgba8(rgba)),
+        ]
+    }
+
+    /// T043: the SIMD resize replaces `image`'s; its output must be the same size and visually
+    /// the same: PSNR ≥ 50 dB and no channel more than 32 levels off the reference resize.
+    #[test]
+    fn the_fast_resize_matches_the_reference_resize() {
+        for (name, img) in resize_sources() {
+            let mut r = Resizer::new(&img);
+            assert!(r.src.is_some(), "{name}: the fast path is used");
+            for (w, h) in [(320u32, 213u32), (640, 427), (960, 640), (1499, 999)] {
+                let fast = r.resize(w, h);
+                let reference = reference_resize(&img, w, h);
+                assert_eq!((fast.width(), fast.height()), (w, h), "{name} {w}");
+                assert_eq!(fast.color(), reference.color(), "{name} {w}");
+                let (a, b) = (fast.to_rgba8(), reference.to_rgba8());
+                let (mut max, mut se) = (0i32, 0f64);
+                for (x, y) in a.as_raw().iter().zip(b.as_raw()) {
+                    let d = (i32::from(*x) - i32::from(*y)).abs();
+                    max = max.max(d);
+                    se += f64::from(d * d);
+                }
+                let mse = se / a.as_raw().len() as f64;
+                let psnr = if mse == 0.0 {
+                    f64::INFINITY
+                } else {
+                    10.0 * (65025.0 / mse).log10()
+                };
+                assert!(psnr >= 50.0, "{name} {w}: PSNR {psnr:.1} dB");
+                assert!(max <= 32, "{name} {w}: max delta {max}");
+            }
+        }
+    }
+
+    /// Variants keep their widths and aspect through the new resize (via the public ingest).
+    #[test]
+    fn variants_keep_their_widths_and_heights() {
+        let img = DynamicImage::ImageRgb8(image::RgbImage::from_fn(2000, 1333, |x, y| {
+            image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
+        }));
+        let mut png = Vec::new();
+        img.write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .unwrap();
+        let out = ingest(&png).unwrap();
+        let got: Vec<(u32, u32)> = out.variants.iter().map(|v| (v.width, v.height)).collect();
+        assert_eq!(
+            got,
+            [
+                (320, 213),
+                (640, 427),
+                (960, 640),
+                (1280, 853),
+                (1920, 1280)
+            ]
+        );
+        for v in &out.variants {
+            let d = image::load_from_memory_with_format(&v.bytes, ImageFormat::WebP).unwrap();
+            assert_eq!((d.width(), d.height()), (v.width, v.height));
+        }
     }
 
     fn read(rel: &str) -> Vec<u8> {

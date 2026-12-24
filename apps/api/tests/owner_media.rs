@@ -579,3 +579,43 @@ async fn public_urls(o: &mut Owner, id: &str) -> Value {
     assert_eq!(detail["publicUrl"], listed, "detail and list agree");
     listed
 }
+
+/// Security review N6: a document's `publicUrl` is its published résumé's file name, encoded —
+/// the only name the public route serves it under.
+#[sqlx::test(migrations = false)]
+async fn a_documents_public_url_is_its_resume_name(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let r = o
+        .upload("upload name.pdf", fixture("accepted/metadata.pdf"))
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{}", r.text);
+    let id = r.json()["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE media_assets SET state = 'published', visibility = 'public', published_at = now() WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&admin)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO resumes (id, locale, media_id, updated_on, filename, state, visibility,
+                              published_at)
+         VALUES (gen_random_uuid(), 'vi', $1::uuid, '2026-12-01', 'Lý lịch #1.pdf', 'published',
+                 'public', now())",
+    )
+    .bind(&id)
+    .execute(&admin)
+    .await
+    .unwrap();
+    let url = public_urls(&mut o, &id).await;
+    let url = url
+        .as_str()
+        .expect("a public URL while the résumé is live")
+        .to_owned();
+    assert!(url.ends_with("/L%C3%BD%20l%E1%BB%8Bch%20%231.pdf"), "{url}");
+    let res = send(o.browser.app.clone(), get(&url)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let base = url.rsplit_once('/').unwrap().0;
+    for wrong in ["upload%20name.pdf", "document.pdf"] {
+        let res = send(o.browser.app.clone(), get(&format!("{base}/{wrong}"))).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{wrong}");
+    }
+}

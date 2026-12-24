@@ -271,9 +271,33 @@ async fn public_pdf_downloads_as_attachment_and_noindex(admin: PgPool) {
     .execute(&admin)
     .await
     .unwrap();
-    // The URL segment never becomes the header: the résumé's stored name does.
+    // Only the canonical name serves (security review N6): the résumé's stored file name,
+    // percent-encoded as the public portfolio links it. Any other name is the same 404.
+    for wrong in [
+        "cv.pdf",
+        "document.pdf",
+        "evil%22.pdf",
+        "H%E1%BB%93-s%C6%A1%20NNK.PDF",
+        "..%2FH%E1%BB%93-s%C6%A1%20NNK.pdf",
+        "view%2FH%E1%BB%93-s%C6%A1%20NNK.pdf",
+    ] {
+        for uri in [
+            format!("/files/{id}/{sha}/{wrong}"),
+            format!("/files/{id}/{sha}/view/{wrong}"),
+        ] {
+            let res = w.req("GET", &uri).await;
+            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(res.headers()["cache-control"], "no-store", "{uri}");
+            assert_eq!(res.headers()["x-robots-tag"], "noindex", "{uri}");
+        }
+    }
+    let canonical = "H%E1%BB%93-s%C6%A1%20NNK.pdf";
     let res = w
-        .req("GET", &format!("/files/{id}/{sha}/evil%22.pdf"))
+        .req("GET", &format!("/files/{id}/{sha}/view/{canonical}"))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let res = w
+        .req("GET", &format!("/files/{id}/{sha}/{canonical}"))
         .await;
     assert_eq!(res.status(), StatusCode::OK);
     let h = res.headers().clone();

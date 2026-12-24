@@ -12,12 +12,13 @@
 //! profile, a published résumé or a published project's case study. The asset is found by `id`
 //! alone; the first 8 hex digits
 //! of its SHA-256 must match, and the file is chosen from a fixed set (stored extension or a
-//! produced variant width). The `{name}` segment never reaches the file system or a header: the
-//! download name is the résumé's stored file name, or `document.pdf`. Anything else — unknown id,
+//! produced variant width). A PDF's `{name}` segment must equal the stored file name of a
+//! published résumé that uses it (security review N6), and only that stored name reaches the
+//! header; it never reaches the file system. Anything else — unknown id,
 //! a non-public asset, a wrong hash, a missing file — is the same `404`, with the same security
 //! headers as a hit (F4/FR-003: indistinguishable).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use axum::Router;
 use axum::extract::{Path, State};
@@ -140,6 +141,27 @@ pub(crate) async fn served<'e, E: sqlx::PgExecutor<'e>>(
     Ok(rows.into_iter().collect())
 }
 
+/// The file names of the published + public résumés that use each of `ids`, by locale: the only
+/// names under which `/files/{id}/{sha8}/…` serves (security review N6). The owner's `publicUrl`
+/// for a document uses the first.
+pub(crate) async fn resume_names<'e, E: sqlx::PgExecutor<'e>>(
+    conn: E,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<String>>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"SELECT media_id AS "media_id!", filename AS "filename!" FROM public_resumes
+           WHERE media_id = ANY($1) ORDER BY locale"#,
+        ids
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut out: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for r in rows {
+        out.entry(r.media_id).or_default().push(r.filename);
+    }
+    Ok(out)
+}
+
 async fn lookup(state: &AppState, id: &str, hash: &str) -> Result<Option<PublicAsset>, ApiError> {
     let Ok(id) = Uuid::try_parse(id) else {
         return Ok(None);
@@ -253,17 +275,20 @@ async fn pdf(
     if asset.kind != "document" || asset.content_type != "application/pdf" {
         return Ok(missing(true));
     }
-    let filename = sqlx::query_scalar!(
-        r#"SELECT filename AS "filename!" FROM public_resumes
-           WHERE media_id = $1 ORDER BY locale LIMIT 1"#,
-        uuid
-    )
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|e| ApiError::internal("media serve resume name", e))?;
+    // Security review N6: only the canonical name serves — the file name of a published résumé
+    // that uses the file (either locale's) — so one file has no unlimited URL aliases.
+    let names = resume_names(&state.pool, &[uuid])
+        .await
+        .map_err(|e| ApiError::internal("media serve resume name", e))?;
+    let Some(filename) = names
+        .get(&uuid)
+        .and_then(|n| n.iter().find(|n| n.as_str() == name))
+    else {
+        return Ok(missing(true));
+    };
     match read(state, uuid, StoredFile::Original(Ext::Pdf)).await? {
         Some(bytes) => {
-            let mut h = byte_headers(disposition, "application/pdf", filename.as_deref());
+            let mut h = byte_headers(disposition, "application/pdf", Some(filename));
             h.insert(X_ROBOTS_TAG, HeaderValue::from_static("noindex"));
             if disposition == Disposition::Inline {
                 h.insert(

@@ -227,8 +227,10 @@ struct Row {
 }
 
 impl Row {
-    /// `served`: whether the public routes serve the file ([`super::serve::served`]).
-    fn into_owner(self, served: bool) -> OwnerMedia {
+    /// `served`: whether the public routes serve the file ([`super::serve::served`]);
+    /// `pdf_name`: for a document, the published résumé file name it serves under
+    /// ([`super::serve::resume_names`], security review N6).
+    fn into_owner(self, served: bool, pdf_name: Option<&str>) -> OwnerMedia {
         let kind = MediaKind::parse(&self.kind).unwrap_or(MediaKind::Image);
         let base = format!("/api/v1/owner/media/{}/raw", self.id);
         let h = sha8(&self.sha256);
@@ -236,11 +238,9 @@ impl Row {
             .then(|| match kind {
                 MediaKind::Image => Ext::from_content_type(&self.content_type)
                     .map(|e| format!("/media/{}/{h}/original.{}", self.id, e.as_str())),
-                MediaKind::Document => Some(format!(
-                    "/files/{}/{h}/{}",
-                    self.id,
-                    path_segment(&pdf_download_name(&self.original_name))
-                )),
+                MediaKind::Document => {
+                    pdf_name.map(|n| format!("/files/{}/{h}/{}", self.id, path_segment(n)))
+                }
             })
             .flatten();
         OwnerMedia {
@@ -291,10 +291,14 @@ async fn fetch(conn: &mut PgConnection, id: Uuid) -> Result<Option<OwnerMedia>, 
     let Some(row) = row else {
         return Ok(None);
     };
-    let used = super::serve::served(conn, &[id])
+    let used = super::serve::served(&mut *conn, &[id])
         .await
         .map_err(internal("media served"))?;
-    Ok(Some(row.into_owner(used.contains(&id))))
+    let names = super::serve::resume_names(conn, &[id])
+        .await
+        .map_err(internal("media resume names"))?;
+    let pdf_name = names.get(&id).and_then(|n| n.first()).map(String::as_str);
+    Ok(Some(row.into_owner(used.contains(&id), pdf_name)))
 }
 
 /// The items that use an asset: `media_usages` plus the direct references (profile images,
@@ -704,12 +708,16 @@ async fn list_media(
     let used = super::serve::served(&state.pool, &ids)
         .await
         .map_err(internal("media served"))?;
+    let names = super::serve::resume_names(&state.pool, &ids)
+        .await
+        .map_err(internal("media resume names"))?;
     Ok(axum::Json(OwnerMediaPage {
         items: rows
             .into_iter()
             .map(|r| {
                 let served = used.contains(&r.id);
-                r.into_owner(served)
+                let pdf_name = names.get(&r.id).and_then(|n| n.first()).cloned();
+                r.into_owner(served, pdf_name.as_deref())
             })
             .collect(),
         next_cursor,

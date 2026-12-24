@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { forward, type Incoming } from '../workspace/forward-core.ts';
-import { handleReplace, handleUpload, type Deps } from './upload-core.ts';
+import { handleReplace, handleUpload, readCapped, type Deps } from './upload-core.ts';
 
 const ID = '0a1b2c3d-1111-4222-8333-444455556666';
 const incoming: Incoming = {
@@ -36,7 +36,8 @@ function post(fields: Record<string, string | File>, headers: Record<string, str
   return new Request('https://nnk.test/workspace/media/upload', {
     method: 'POST',
     body: form,
-    headers,
+    // A browser always sends the length; the handler refuses a request without it (N3).
+    headers: { 'content-length': '1000', ...headers },
   });
 }
 const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff])], 'a.jpg', { type: 'image/jpeg' });
@@ -191,4 +192,37 @@ test('a missing or blank rights field is refused, never filled in, and nothing i
   assert.equal(blank.status, 303);
   assert.equal(blank.headers.get('location'), '/workspace/media?m=rights-required');
   assert.equal(calls.length, 0);
+});
+
+test('a request without a Content-Length is refused before reading (N3)', async () => {
+  const { calls, deps } = rig();
+  const req = new Request('https://nnk.test/workspace/media/upload', {
+    method: 'POST',
+    body: new FormData(),
+    headers: { accept: 'application/json' },
+  });
+  req.headers.delete('content-length');
+  const res = await handleUpload(req, deps);
+  assert.equal(res.status, 411);
+  assert.equal(calls.length, 0);
+});
+
+test('a body larger than it claims is cut off at the cap, not buffered (N3)', async () => {
+  const chunk = new Uint8Array(1024);
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      sent += chunk.length;
+      c.enqueue(chunk);
+    },
+  });
+  const req = new Request('https://nnk.test/x', {
+    method: 'POST',
+    body,
+    duplex: 'half',
+  } as RequestInit);
+  assert.equal(await readCapped(req, 10 * 1024), null);
+  assert.ok(sent < 100 * 1024, `read ${sent} bytes`);
+  const ok = new Request('https://nnk.test/x', { method: 'POST', body: 'abc' });
+  assert.equal((await readCapped(ok, 10))?.byteLength, 3);
 });

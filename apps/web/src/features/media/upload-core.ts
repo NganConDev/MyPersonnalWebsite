@@ -53,15 +53,55 @@ function json(r: Forwarded, ok: (m: OwnerMedia) => unknown): Response {
   return Response.json(r.body ?? { status: r.status }, { status: r.status, headers });
 }
 
+/**
+ * Read a body, never more than `limit` bytes (N3). The caller has already checked Content-Length,
+ * but a client can lie or stream chunked, so the real byte count is enforced while reading and the
+ * read is cancelled at the cap. Returns null when the cap is exceeded.
+ */
+export async function readCapped(request: Request, limit: number): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
 async function readForm(request: Request): Promise<FormData | Response> {
-  const len = Number(request.headers.get('content-length'));
-  if (Number.isFinite(len) && len > MAX_REQUEST_BYTES) {
-    return wantsJson(request)
+  const tooBig = () =>
+    wantsJson(request)
       ? problem(413, 'payload_too_large')
       : redirect('/workspace/media?m=refused&r=size');
+  // A missing or malformed Content-Length is refused before a byte is read (N3): browsers always
+  // send it for a form upload, and an unbounded chunked body must not be buffered.
+  const raw = request.headers.get('content-length');
+  const len = raw !== null && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isFinite(len)) {
+    return wantsJson(request)
+      ? problem(411, 'length_required')
+      : redirect('/workspace/media?m=failed');
   }
+  if (len > MAX_REQUEST_BYTES) return tooBig();
   try {
-    return await request.formData();
+    const bytes = await readCapped(request, MAX_REQUEST_BYTES);
+    if (!bytes) return tooBig();
+    const type = request.headers.get('content-type') ?? '';
+    return await new Response(bytes as BodyInit, { headers: { 'content-type': type } }).formData();
   } catch {
     return wantsJson(request) ? problem(400, 'bad_request') : redirect('/workspace/media?m=failed');
   }

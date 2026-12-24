@@ -181,9 +181,9 @@ Test databases get fixtures via the same command with `--fixtures`, which refuse
 (`<ver>_identity_content_event_types.sql`, `ALTER TYPE … ADD VALUE`) with `content_published`,
 `content_unpublished`, `content_scheduled`, `content_archived`, `content_restored`,
 `content_deleted`, `content_schedule_failed`, `content_visibility_changed`, `media_uploaded`, `media_replaced`, `media_deleted`, `media_upload_refused`,
-`content_imported`. `details` holds `{kind, id, slug?}` only (FR-028). The security activity
+`content_imported`. `details` holds `{kind, id}` only (FR-028; `slug` dropped at T040 so `details` keeps closed values only). The security activity
 page lists them under a "Content" filter and looks up the current title at display time
-("Deleted <kind>" + slug when the row is gone).
+("Deleted <kind>" when the row is gone).
 **Alternatives**: a second audit table (two logs to review; roadmap says one AuditEvent).
 
 ## R12 — Upload rate limit

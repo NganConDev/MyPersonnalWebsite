@@ -431,20 +431,24 @@ test('published PDF: /files downloads, /files/…/view opens inline; both clean'
 
   // The inline view (résumé "View", 003 parity): no sandbox, which breaks Chromium's PDF
   // viewer, but nothing may frame it.
+  // Served only as a published résumé's file (T046 N2), so the view names it after the résumé,
+  // as 003 did and T039 asserts: inline, with the résumé's file name.
+  const resumeName = `e2e-${run}.pdf`;
+  const resumeInline = `inline; filename="${resumeName}"; filename*=UTF-8''${resumeName}`;
   const viewPath = m.publicUrl!.replace(/\/([^/]+\.pdf)$/, '/view/$1');
   const view = await visitor.get(viewPath);
   expect(view.status()).toBe(200);
   const v = view.headers();
   expectSecurityHeaders(v, VIEW_CSP);
   expect(v['content-type']).toBe('application/pdf');
-  expect(v['content-disposition']).toBe('inline');
+  expect(v['content-disposition']).toBe(resumeInline);
   expect(v['x-robots-tag']).toBe('noindex');
   expect(Buffer.compare(await view.body(), await download.body())).toBe(0);
   // And a browser opens it in place rather than downloading it.
   const tab = await page.context().newPage();
   const res = await tab.goto(viewPath);
   expect(res?.status()).toBe(200);
-  expect(res?.headers()['content-disposition']).toBe('inline');
+  expect(res?.headers()['content-disposition']).toBe(resumeInline);
   await tab.close();
   await visitor.dispose();
 });

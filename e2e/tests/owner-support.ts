@@ -168,7 +168,8 @@ export function seedWorkload(sessions: number, events: number): void {
  * `CREATE TABLE` of publishing_types, media_assets and portfolio_tables. No identity table is
  * listed, none of them is referenced from outside this set, and the migrations seed no rows.
  * Truncated together and without CASCADE, so an unexpected outside reference fails the reset
- * instead of spreading it. Keep in step with new 005+ content migrations (review: backend-005).
+ * instead of spreading it. Keep in step with new 005+ content migrations. Reviewed by backend-005 at 1604c17: complete, and
+ * safe while the api runs (no server-side content state; run only while no spec uses the stack).
  */
 export const CONTENT_TABLES = [
   'slug_history',

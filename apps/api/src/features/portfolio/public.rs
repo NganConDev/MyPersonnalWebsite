@@ -57,14 +57,14 @@ pub enum Locale {
 }
 
 impl Locale {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::En => "en",
             Self::Vi => "vi",
         }
     }
 
-    fn pick<T>(self, en: T, vi: T) -> T {
+    pub(crate) fn pick<T>(self, en: T, vi: T) -> T {
         match self {
             Self::En => en,
             Self::Vi => vi,
@@ -86,7 +86,7 @@ pub struct LocaleQuery {
 }
 
 impl LocaleQuery {
-    fn locale(&self) -> Result<Locale, ApiError> {
+    pub(crate) fn locale(&self) -> Result<Locale, ApiError> {
         match self.locale.as_deref() {
             None | Some("en") => Ok(Locale::En),
             Some("vi") => Ok(Locale::Vi),
@@ -137,21 +137,21 @@ pub struct PublicMediaObject {
     pub variants: Vec<MediaVariant>,
 }
 
-struct MediaRow {
-    id: Uuid,
-    content_type: String,
-    width: Option<i32>,
-    height: Option<i32>,
-    sha256: Vec<u8>,
-    alt_en: Option<String>,
-    alt_vi: Option<String>,
-    decorative: bool,
-    caption_en: Option<String>,
-    caption_vi: Option<String>,
-    variants: Vec<i32>,
+pub(crate) struct MediaRow {
+    pub(crate) id: Uuid,
+    pub(crate) content_type: String,
+    pub(crate) width: Option<i32>,
+    pub(crate) height: Option<i32>,
+    pub(crate) sha256: Vec<u8>,
+    pub(crate) alt_en: Option<String>,
+    pub(crate) alt_vi: Option<String>,
+    pub(crate) decorative: bool,
+    pub(crate) caption_en: Option<String>,
+    pub(crate) caption_vi: Option<String>,
+    pub(crate) variants: Vec<i32>,
 }
 
-fn media_object(m: &MediaRow, l: Locale) -> PublicMediaObject {
+pub(crate) fn media_object(m: &MediaRow, l: Locale) -> PublicMediaObject {
     let h = sha8(&m.sha256);
     let ext = match m.content_type.as_str() {
         "image/jpeg" => "jpg",
@@ -209,7 +209,7 @@ async fn public_media(
     Ok(rows.iter().map(|m| (m.id, media_object(m, l))).collect())
 }
 
-fn db(context: &'static str) -> impl FnOnce(sqlx::Error) -> ApiError {
+pub(crate) fn db(context: &'static str) -> impl FnOnce(sqlx::Error) -> ApiError {
     move |e| ApiError::internal(context, e)
 }
 
@@ -340,24 +340,24 @@ pub struct PublicPortfolio {
     pub resumes: Vec<PublicResume>,
 }
 
-struct ProjectRow {
-    id: Uuid,
-    slug: String,
-    title_en: Option<String>,
-    title_vi: Option<String>,
-    summary_en: Option<String>,
-    summary_vi: Option<String>,
-    role_en: Option<String>,
-    role_vi: Option<String>,
-    start_month: Date,
-    end_month: Option<Date>,
-    featured: Option<i16>,
-    case_study: Option<Value>,
-    updated_at: OffsetDateTime,
-    omitted_locales: Vec<String>,
+pub(crate) struct ProjectRow {
+    pub(crate) id: Uuid,
+    pub(crate) slug: String,
+    pub(crate) title_en: Option<String>,
+    pub(crate) title_vi: Option<String>,
+    pub(crate) summary_en: Option<String>,
+    pub(crate) summary_vi: Option<String>,
+    pub(crate) role_en: Option<String>,
+    pub(crate) role_vi: Option<String>,
+    pub(crate) start_month: Date,
+    pub(crate) end_month: Option<Date>,
+    pub(crate) featured: Option<i16>,
+    pub(crate) case_study: Option<Value>,
+    pub(crate) updated_at: OffsetDateTime,
+    pub(crate) omitted_locales: Vec<String>,
 }
 
-fn summary(p: &ProjectRow, l: Locale, skills: Vec<String>) -> PublicProjectSummary {
+pub(crate) fn summary(p: &ProjectRow, l: Locale, skills: Vec<String>) -> PublicProjectSummary {
     PublicProjectSummary {
         slug: p.slug.clone(),
         title: l.pick(p.title_en.clone(), p.title_vi.clone()),
@@ -723,16 +723,34 @@ async fn case_study(
     cs: Option<&Value>,
     l: Locale,
 ) -> Result<PublicCaseStudy, ApiError> {
+    let media = public_media(state, &case_study_media(cs), l).await?;
+    Ok(build_case_study(cs, l, &media))
+}
+
+/// Every media id a stored case study references (diagrams, then screenshots).
+pub(crate) fn case_study_media(cs: Option<&Value>) -> Vec<Uuid> {
     let Some(cs) = cs.filter(|v| v.is_object()) else {
-        return Ok(PublicCaseStudy::default());
+        return Vec::new();
+    };
+    let mut ids = media_ids(cs.get("architecture").and_then(|a| a.get("diagrams")));
+    ids.extend(media_ids(cs.get("screenshots")));
+    ids
+}
+
+/// The locale's case study from the stored form; ids missing from `media` are left out.
+pub(crate) fn build_case_study(
+    cs: Option<&Value>,
+    l: Locale,
+    media: &HashMap<Uuid, PublicMediaObject>,
+) -> PublicCaseStudy {
+    let Some(cs) = cs.filter(|v| v.is_object()) else {
+        return PublicCaseStudy::default();
     };
     let arch = cs.get("architecture");
     let diagram_ids = media_ids(arch.and_then(|a| a.get("diagrams")));
     let shot_ids = media_ids(cs.get("screenshots"));
-    let all: Vec<Uuid> = diagram_ids.iter().chain(&shot_ids).copied().collect();
-    let media = public_media(state, &all, l).await?;
     let resolve = |ids: &[Uuid]| ids.iter().filter_map(|id| media.get(id).cloned()).collect();
-    Ok(PublicCaseStudy {
+    PublicCaseStudy {
         team: text(cs.get("overview").and_then(|o| o.get("team")), l),
         context: texts(cs.get("context"), l),
         architecture: texts(arch.and_then(|a| a.get("text")), l),
@@ -770,7 +788,7 @@ async fn case_study(
                     .collect()
             })
             .unwrap_or_default(),
-    })
+    }
 }
 
 /// One public project with its case study, or `308` from an old slug.

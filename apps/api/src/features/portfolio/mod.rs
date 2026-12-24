@@ -1,6 +1,7 @@
 //! Portfolio content (profile, experience, projects, …). Stub until the owner API lands (005).
 
 pub mod owner;
+pub mod preview;
 pub mod public;
 pub mod usage;
 pub mod validation;

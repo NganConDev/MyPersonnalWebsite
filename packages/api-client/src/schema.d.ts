@@ -524,6 +524,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/projects/{id}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project as its public page would show it, in any state (owner only). */
+    get: operations['previewOwnerProject'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/owner/resumes': {
     parameters: {
       query?: never;
@@ -4706,6 +4723,77 @@ export interface operations {
       };
       /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewOwnerProject: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path: {
+        /** @description The project id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The public project shape; media URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicProject'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such project */
+      404: {
         headers: {
           [name: string]: unknown;
         };

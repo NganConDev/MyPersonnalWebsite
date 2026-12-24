@@ -45,6 +45,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(resumes::router())
         .merge(transitions::router())
         .merge(overview::router())
+        .merge(super::preview::router())
 }
 
 pub(crate) fn internal(context: &'static str) -> impl FnOnce(sqlx::Error) -> ApiError {

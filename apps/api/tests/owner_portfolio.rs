@@ -535,3 +535,71 @@ async fn singletons_skills_in_use_and_resumes(admin: PgPool) {
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     assert_eq!(r.headers["cache-control"], "no-store");
 }
+
+#[sqlx::test(migrations = false)]
+async fn draft_project_preview_has_the_public_shape(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let shot = o.media("image").await; // a draft asset: not in public_media
+    let p = o
+        .ok(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "atlas", None, Some(shot))),
+        )
+        .await;
+    let id = p["id"].as_str().unwrap().to_owned();
+
+    // The draft is not public…
+    let r =
+        o.b.request("GET", "/public/projects/atlas", None, None)
+            .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    // …but previews, in the public shape, with owner raw media URLs.
+    let r = o
+        .call(
+            "GET",
+            &format!("/owner/projects/{id}/preview?locale=vi"),
+            None,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(r.headers["cache-control"], "no-store");
+    assert_eq!(r.headers["x-robots-tag"], "noindex");
+    let v = r.json();
+    assert_eq!(v["slug"], "atlas");
+    assert_eq!(v["title"], "Dự án");
+    assert_eq!(v["links"][0]["url"], "https://example.com/repo");
+    assert_eq!(v["caseStudy"]["context"], json!(["Vì sao"]));
+    assert_eq!(v["caseStudy"]["results"][0]["text"], "Nhanh hơn");
+    assert_eq!(
+        v["caseStudy"]["results"][0]["evidenceUrl"],
+        "https://example.com/proof"
+    );
+    assert_eq!(
+        v["caseStudy"]["screenshots"][0]["url"],
+        format!("/api/v1/owner/media/{shot}/raw/original")
+    );
+    assert_eq!(v["caseStudy"]["screenshots"][0]["alt"], "Chú thích");
+
+    let r = o
+        .call(
+            "GET",
+            &format!("/owner/projects/{id}/preview?locale=fr"),
+            None,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = o
+        .call(
+            "GET",
+            &format!("/owner/projects/{}/preview", Uuid::new_v4()),
+            None,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    o.b.jar.clear();
+    let r =
+        o.b.request("GET", &format!("/owner/projects/{id}/preview"), None, None)
+            .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+}

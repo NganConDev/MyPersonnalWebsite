@@ -549,6 +549,15 @@ async fn every_005_operation_matches_the_document(admin: PgPool) {
     )
     .await;
 
+    // The owner preview has the public project shape.
+    w.call(
+        "get",
+        "/owner/projects/{id}/preview",
+        &format!("/owner/projects/{}/preview?locale=en", id(&project)),
+        None,
+    )
+    .await;
+
     // Public reads, while everything is published.
     w.call(
         "get",

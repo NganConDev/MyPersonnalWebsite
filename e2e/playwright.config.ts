@@ -9,6 +9,8 @@ const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:8080';
 
 export default defineConfig({
   testDir: './tests',
+  // 005: E2E_SEED_FIXTURES=1 imports the fixtures into the isolated stack first (no-op otherwise).
+  globalSetup: './global-setup.ts',
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

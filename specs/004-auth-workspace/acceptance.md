@@ -169,3 +169,57 @@ Notes:
 - **Status:** fixed in 0061b9d (`reserve()` compares with `clock_timestamp()`, with a
   deterministic regression test), merged in 5612064. Both runs above had no 429. The spec was
   not weakened: no lower concurrency, and no retry on 429.
+
+## T092 Full gate run (2026-12-24, tree 44cb57b plus the design-system test fix below)
+
+**Result: not green. T092 stays unticked.** The public visual references fail and need a regeneration decision from the lead. Every other gate passes.
+
+Environment: everything ran by hand. `make check` and `make test` default to the owner's stack (port 5432), so neither target was used. Database steps ran against the isolated stack `personal004t`: DB 127.0.0.1:5433, HTTP 8082, web image sha256:4283bd15d63b, API image sha256:cafe3bd72fa2. Logs are in the QA scratchpad (`gates/NN-*.log`).
+
+### make check steps
+
+| # | Command | Result |
+| - | ------- | ------ |
+| 1 | `pnpm format:check` | Before 44cb57b: exit 1. All 1,260 flagged files were under `.worktrees/` (nested checkouts excluded by git, not by Prettier). After 44cb57b (adds `.worktrees/` to .prettierignore): exit 0, "All matched files use Prettier code style!" |
+| 2 | `cd apps/api && cargo fmt --check` | exit 0 |
+| 3 | `SQLX_OFFLINE=true cargo clippy --all-targets -- -D warnings` | exit 0 |
+| 4 | `cargo test` (DATABASE_URL at 5433, admin URL, `scripts/psql-shim` on PATH) | exit 0, **178 passed, 0 failed, 0 ignored** |
+| 5 | `cargo sqlx prepare --check -- --all-targets` (5433) | exit 0 |
+| 6 | `pnpm --filter web lint` (`--max-warnings 0`) | exit 0 |
+| 7 | `pnpm -r typecheck` | exit 0 (api-client, e2e, web) |
+| 8 | `pnpm --filter @platform/api-client test` | exit 0, fail 0 |
+| 9 | `pnpm --filter web test` | exit 0, fail 0 |
+| 10 | `pnpm --filter web content:check`, `brand:check`, `icons:check` | exit 0; content 0 errors and 0 notes in all three groups; "brand: outputs match the approved source"; "icons: paths.json and LUCIDE-LICENSE match the inventory" |
+| 11 | `make contract-check` | exit 0; no drift in packages/api-client |
+| 12 | `make audit` | exit 0; cargo deny "advisories ok, bans ok, licenses ok, sources ok"; pnpm audit "No known vulnerabilities found" |
+| 13 | `make secrets` | First run: exit 2, 273 commits, 2 findings: the disposable e2e password in `apps/api/tests/identity_security_fixes.rs:309` (34c76e0), and a 005-only platform-name list in `Fields.tsx:275` (c3477d1, not in 004). The lead allowlisted both by exact fingerprint. On the next run, the allowlist comment matched the rule itself (1 finding), so the lead amended the comment (now 44cb57b). Final: exit 0, **277 commits scanned, no leaks found** |
+| 14 | `make ci-lint` | exit 0 (actionlint; script tests fail 0) |
+| 15 | `make compose-check` | exit 0, "compose exposure: ok" ×3, "compose exposure tests: ok" |
+| 16 | `make web-env-check` | exit 0, "web env: no database variables" |
+
+### End-to-end suite on personal004t
+
+`cd e2e && E2E_OWNER_RESET=1 E2E_BASE_URL=http://localhost:8082 PW_CHANNEL=chrome pnpm exec playwright test`, with the personal004t environment exported (02:50–03:16 UTC):
+**162 passed, 1 failed, 166 skipped (26.1m).**
+
+- **Failed:** `design-system.spec.ts:207` "primitives have usable states, actions and cues". Strict-mode violation: `getByText('Warning', { exact: true })` in the components section matched the status cue `<strong class="warning">` and also the new `<code>Warning</code>` in the icon inventory. 0d7ea0c (004 T001–T005) added that workspace icon to the inventory. This is a test defect, not a product bug. Fix: the loop checks the same three cue labels inside `.feedback`, the element that renders the status cues; nothing is removed or relaxed. After the fix: that test 1 passed; `design-system.spec.ts` 19 passed (1.1m).
+- **Skipped by design (opt-in or production-only):**
+  - visual suites: workspace-visual 57, portfolio-visual 64, design-system-visual 25
+  - production-only: headers 7, portfolio-seo 2
+  - explicit measurements: design-system-performance 1 (`DESIGN_PERF=1`) and workspace-perf 1 (T091, recorded above)
+  - workspace-overview 9 (needs `E2E_STATES=1`)
+- **workspace-overview with states:** `E2E_OWNER_RESET=1 E2E_STATES=1 … playwright test workspace-overview` gave **9 passed (20.3s)**.
+- workspace-csrf, including FU-6, passed within the full run.
+- The workspace visual references passed twice at T087 (56/56 at 0 diffs); see above.
+
+### Public visual references (pinned container, unchanged references)
+
+Run: pinned Playwright image, network `personal004t_edge`, port 8082 forwarded to caddy, `DESIGN_VISUAL=1 APP_ENV=development`, `playwright test design-system-visual portfolio-visual --update-snapshots=none`.
+**80 failed, 9 passed (4.3m).** Of the failures, 78 were screenshot diffs and 2 were Chromium launch crashes (`en-dark-dark-390`, `home-vi-light-390`). None were regenerated; both causes are reported to the lead.
+
+- **D-092-1 portfolio header mark (64 references fail, the 8 résumé references pass).** Every diff is confined to the 28-px brand mark in the public header: x 108–176 at 1440 px, x 16–84 at 390 px, y 20–47. Each page has 1,456–1,470 differing pixels, most of them under 16 levels. Cause: ba5de54 (explicit `1x` candidate, the fix for D-087-4) changed the public layout's srcSet from `mark-56.png 2x, …` to `mark-28.png 1x, …`. At DPR 1 the browser now draws the 28-px file instead of scaling down the 56-px file, so the resampling differs. Side-by-side crops look identical. This is an expected consequence of an approved fix; the references need regenerating if the lead approves.
+- **D-092-2 design-system specimen (24 references fail).** The page is now 5,646 px tall at 1440 px; the references are 5,217 px. The icon inventory specimen now lists the 004 workspace icons (Overview, Sessions, … Info), added by 0d7ea0c and 5aadb21 after the references were last captured (6fd0c8e, 2026-12-22). This content change was introduced in 004 and was never recaptured; it is expected. The references need regenerating if the lead approves.
+
+### Stack side effect found during the run (D-092-3)
+
+`degraded.spec.ts:37` runs `compose('up', '-d', '--wait', 'db')` through `support.ts`, which passes only `-f infra/compose.yaml`. The stack's `db` was created with `infra/compose.deps.yaml`, which publishes `127.0.0.1:${DB_PORT}:5432`. Because the configuration differs, `up` recreates the container without the published port; the named volume is kept. Plain `stop` and `start` (degraded.spec.ts:25 and 34, workspace-overview.spec.ts) don't recreate anything. Restored after the run with `docker compose --env-file .env -f infra/compose.yaml -f infra/compose.deps.yaml -f e2e/compose.states.yaml up -d --no-deps --wait db` (personal004t environment, `DB_PORT=5433`). Checks: ports `127.0.0.1:5433->5432`, volume `personal004t_db-data` kept, owner `e2e.owner` and 4 migrations present, `pg_isready -h 127.0.0.1 -p 5433` reports accepting connections, readiness 200. A separate follow-up commit fixes the spec.

@@ -288,7 +288,10 @@ test('setting a published project private removes it from the site within 60 s (
   await page.goto(`/workspace/portfolio/projects/${projectId}`);
   await page.getByRole('radio', { name: /^Private/ }).check();
   await page.getByRole('button', { name: 'Update' }).click();
-  await expect(page.getByText(/not on the website|Published but private/i).first()).toBeVisible();
+  // The publish panel's visible hint (each badge also carries hidden ", not on the website").
+  await expect(
+    page.getByText('Published but private: this item is not on the website.', { exact: true }),
+  ).toBeVisible();
   const started = Date.now();
   await expect
     .poll(() => publicStatus(page, `/en/projects/${renamed}`), {

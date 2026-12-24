@@ -116,8 +116,18 @@ audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit
 	$(PNPM) audit --audit-level=high
 
 GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+# In a git worktree, .git is a file pointing into the main repository's git directory: mount that
+# directory at its own path so the pointer resolves, and fail if no commit was scanned (a scan of
+# nothing must never read as "no leaks found").
+GIT_COMMON_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 secrets: ## Scan the full git history for committed secrets
-	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore
+	@mkdir -p .local; set -o pipefail; status=0; \
+	docker run --rm -v "$(CURDIR):/repo:ro" -v "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR):ro" \
+	  $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore 2>&1 \
+	  | tee .local/secrets.log || status=$$?; \
+	if grep -Eq '(^|[^0-9])0 commits scanned' .local/secrets.log || ! grep -q 'commits scanned' .local/secrets.log; then \
+	  echo "secrets: no commits were scanned; refusing to report a pass" >&2; exit 1; fi; \
+	exit $$status
 
 PERF_URL ?= https://localhost:8443
 PERF_P95_MS ?= 50

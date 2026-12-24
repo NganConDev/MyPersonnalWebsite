@@ -7,3 +7,6 @@ c8a3bcf0f6f178184165a9650080c1461739608a:e2e/tests/owner-support.ts:generic-api-
 # False positive (feature 005): Fields.tsx line 275 is a list of social-platform names and
 # their message keys, not a credential.
 c3477d106def8f926d1cc4ca884f0e8e059aa180:apps/web/src/features/portfolio-admin/components/Fields.tsx:linkedin-client-secret:275
+# False positive (feature 005 T046): the security review quotes the Fields.tsx platform list above;
+# reworded in a later commit.
+be01bf052dcddb227dc096645c0835bdeffad3dc:specs/005-cms-media/security-review.md:linkedin-client-secret:75

@@ -58,9 +58,12 @@ export function panelActions(state: ItemState, scheduleChosen = false): PanelAct
   }
 }
 
-/** Changing the slug of a published item redirects the old address (§5.4). */
+/**
+ * Changing the slug of a published item redirects the old address (§5.4); a scheduled item will
+ * redirect it once it publishes, so the note is shown for both.
+ */
 export function slugRedirects(state: ItemState, initial: string, next: string): boolean {
-  return state === 'published' && initial !== '' && initial !== next;
+  return (state === 'published' || state === 'scheduled') && initial !== '' && initial !== next;
 }
 
 /** A schedule time in the past asks to publish now (§5.4). `at` and `now` are epoch ms. */

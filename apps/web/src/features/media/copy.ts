@@ -35,7 +35,6 @@ export const en = {
   // Notices
   nUploaded: 'Uploaded.',
   nRefused: 'Upload refused: {reason}',
-  nSaved: 'Saved.',
   nInvalid: 'Some fields are not valid. Check the rights holder.',
   rightsMissing: 'Enter who holds the rights.',
   nRights: 'Upload not sent: enter who holds the rights first.',
@@ -121,7 +120,6 @@ export const vi: MediaCopy = {
   openFile: 'Mở {name}',
   nUploaded: 'Đã tải lên.',
   nRefused: 'Tải lên bị từ chối: {reason}',
-  nSaved: 'Đã lưu.',
   nInvalid: 'Một số trường không hợp lệ. Hãy kiểm tra người giữ bản quyền.',
   rightsMissing: 'Hãy nhập người giữ bản quyền.',
   nRights: 'Chưa gửi tệp: hãy nhập người giữ bản quyền trước.',

@@ -213,7 +213,8 @@ export function ItemEditor({
           compact={singleton}
           slug={m.kind === 'projects' ? (v.slug ?? '') : undefined}
           slugPrefix={m.slugPrefix}
-          slugPrefixes={m.slugPrefixes}
+          // Only the languages the project actually has (an omitted one has no public address).
+          slugPrefixes={m.slugPrefixes?.filter((_, i) => !(i === 0 ? omit.en : omit.vi))}
           initialSlug={m.kind === 'projects' ? (m.initial.slug ?? '') : undefined}
           earlierSlugs={m.earlierSlugs}
           at={m.at}

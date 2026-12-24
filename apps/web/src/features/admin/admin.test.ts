@@ -216,7 +216,9 @@ test('publish panel actions follow §5.4 and delete is never offered for publish
 test('slug redirect note and past schedule', () => {
   assert.equal(slugRedirects('published', 'old', 'new'), true);
   assert.equal(slugRedirects('published', 'old', 'old'), false);
+  assert.equal(slugRedirects('scheduled', 'old', 'new'), true);
   assert.equal(slugRedirects('draft', 'old', 'new'), false);
+  assert.equal(slugRedirects('archived', 'old', 'new'), false);
   assert.equal(scheduleIsPast(1000, 2000), true);
   assert.equal(scheduleIsPast(3000, 2000), false);
   assert.equal(scheduleIsPast(NaN, 2000), false);

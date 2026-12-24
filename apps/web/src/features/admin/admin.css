@@ -255,12 +255,12 @@
 /* Single-line fields sit side by side from 40rem; long text stacks until 52rem (§7). */
 @container (min-width: 40rem) {
   .ds .adm-bilingual:not(:has(textarea)) .adm-bi-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container (min-width: 52rem) {
   .ds .adm-bilingual:has(textarea) .adm-bi-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .ds .adm-bi-col {

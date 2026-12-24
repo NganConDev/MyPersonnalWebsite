@@ -225,3 +225,12 @@ test('the publish panel status shows the server visibility, not the pending form
   assert.match(src, /visibility=\{m\.visibility\}/);
   assert.match(src, /visibilityChoice=\{/);
 });
+
+test('the résumé cards pass the server visibility and no pending choice to the panel', () => {
+  const src = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), 'ResumePage.tsx'),
+    'utf8',
+  );
+  assert.match(src, /visibility=\{cur\.visibility\}/);
+  assert.doesNotMatch(src, /visibilityChoice/);
+});

@@ -5,7 +5,7 @@
  *
  *   1. `pnpm --filter web content:export --fixtures --out .local/005/e2e/fixtures.json`
  *      (the fixtures set alone; never real content).
- *   2. `docker compose run --rm api portfolio import /import/fixtures.json --assets /import
+ *   2. `docker compose run --rm api portfolio import /export/fixtures.json --assets /import
  *      --fixtures` with `APP_ENV=test` for that one container: `--fixtures` refuses (exit 7)
  *      anywhere else. Assets go through the normal ingest into the stack's `media` volume.
  *      Rows are keyed by `import_key`, so a re-run creates nothing and changes nothing (SC-005).
@@ -57,9 +57,27 @@ export function seedFixtures(): SeedResult {
     { cwd: root, encoding: 'utf8', env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0' } },
   ).trim();
 
-  // A one-off api container from the stack's own image (GIT_SHA from the environment, as for
-  // the stack itself); `--no-deps` leaves the running services alone. The fixture asset paths
+  // A one-off api container from the stack's own image; `--no-deps` leaves the running
+  // services alone. The fixture asset paths
   // are relative to apps/web/src/content, the export's `content` root.
+  // Pin the one-off container to the running api's image: compose falls back to
+  // platform-api:dev when GIT_SHA is unset, which may be an older build.
+  const composeArgs = ['compose', '--env-file', `${root}/.env`, '-f', `${root}/infra/compose.yaml`];
+  const env = { ...process.env, COMPOSE_PROJECT_NAME: project };
+  const apiId = execFileSync('docker', [...composeArgs, 'ps', '-q', 'api'], {
+    encoding: 'utf8',
+    env,
+  }).trim();
+  const image = apiId
+    ? execFileSync('docker', ['inspect', '--format', '{{.Config.Image}}', apiId], {
+        encoding: 'utf8',
+      }).trim()
+    : '';
+  const tag = /^platform-api:([\w.-]+)$/.exec(image)?.[1];
+  if (!tag)
+    throw new Error(
+      `refusing to seed: no running platform-api container in ${project} (${image || 'none'})`,
+    );
   const run = spawnSync(
     'docker',
     [
@@ -75,18 +93,19 @@ export function seedFixtures(): SeedResult {
       '-e',
       'APP_ENV=test',
       '-v',
-      `${OUT_DIR}:/import:ro`,
+      // Separate mounts: a mount nested under a read-only one cannot be created.
+      `${OUT_DIR}:/export:ro`,
       '-v',
       `${root}/apps/web/src/content:/import/content:ro`,
       'api',
       'portfolio',
       'import',
-      '/import/fixtures.json',
+      '/export/fixtures.json',
       '--assets',
       '/import',
       '--fixtures',
     ],
-    { cwd: root, encoding: 'utf8', env: { ...process.env, COMPOSE_PROJECT_NAME: project } },
+    { cwd: root, encoding: 'utf8', env: { ...env, GIT_SHA: tag } },
   );
   const importSummary = `${run.stdout ?? ''}${run.stderr ?? ''}`.trim();
   if (run.status !== 0) {
@@ -94,7 +113,7 @@ export function seedFixtures(): SeedResult {
       run.status === 7
         ? 'refused (exit 7): --fixtures needs APP_ENV=test and a database with fixture rows only'
         : run.status === 2
-          ? 'the export file is invalid (exit 2)'
+          ? 'refused the export file or the arguments (exit 2)'
           : `failed (exit ${run.status ?? 'signal'})`;
     throw new Error(`api portfolio import --fixtures ${why}\n${importSummary}`);
   }

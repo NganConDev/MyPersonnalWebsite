@@ -11,13 +11,25 @@ names are `src/content/model.ts` (003) unchanged.
   "generatedAt": "2026-12-24T01:00:00.000Z",
   "types": {
     // each value is an array (profile and contact hold 0 or 1 entry)
-    "profile": [], "contact": [], "social": [], "experience": [],
-    "education": [], "skills": [], "projects": [], "resumes": []
+    "profile": [],
+    "contact": [],
+    "social": [],
+    "experience": [],
+    "education": [],
+    "skills": [],
+    "projects": [],
+    "resumes": [],
   },
   "assets": [
-    { "root": "local", "file": "a.png", "format": "png", "kind": "screenshot",
-      "approved": true, "usedBy": ["projects:alpha"] }
-  ]
+    {
+      "root": "local",
+      "file": "a.png",
+      "format": "png",
+      "kind": "screenshot",
+      "approved": true,
+      "usedBy": ["projects:alpha"],
+    },
+  ],
 }
 ```
 

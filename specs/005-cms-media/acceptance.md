@@ -130,3 +130,39 @@ One single run of `/vi/projects` scored Performance 88 (its pass median was 99).
 - cms1 started right after a T041 run against the same stack.
 - The 005 web runs with a 1 GiB memory limit, which the base does not have.
 - Both effects are plausible contributors, but neither was isolated here.
+
+### SC-007 re-measure protocol (fixed before the run)
+
+This protocol was committed before any re-measure run. The re-measure runs on the 7aabcbd
+deploy and its result is final, whichever way it goes.
+
+1. **Stacks.** 005 is `personal004t` at api and web 7aabcbd, on `http://localhost:8082`. The
+   base is the `platform` stack at 1643a53, on `http://localhost:8080`, read-only (page GETs
+   only).
+2. **Content.** Before the warm-up, the 005 content is reset and reseeded with the fixture set,
+   so that both sides render the same content. That is `seedFixtures()`, through
+   `E2E_SEED_FIXTURES=1` global setup, with no test run.
+3. **Quiet host.** Nothing else heavy runs during the measurement: no e2e suites, no cargo runs
+   and no image builds.
+4. **Same script and settings as the first measurement.** `node e2e/tests/portfolio-lighthouse.mjs
+   <base url> <out>`: Lighthouse 13.9.1, mobile, simulated throttling (150 ms RTT,
+   1,638.4 kbps, 4× CPU), a cold profile per run, 3 runs per route per pass.
+5. **Warm-up.** One pass per side, in the order cms then base. It is discarded on both sides
+   equally, to reach the steady state (production serves stale-while-revalidate). Its numbers
+   are reported separately, as information only.
+6. **Measured passes.** Five alternating pairs: cms → base, five times. That gives 15 runs per
+   route per side.
+7. **Metric.** Per route, LCP p95 by nearest rank of the 15 pooled runs (the 15th of 15, the
+   slowest).
+   - **Pass:** every route has 005 p95 ≤ 1.10 × base p95.
+   - **Not met:** any route above 1.10 × base p95. In that case the product is fixed; the method
+     is not argued.
+8. **No reruns or exclusions.**
+   - A pass that exits non-zero is reported as it is.
+   - A run with an infrastructure error (a page that fails to load) makes the measurement
+     invalid, and the whole protocol is repeated from step 2, with the reason recorded.
+9. **What is recorded:**
+   - the conditions table (images, limits, modes, edge, host, tool versions);
+   - start and end times of every pass;
+   - the per-route p50 and p95 table;
+   - the raw JSON.

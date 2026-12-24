@@ -53,6 +53,8 @@ const VIEW_CSP = "default-src 'none'; frame-ancestors 'none'";
 let key = '';
 let photoId = '';
 let pdfId = '';
+/** T046 N2: the published, public project whose case study shows the photo (removed later). */
+let showcase = { id: '', version: 0 };
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(150_000);
@@ -105,6 +107,76 @@ type Media = {
   rawUrl: string;
   usedBy?: { kind: string; id: string; title: string }[];
 };
+/**
+ * T046 N2: a file is served publicly only while a published, public item uses it. These put the
+ * photo on a live project's case study and the PDF on the published English résumé.
+ */
+async function showOnProject(page: Page, imageId: string) {
+  const api = await ownerApi(page);
+  const created = await api.send('POST', '/owner/projects', {
+    version: 0,
+    slug: `e2e-media-${run}`,
+    titleEn: `Media showcase ${run}`,
+    titleVi: `Trưng bày ${run}`,
+    summaryEn: 'A project that shows the photo.',
+    summaryVi: 'Một dự án hiển thị ảnh.',
+    roleEn: 'Engineer',
+    roleVi: 'Kỹ sư',
+    startMonth: '2024-01',
+    omittedLocales: [],
+    links: [],
+    skillIds: [],
+    caseStudy: {
+      context: [{ en: 'Why it exists.', vi: 'Vì sao có nó.' }],
+      screenshots: [imageId],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const c = (await created.json()) as { id: string; version: number };
+  const pub = await api.send('POST', `/owner/projects/${c.id}/publish`, {
+    version: c.version,
+    visibility: 'public',
+  });
+  expect(pub.status(), await pub.text()).toBe(200);
+  showcase = { id: c.id, version: ((await pub.json()) as { version: number }).version };
+}
+async function removeShowcase(page: Page) {
+  const api = await ownerApi(page);
+  const archived = await api.send('POST', `/owner/projects/${showcase.id}/archive`, {
+    version: showcase.version,
+  });
+  expect(archived.status(), await archived.text()).toBe(200);
+  const deleted = await api.send('DELETE', `/owner/projects/${showcase.id}`);
+  expect(deleted.status(), await deleted.text()).toBe(204);
+}
+async function showOnResume(page: Page, documentId: string) {
+  const api = await ownerApi(page);
+  const all = (await (await api.get('/owner/resumes')).json()) as {
+    locale: string;
+    version: number;
+  }[];
+  const put = await api.send('PUT', '/owner/resumes/en', {
+    version: all.find((r) => r.locale === 'en')?.version ?? 0,
+    mediaId: documentId,
+    filename: `e2e-${run}.pdf`,
+    updatedOn: '2026-01-01',
+  });
+  expect(put.status(), await put.text()).toBeLessThan(300);
+  const r = (await put.json()) as {
+    id: string;
+    version: number;
+    state: string;
+    visibility: string;
+  };
+  if (r.state !== 'published' || r.visibility !== 'public') {
+    const pub = await api.send('POST', `/owner/resumes/${r.id}/publish`, {
+      version: r.version,
+      visibility: 'public',
+    });
+    expect(pub.status(), await pub.text()).toBe(200);
+  }
+}
+
 async function media(page: Page, id: string): Promise<Media> {
   const r = await (await ownerApi(page)).get(`/owner/media/${id}`);
   expect(r.status()).toBe(200);
@@ -285,6 +357,9 @@ test('published image: served bytes are clean, with the R8 headers; misses look 
     visibility: 'public',
   });
   expect(pub.status()).toBe(200);
+  // Published but used by nothing public: no public address (T046 N2).
+  expect((await media(page, photoId)).publicUrl).toBeNull();
+  await showOnProject(page, photoId);
   const m = await media(page, photoId);
   expect(m.publicUrl).toMatch(new RegExp(`^/media/${photoId}/[0-9a-f]{8}/original\\.jpg$`));
 
@@ -339,6 +414,8 @@ test('published PDF: /files downloads, /files/…/view opens inline; both clean'
       })
     ).status(),
   ).toBe(200);
+  expect((await media(page, pdfId)).publicUrl).toBeNull();
+  await showOnResume(page, pdfId);
   const m = await media(page, pdfId);
   expect(m.publicUrl).toMatch(new RegExp(`^/files/${pdfId}/[0-9a-f]{8}/[^/]+\\.pdf$`));
   const visitor = await playwright.request.newContext({ baseURL: new URL(page.url()).origin });
@@ -396,6 +473,8 @@ test('replace keeps the id, the alt text and the usages; the old URL stops worki
   expectNoMarkers(await fresh.body(), 'accepted/text-chunk.png', 'the replaced file');
   expect((await fresh.body()).includes('NNK-FIXTURE-PNG-AUTHOR')).toBe(false);
   await visitor.dispose();
+  // The picker test below expects the profile as the photo's only use.
+  await removeShowcase(page);
 });
 
 test('picker: the no-JavaScript link returns the chosen id to the editor', async ({ browser }) => {

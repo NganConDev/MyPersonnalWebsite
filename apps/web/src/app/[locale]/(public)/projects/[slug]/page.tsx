@@ -43,7 +43,8 @@ export default async function CaseStudy({ params }: Props) {
   const found = await find(locale, slug);
   if (!found) notFound();
   const s = await site(locale);
-  const project = s.set.projects.find((p) => p.slug === slug) ?? toProject(found);
+  // The full record carries the case-study body; list summaries only say whether one exists.
+  const project = toProject(found);
   const skills = new Map(s.set.skills.flatMap((g) => g.skills.map((k) => [k.id, k.name])));
   return (
     <>

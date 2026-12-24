@@ -63,3 +63,12 @@ test('public pages never read the file content set or its media', () => {
     assert.doesNotMatch(code, /\/media\/\$\{|assetPath|readFile/, f);
   }
 });
+
+test('the project page renders its body from the full record, never from a list summary', () => {
+  const page = readFileSync(
+    path.join(src, 'app/[locale]/(public)/projects/[slug]/page.tsx'),
+    'utf8',
+  );
+  assert.match(page, /toProject\(found\)/);
+  assert.doesNotMatch(page, /set\.projects\.find/);
+});

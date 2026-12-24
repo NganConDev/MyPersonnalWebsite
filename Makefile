@@ -148,7 +148,7 @@ RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
 artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential, and the api media dir is nonroot-owned (run after make up)
 	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-api:$(GIT_SHA)); \
 	  docker export $$cid > $$dir.tar; docker rm $$cid >/dev/null; \
-	  tar -tvf $$dir.tar var/lib/platform/media/ | grep -Eq '^d.* (65532|nonroot)/(65532|nonroot) ' \
+	  tar -tvf $$dir.tar var/lib/platform/media/ | grep -Eq '^d.* (65532|nonroot)[/ ]+(65532|nonroot) ' \
 	    || { echo "artifact-check: /var/lib/platform/media must exist and be owned by the nonroot runtime user (65532)"; rm -rf $$dir $$dir.tar; exit 1; }; \
 	  tar -x -C $$dir -f $$dir.tar; \
 	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir $$dir.tar

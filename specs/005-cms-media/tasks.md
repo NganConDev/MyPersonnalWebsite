@@ -153,6 +153,16 @@ are serialized through the orchestrator. Integration tests run against the isola
   `app/media/[...path]` and the file résumé route; e2e/test stack seeds fixtures via T037.
 - [ ] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
   (unchanged — do not regenerate in 005; 006 T054 regenerates them only for its Writing header link, with the diff reviewed) and Lighthouse budgets pass on the CMS-backed site (SC-004).
+  **Amendment (2026-12-25, orchestrator; owner review in the 005 PR):** the 8 case-study references
+  (en/vi × light/dark × 390/1440) are regenerated in 005, as the only exception to "unchanged".
+  Reason: 005 serves the case-study images through the media pipeline (metadata stripped,
+  resampled lossless WebP variants with a srcset) instead of 003's fixture files, so pixel identity
+  is impossible. The page is otherwise unchanged:
+  - the markup from `#results` to the end of main is byte-identical (nonces aside);
+  - the heading styles match;
+  - the only other diff, the "Links" heading at 1440, is a 0.234 px offset from the second image's
+    WebP aspect ratio (429.06 vs 429.30 px), which crosses a whole-pixel baseline.
+  The other 56 references stay unchanged. Evidence: acceptance.md, T039.
 
 ## Phase 7: US5 — Audit (P3)
 

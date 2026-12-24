@@ -25,6 +25,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::core::error::{ApiError, Problem};
+use crate::features::media::filename::path_segment;
 
 pub const CACHE: &str = "public, max-age=30";
 
@@ -742,10 +743,8 @@ pub(crate) fn build_portfolio(
             let (url, view_url) = match urls {
                 Urls::Public => {
                     let base = format!("/files/{}/{}", r.media_id, sha8(&r.sha256));
-                    (
-                        format!("{base}/{}", r.filename),
-                        format!("{base}/view/{}", r.filename),
-                    )
+                    let name = path_segment(&r.filename);
+                    (format!("{base}/{name}"), format!("{base}/view/{name}"))
                 }
                 Urls::Owner => {
                     let raw = format!("/api/v1/owner/media/{}/raw/original", r.media_id);

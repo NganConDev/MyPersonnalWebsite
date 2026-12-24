@@ -274,3 +274,60 @@ async fn resumes_carry_size_and_an_inline_view_url(admin: PgPool) {
     assert_eq!(r["url"], format!("/files/{media}/abababab/CV.pdf"));
     assert_eq!(r["viewUrl"], format!("/files/{media}/abababab/view/CV.pdf"));
 }
+
+/// Résumé URLs carry the stored file name percent-encoded: `#`, `%`, spaces and Vietnamese
+/// letters would otherwise cut the URL (a fragment) or make it invalid.
+#[sqlx::test(migrations = false)]
+async fn resume_urls_encode_the_file_name(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    for (locale, name, encoded) in [
+        ("en", "CV #2 100%.pdf", "CV%20%232%20100%25.pdf"),
+        (
+            "vi",
+            "Hồ sơ Nam Khánh.pdf",
+            "H%E1%BB%93%20s%C6%A1%20Nam%20Kh%C3%A1nh.pdf",
+        ),
+    ] {
+        let media = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO media_assets (id, kind, content_type, bytes, sha256, original_name,
+                                       rights, state, visibility, published_at)
+             VALUES ($1, 'document', 'application/pdf', 10, $2, 'cv.pdf', 'mine', 'published',
+                     'public', now())",
+        )
+        .bind(media)
+        .bind(vec![0xcdu8; 32])
+        .execute(&admin)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO resumes (id, locale, media_id, updated_on, filename, state, visibility,
+                                  published_at)
+             VALUES (gen_random_uuid(), $1, $2, '2026-12-01', $3, 'published', 'public', now())",
+        )
+        .bind(locale)
+        .bind(media)
+        .bind(name)
+        .execute(&admin)
+        .await
+        .unwrap();
+        let (_, _, b) = get_public(&pool, &format!("/public/portfolio?locale={locale}")).await;
+        let v: Value = serde_json::from_str(&b).unwrap();
+        let r = v["resumes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["url"].as_str().unwrap().contains(&media.to_string()))
+            .unwrap_or_else(|| panic!("{locale}: {b}"));
+        assert_eq!(
+            r["url"],
+            format!("/files/{media}/cdcdcdcd/{encoded}"),
+            "{locale}"
+        );
+        assert_eq!(
+            r["viewUrl"],
+            format!("/files/{media}/cdcdcdcd/view/{encoded}"),
+            "{locale}"
+        );
+    }
+}

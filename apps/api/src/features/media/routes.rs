@@ -23,7 +23,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use super::filename::{Disposition, pdf_download_name, sanitize_name};
+use super::filename::{Disposition, path_segment, pdf_download_name, sanitize_name};
 use super::ingest::{Ingested, Kind as IngestKind, MAX_BYTES, SizeCap};
 use super::serve::{byte_headers, parse_width, sha8};
 use super::store::{Ext, StoredFile};
@@ -224,19 +224,6 @@ struct Row {
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
     attention: serde_json::Value,
-}
-
-/// A path segment with every byte outside RFC 3986 `unreserved` percent-encoded.
-fn path_segment(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 impl Row {
@@ -1263,12 +1250,6 @@ mod tests {
     #[test]
     fn like_pattern_escapes_wildcards() {
         assert_eq!(like_pattern("50%_a\\b"), "%50\\%\\_a\\\\b%");
-    }
-
-    #[test]
-    fn path_segment_encodes_everything_but_unreserved() {
-        assert_eq!(path_segment("Lý lịch.pdf"), "L%C3%BD%20l%E1%BB%8Bch.pdf");
-        assert_eq!(path_segment("a/b?c"), "a%2Fb%3Fc");
     }
 
     #[test]

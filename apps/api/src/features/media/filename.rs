@@ -131,9 +131,30 @@ pub fn content_disposition(disposition: Disposition, name: &str) -> String {
     format!("{kind}; filename=\"{fallback}\"; filename*=UTF-8''{encoded}")
 }
 
+/// A URL path segment with every byte outside RFC 3986 `unreserved` percent-encoded: how a
+/// stored file name goes into a `/files/…` URL (`#`, `%`, `?`, spaces and non-ASCII included).
+pub fn path_segment(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn path_segment_encodes_everything_but_unreserved() {
+        assert_eq!(path_segment("Lý lịch.pdf"), "L%C3%BD%20l%E1%BB%8Bch.pdf");
+        assert_eq!(path_segment("a/b?c"), "a%2Fb%3Fc");
+        assert_eq!(path_segment("CV #2 100%.pdf"), "CV%20%232%20100%25.pdf");
+    }
     use axum::http::HeaderValue;
 
     const HOSTILE: [&str; 14] = [

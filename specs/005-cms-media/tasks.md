@@ -151,7 +151,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T038 [US4] [FE] Switch `features/portfolio` data source to the public API (`revalidate: 30`,
   R6, FR-025), `next/image` variant loader (R9, FR-021), sitemap from `/public/sitemap`; remove
   `app/media/[...path]` and the file résumé route; e2e/test stack seeds fixtures via T037.
-- [ ] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
+- [x] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
   (unchanged — do not regenerate in 005; 006 T054 regenerates them only for its Writing header link, with the diff reviewed) and Lighthouse budgets pass on the CMS-backed site (SC-004).
   **Amendment (2026-12-25, orchestrator; owner review in the 005 PR):** the 8 case-study references
   (en/vi × light/dark × 390/1440) are regenerated in 005, as the only exception to "unchanged".
@@ -182,7 +182,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
 - [x] T046 [SEC] Security review of the 005 diff (ASVS V5, V12, V13) → `security-review.md`;
   fix confirmed findings.
-- [ ] T047 Full `make check` and `make e2e` against the isolated stack; record commands and output
+- [x] T047 Full `make check` and `make e2e` against the isolated stack; record commands and output
   in `acceptance.md`.
 
 ## Owner-gated (not done by agents)

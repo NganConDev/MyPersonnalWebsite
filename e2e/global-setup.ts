@@ -11,19 +11,24 @@
  * uses the 30 s data cache (REVALIDATE_SECONDS): on a fresh stack something may have cached it
  * while the database was still empty. So setup also waits until /en/about and /vi/about show the
  * fixture owner's name in the masthead.
+ *
+ * The fixture data lives outside e2e/, which the pinned visual container does not mount, so it is
+ * loaded only when seeding is on.
  */
-import { fixtures } from '../apps/web/src/content/fixtures/index.ts';
 import { seedFixtures } from './tests/content-support.ts';
 
 const SENTINEL = '/en/projects/sample-platform';
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Portfolio-backed pages and the fixture owner's name each must show in the masthead. */
-const PORTFOLIO = (['en', 'vi'] as const).map((lang) => {
-  const name = fixtures.profile?.name[lang];
-  if (!name) throw new Error(`the fixture profile has no ${lang} name`);
-  return { path: `/${lang}/about`, name };
-});
+async function portfolioPages() {
+  const { fixtures } = await import('../apps/web/src/content/fixtures/index.ts');
+  return (['en', 'vi'] as const).map((lang) => {
+    const name = fixtures.profile?.name[lang];
+    if (!name) throw new Error(`the fixture profile has no ${lang} name`);
+    return { path: `/${lang}/about`, name };
+  });
+}
 
 /** True when the page answers 200 and its <header> carries the owner's name. */
 async function showsOwner(baseURL: string, path: string, name: string) {
@@ -34,12 +39,13 @@ async function showsOwner(baseURL: string, path: string, name: string) {
 }
 
 async function waitForPublicFixtures(baseURL: string, timeoutMs = 90_000) {
+  const pages = await portfolioPages();
   const started = Date.now();
   let last = '';
   while (Date.now() - started < timeoutMs) {
     const status = (await fetch(new URL(SENTINEL, baseURL), { redirect: 'manual' })).status;
     last = status === 200 ? '' : `${SENTINEL} answered ${status}`;
-    for (const p of PORTFOLIO) last ||= (await showsOwner(baseURL, p.path, p.name)) ?? '';
+    for (const p of pages) last ||= (await showsOwner(baseURL, p.path, p.name)) ?? '';
     if (!last) return Date.now() - started;
     await new Promise((r) => setTimeout(r, 2_000));
   }

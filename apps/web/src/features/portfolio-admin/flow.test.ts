@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import { portfolioCopy } from './copy.ts';
 import {
   backTo,
   decodeProblems,
@@ -9,7 +13,10 @@ import {
   encodeUsedBy,
   itemPath,
   notice,
+  MESSAGE,
+  failureState,
   opMethod,
+  runSteps,
   opPath,
   planSteps,
   stepBody,
@@ -172,4 +179,49 @@ test('visibility is a PUT; every other transition is a POST (cms-api.md)', () =>
     'restore',
   ] as const)
     assert.equal(opMethod(op), 'POST');
+});
+
+const reply = (status: number, body: unknown = null) =>
+  ({
+    status,
+    body,
+    unavailable: false,
+  }) as unknown as import('../workspace/forward-core.ts').Forwarded;
+
+test('a refused visibility step is never silent: the run stops, keeps the owner values, and has a banner', async () => {
+  const steps = [
+    { op: 'publish', visibility: 'public', alsoPublishMedia: false },
+    { op: 'visibility', visibility: 'private' },
+  ] as const;
+  const calls: string[] = [];
+  // The save already returned 200; publish answers 200 (version 5), visibility answers 405.
+  const ran = await runSteps(steps, 4, async (step) => {
+    calls.push(`${opMethod(step.op)} ${step.op}`);
+    return step.op === 'publish' ? reply(200, { version: 5 }) : reply(405);
+  });
+  assert.deepEqual(calls, ['POST publish', 'PUT visibility']);
+  assert.equal(ran.ok, false);
+  if (ran.ok) return;
+  assert.equal(ran.version, 5);
+  const values = { visibility: 'private', title: 'typed by the owner' } as never;
+  const state = failureState(ran.outcome, 1, values, ran.version);
+  assert.equal(state.status, 'failed');
+  assert.equal(state.values, values);
+  // A failed status shows a banner, and the stored version/state, not the form, drive the display.
+  assert.equal(MESSAGE[state.status], 'nFailed');
+  for (const lang of ['en', 'vi'] as const) assert.ok(portfolioCopy(lang).nFailed);
+});
+
+test('every non-success status shows either a banner or its own summary', () => {
+  for (const s of ['failed', 'unavailable', 'forbidden', 'rate', 'invalid', 'need-time'] as const)
+    assert.ok(MESSAGE[s], s);
+});
+
+test('the publish panel status shows the server visibility, not the pending form choice', () => {
+  const src = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), 'components/ItemEditor.tsx'),
+    'utf8',
+  );
+  assert.match(src, /visibility=\{m\.visibility\}/);
+  assert.match(src, /visibilityChoice=\{/);
 });

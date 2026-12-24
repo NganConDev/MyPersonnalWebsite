@@ -11,7 +11,7 @@ import type { ItemState, Visibility } from '../../admin/status';
 import { Alert } from '../../workspace/components/Alert';
 import { lifecycle, saveItem } from '../actions';
 import type { PortfolioCopy } from '../copy';
-import type { EditState } from '../flow';
+import { type EditState, MESSAGE } from '../flow';
 import type { Values } from '../forms';
 import { inlineErrors, summaryProblems } from '../summary';
 import { isSingleton } from '../flow';
@@ -49,15 +49,6 @@ export type EditorModel = {
   pickers: Pickers;
   /** Resolved server-side: the page's own title for the heading. */
   singleton: boolean;
-};
-
-const MESSAGE: Partial<Record<EditState['status'], keyof PortfolioCopy>> = {
-  failed: 'nFailed',
-  unavailable: 'nUnavailable',
-  forbidden: 'nForbidden',
-  rate: 'nRate',
-  invalid: 'nInvalid',
-  'need-time': 'nNeedTime',
 };
 
 /**

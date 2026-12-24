@@ -6,7 +6,9 @@
 import { resolveIntent } from '../admin/publish.ts';
 import type { ItemState, Visibility } from '../admin/status.ts';
 import { safeReturnPath } from '../admin/table.ts';
-import { parseProblems, parseUsedBy } from './problems.ts';
+import type { PortfolioCopy } from './copy.ts';
+import { type Outcome, parseProblems, parseUsedBy, transitionOutcome } from './problems.ts';
+import type { Forwarded } from '../workspace/forward-core.ts';
 import { LIST_TYPES, PORTFOLIO, type Kind, type ListKind, type SingletonKind } from './types.ts';
 import type { FieldProblem, UsedBy } from './wire.ts';
 import type { Values } from './forms.ts';
@@ -215,3 +217,54 @@ export function backTo(path: string, notice: Notice, extra: Record<string, strin
 
 /** `Values` of the interesting submitted state for the "Saved" status: nothing but the key. */
 export const intentOf = (v: string): string => (/^[a-zA-Z]{1,20}$/.test(v) ? v : 'save');
+
+/** The state a refused or failed answer leaves the editor in: the owner's own values are kept. */
+export function failureState(o: Outcome, key: number, values: Values, version: number): EditState {
+  switch (o.kind) {
+    case 'publishInvalid':
+      return { status: 'refused', key, values, version, problems: o.problems };
+    case 'invalidInput':
+      return { status: 'invalid', key, values, version, problems: o.problems };
+    case 'invalidTransition':
+      return { status: 'invalid-transition', key, values, version, state: o.state };
+    case 'unavailable':
+    case 'forbidden':
+    case 'rate':
+      return { status: o.kind, key, values, version };
+    default:
+      return { status: o.kind === 'bad' ? 'invalid' : 'failed', key, values, version };
+  }
+}
+
+/** The error banner each failed status shows (every non-success status has one or a summary). */
+export const MESSAGE: Partial<Record<EditStatus, keyof PortfolioCopy>> = {
+  failed: 'nFailed',
+  unavailable: 'nUnavailable',
+  forbidden: 'nForbidden',
+  rate: 'nRate',
+  invalid: 'nInvalid',
+  'need-time': 'nNeedTime',
+};
+
+/**
+ * Performs the transitions after a save, one after another. The first answer that is not a 2xx
+ * stops the run and is returned (never swallowed); the version only advances on a confirmed answer.
+ */
+export async function runSteps(
+  steps: readonly Step[],
+  version: number,
+  send: (step: Step, version: number) => Promise<Forwarded>,
+): Promise<
+  | { ok: true; version: number; last: Step | null }
+  | { ok: false; outcome: Outcome; version: number }
+> {
+  let current = version;
+  let last: Step | null = null;
+  for (const step of steps) {
+    const outcome = transitionOutcome(await send(step, current));
+    if (outcome.kind !== 'ok') return { ok: false, outcome, version: current };
+    current = (outcome.body as { version?: number } | null)?.version ?? current + 1;
+    last = step;
+  }
+  return { ok: true, version: current, last };
+}

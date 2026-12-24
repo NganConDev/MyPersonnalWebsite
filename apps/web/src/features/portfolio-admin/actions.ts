@@ -12,7 +12,6 @@ import {
   type EditState,
   type Notice,
   type Op,
-  type Step,
   backTo,
   collectionPath,
   encodeProblems,
@@ -21,6 +20,8 @@ import {
   isSingleton,
   itemPath,
   opMethod,
+  runSteps,
+  failureState,
   opPath,
   planSteps,
   stepBody,
@@ -91,23 +92,6 @@ async function changedAt(path: string, csrf: string): Promise<string> {
   return typeof b?.updatedAt === 'string' ? b.updatedAt : new Date().toISOString();
 }
 
-function failure(o: Outcome, key: number, values: Values, version: number): EditState {
-  switch (o.kind) {
-    case 'publishInvalid':
-      return { status: 'refused', key, values, version, problems: o.problems };
-    case 'invalidInput':
-      return { status: 'invalid', key, values, version, problems: o.problems };
-    case 'invalidTransition':
-      return { status: 'invalid-transition', key, values, version, state: o.state };
-    case 'unavailable':
-    case 'forbidden':
-    case 'rate':
-      return { status: o.kind, key, values, version };
-    default:
-      return { status: o.kind === 'bad' ? 'invalid' : 'failed', key, values, version };
-  }
-}
-
 /**
  * Saves the editor (`POST` to create, `PUT` to update) and then performs the transition the
  * pressed button asked for. The CSRF token is the form's own `csrf` field (004 review F2).
@@ -147,7 +131,7 @@ export async function saveItem(_prev: EditState, form: FormData): Promise<EditSt
       changedAt: await changedAt(itemPath(t.kind, t.id), csrf),
     };
   }
-  if (out.kind !== 'ok') return failure(out, key, values, version);
+  if (out.kind !== 'ok') return failureState(out, key, values, version);
 
   const item = out.body as Item & { id?: string };
   const id = isSingleton(t.kind) ? null : (item.id ?? t.id);
@@ -181,20 +165,15 @@ export async function saveItem(_prev: EditState, form: FormData): Promise<EditSt
       version: current,
     };
   }
-  let last: Step | null = null;
-  for (const step of plan.steps) {
-    const r = await api(
-      opMethod(step.op),
-      transitionPath(t, id, step.op),
-      csrf,
-      stepBody(step, current),
-    );
-    const o = transitionOutcome(r);
-    guard(o, list);
-    if (o.kind !== 'ok') return failure(o, key, values, current);
-    current = (o.body as { version?: number } | null)?.version ?? current + 1;
-    last = step;
+  const ran = await runSteps(plan.steps, current, (step, version) =>
+    api(opMethod(step.op), transitionPath(t, id, step.op), csrf, stepBody(step, version)),
+  );
+  if (!ran.ok) {
+    guard(ran.outcome, list);
+    return failureState(ran.outcome, key, values, ran.version);
   }
+  current = ran.version;
+  const last = ran.last;
 
   const here = pathOf(t, id);
   revalidatePath(PORTFOLIO, 'layout');

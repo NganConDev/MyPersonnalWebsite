@@ -4,10 +4,10 @@ import { Pill } from '@/features/workspace/components/Alert';
 import { type OwnerMedia, altStatus } from '../media-flow';
 import type { MediaCopy } from '../copy';
 
-/** The thumbnail well: the smallest variant for an image, the file icon for a PDF. */
 /** "Use {name}" → "Use ": the action word as a hidden prefix, so the name is the visible text (WCAG 2.5.3). */
 const actionPrefix = (template: string) => template.split('{name}')[0] ?? '';
 
+/** The thumbnail well: the smallest variant for an image, the file icon for a PDF. */
 export function Thumb({ m, t }: { m: OwnerMedia; t: MediaCopy }) {
   return (
     <span className="adm-thumb med-thumb">

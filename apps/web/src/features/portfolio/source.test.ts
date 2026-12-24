@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { publicPath, slugFromLocation } from './source.ts';
+import { movedTo, publicPath, slugFromLocation } from './source.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.resolve(here, '../..');
@@ -71,4 +71,11 @@ test('the project page renders its body from the full record, never from a list 
   );
   assert.match(page, /toProject\(found\)/);
   assert.doesNotMatch(page, /set\.projects\.find/);
+});
+
+test('a record answering for another slug is a redirect, even if the 308 was followed', () => {
+  assert.equal(movedTo('old-name', 'new-name'), 'new-name');
+  assert.equal(movedTo('same', 'same'), undefined);
+  assert.equal(movedTo('a', 'Not A Slug'), undefined);
+  assert.equal(movedTo('a', undefined), undefined);
 });

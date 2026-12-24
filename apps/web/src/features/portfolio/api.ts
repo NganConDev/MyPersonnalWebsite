@@ -6,7 +6,7 @@ import { cache } from 'react';
 import type { Locale } from '../../content/model.ts';
 import { apiBase } from '../workspace/server.ts';
 import type { PublicPortfolio, PublicProject, SitemapEntry } from './map.ts';
-import { CACHE_TAG, publicPath, REVALIDATE_SECONDS, slugFromLocation } from './source.ts';
+import { CACHE_TAG, movedTo, publicPath, REVALIDATE_SECONDS, slugFromLocation } from './source.ts';
 
 /**
  * Public portfolio reads (FR-025, R6): server side only, no cookie, `GET` of `source.ts` paths,
@@ -53,7 +53,10 @@ export const getProject = cache(async (locale: Locale, slug: string): Promise<Pr
     return to && to !== slug ? { kind: 'redirect', slug: to } : { kind: 'missing' };
   }
   if (res.status === 404) return { kind: 'missing' };
-  return { kind: 'ok', project: await json<PublicProject>(res) };
+  const project = await json<PublicProject>(res);
+  // A followed 308 answers with the current project: still a redirect for the visitor.
+  const to = movedTo(slug, project.slug);
+  return to ? { kind: 'redirect', slug: to } : { kind: 'ok', project };
 });
 
 export const getSitemap = cache(async (): Promise<SitemapEntry[]> =>

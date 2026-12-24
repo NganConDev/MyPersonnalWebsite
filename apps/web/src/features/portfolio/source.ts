@@ -17,6 +17,19 @@ export const publicPath = {
 export const REVALIDATE_SECONDS = 30;
 export const CACHE_TAG = 'portfolio';
 
+/**
+ * The slug to redirect to when the record answered for another slug than the one asked for: the
+ * API's 308 was followed somewhere (the data cache or the fetch layer), so the body is the current
+ * project. This does not depend on seeing the 308 itself.
+ */
+export function movedTo(asked: string, answered: unknown): string | undefined {
+  return typeof answered === 'string' &&
+    answered !== asked &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(answered)
+    ? answered
+    : undefined;
+}
+
 /** A project slug from the Location of a 308: `/api/v1/public/projects/{slug}?locale=…`. */
 export function slugFromLocation(location: string | null): string | undefined {
   if (!location) return undefined;

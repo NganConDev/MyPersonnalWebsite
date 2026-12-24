@@ -40,7 +40,8 @@ test('the Content filter lists content events by title, and deleted items by kin
   await signInPassword(page);
   await enroll(page);
 
-  // Before any content work: the Content view is empty, All activity is not.
+  // The stack keeps earlier content events (seeding, other specs), so the empty state is not
+  // asserted; the view must hold content events only, never this session's sign-in.
   await page.goto(CONTENT);
   const filters = page.getByRole('navigation', { name: 'Show' });
   await expect(filters.getByRole('link', { name: 'Content' })).toHaveAttribute(
@@ -51,9 +52,7 @@ test('the Content filter lists content events by title, and deleted items by kin
     'aria-current',
     /.*/,
   );
-  await expect(
-    page.getByText('No content activity yet. Publishing, scheduling and uploads will appear here.'),
-  ).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Signed in' })).toHaveCount(0);
 
   const api = await ownerApi(page);
   const created = await api('POST', '/owner/projects', {

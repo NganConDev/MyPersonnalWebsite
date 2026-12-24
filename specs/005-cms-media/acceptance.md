@@ -697,3 +697,49 @@ from the run of record (`E2E_OWNER_RESET=1 CMS_PERF=1 … cms-perf.spec.ts`).
 - backend-005 is profiling ingest, read-only. If a change follows, it gets exactly one new T043
   run under the same rules after it is deployed: wait for a 1-minute load below 3 (or 30
   minutes), one run, and it counts.
+
+## T043 after the SIMD resize — Met on 9d493ee
+
+**Result: met.** All five measures passed. The upload p95 is 1,587 ms against a target under 5 s.
+Under the same rule as the rerun above, this was **one run, and it counts**: it started once the
+1-minute load fell below 3, with no reruns. The run of record and the 5,483.6 ms rerun above stay
+as history.
+
+**Stack and command:** 9d493ee on personal004t, api 45ec75f345fc and web f3bc1613be27, with 12
+migrations. The api includes 5f95fc0, which resizes variants with `fast_image_resize` (SIMD). The
+command was unchanged from the run of record.
+
+**Conditions:**
+
+| | This run |
+| --- | --- |
+| Time | 18:32:24–18:34:05Z |
+| Load before (1 / 5 / 15 min) | 2.71 / 6.08 / 9.31 (waited from 7.42 at 18:29:24Z) |
+| Load after | 7.35 / 6.65 / 9.17 |
+
+**Container use from `docker stats`:**
+
+- **Before:** personal004t ≤ 0.9% CPU per container, except the db at 4.9%. Two other stacks'
+  web containers were busy: personal002-web at 18.2% and platform-web at 18.4%. t177 was at
+  0.1–0.3%.
+- **After:** personal004t-api at 389 MiB; every container ≤ 2.6% CPU.
+
+**Results:**
+
+| Measure | n | Concurrency | p50 | p95 now | p95, 5,483.6 ms rerun | p95, run of record | Target (p95) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Public JSON reads (80%) | 13,291 | 10 | 33.0 ms | 69.5 ms | 72.0 ms | 74.1 ms | < 200 ms |
+| Owner list/get (15%) | 2,492 | 10 | 22.2 ms | 46.6 ms | 45.1 ms | 45.3 ms | < 200 ms |
+| Owner saves (5%) | 831 | 10 | 32.9 ms | 54.3 ms | 59.5 ms | 53.2 ms | < 200 ms |
+| Media variant bytes | 1,000 | 10 | 56.1 ms | 92.5 ms | 80.3 ms | 90.8 ms | < 200 ms |
+| Upload, 10.0 MiB JPEG | 10 | 2 | 1,441 ms | **1,587 ms** | 5,483.6 ms | 4,748 ms | < 5 s |
+
+**The upload in detail:**
+
+- **The api's own latencies** for the ten 10 MiB uploads, all 201: 1,354, 1,388, 1,300, 1,308,
+  1,320, 1,356, 1,560, 1,453, 1,533 and 1,530 ms.
+- **Server-side ingest got faster:** about 1.3–1.6 s, down from 2.4–5.5 s in the previous rerun.
+- **Caddy logged no 413.**
+
+**Release gate:** re-measuring on the production host remains a **release gate carried to Feature
+010** (team lead's decision). It is cheap, and SC-007 needs the production host too.

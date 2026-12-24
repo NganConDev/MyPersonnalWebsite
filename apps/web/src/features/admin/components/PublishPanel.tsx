@@ -7,7 +7,8 @@ import { ZonedTime } from '@/features/workspace/components/ZonedTime';
 
 import { type AdminCopy, type Lang, fill } from '../copy';
 import { withoutReserved } from '../upload';
-import { type Lifecycle, type Problem, panelActions, slugRedirects } from '../publish';
+import { type Lifecycle, type Problem, panelActions } from '../publish';
+import { SlugRedirectNote } from './SlugRedirectNote';
 import type { ItemState, Visibility } from '../status';
 import { PanelDetails } from './PanelDetails';
 import { BadgeView } from './StatusBadge';
@@ -62,6 +63,7 @@ export function PublishPanel({
   actions,
   slug,
   slugPrefix,
+  slugPrefixes,
   initialSlug,
   earlierSlugs,
   at,
@@ -91,6 +93,8 @@ export function PublishPanel({
   actions: { main: FormAction } & Partial<Record<Lifecycle, FormAction>>;
   slug?: string;
   slugPrefix?: string;
+  /** Every language's address prefix, for the redirect note ("/en/projects/ and /vi/projects/"). */
+  slugPrefixes?: string[];
   initialSlug?: string;
   earlierSlugs?: string[];
   /** Time of the current state: published, scheduled or archived (ISO). */
@@ -314,10 +318,18 @@ export function PublishPanel({
                       spellCheck={false}
                     />
                   </span>
-                  {initialSlug && slugRedirects(state, initialSlug, slug) && (
-                    <p className="ws-hint">
-                      {fill(t.slugRedirect, { old: `${prefix}${initialSlug}` })}
-                    </p>
+                  {initialSlug && (
+                    <SlugRedirectNote
+                      inputId={`${base}-slug`}
+                      initial={initialSlug}
+                      current={slug}
+                      state={state}
+                      text={fill(t.slugRedirect, {
+                        old: (slugPrefixes ?? [prefix])
+                          .map((p) => `${p}${initialSlug}`)
+                          .join(t.slugRedirectAnd),
+                      })}
+                    />
                   )}
                   {earlierSlugs && earlierSlugs.length > 0 && (
                     <details>

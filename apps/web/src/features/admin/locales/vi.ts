@@ -111,6 +111,7 @@ export const vi: Record<keyof typeof en, string> = {
   changeTime: 'Đổi giờ',
   slugLabel: 'Đường dẫn',
   slugRedirect: '{old} sẽ được chuyển hướng vĩnh viễn về đây.',
+  slugRedirectAnd: ' và ',
   earlierSlugs: 'Đường dẫn trước đây',
   publish: 'Xuất bản',
   schedule: 'Lên lịch',

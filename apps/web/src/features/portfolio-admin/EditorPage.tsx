@@ -166,6 +166,10 @@ export async function EditorPage({
       ? utcToLocal(meta.scheduledAt, zone)
       : defaultSchedule(requestNow(), zone),
     here,
+    slugPrefixes:
+      kind === 'projects'
+        ? (['en', 'vi'] as const).map((l) => `/${l}${LIST_TYPES.projects.publicPrefix}`)
+        : undefined,
     slugPrefix: kind === 'projects' ? `/${lang}${LIST_TYPES.projects.publicPrefix}` : undefined,
     earlierSlugs: (item as { earlierSlugs?: string[] } | null)?.earlierSlugs,
     publicHref: published && project && slug ? `/${lang}/projects/${slug}` : undefined,

@@ -39,6 +39,7 @@ export type EditorModel = {
   /** `/workspace/portfolio/...` of this editor, for "Reload latest". */
   here: string;
   slugPrefix?: string;
+  slugPrefixes?: string[];
   earlierSlugs?: string[];
   publicHref?: string;
   previewHref?: string;
@@ -212,6 +213,7 @@ export function ItemEditor({
           compact={singleton}
           slug={m.kind === 'projects' ? (v.slug ?? '') : undefined}
           slugPrefix={m.slugPrefix}
+          slugPrefixes={m.slugPrefixes}
           initialSlug={m.kind === 'projects' ? (m.initial.slug ?? '') : undefined}
           earlierSlugs={m.earlierSlugs}
           at={m.at}

@@ -117,6 +117,7 @@ export const en = {
   changeTime: 'Change time',
   slugLabel: 'Slug',
   slugRedirect: '{old} will redirect here permanently.',
+  slugRedirectAnd: ' and ',
   earlierSlugs: 'Earlier slugs',
   publish: 'Publish',
   schedule: 'Schedule',

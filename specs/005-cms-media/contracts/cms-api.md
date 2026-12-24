@@ -57,3 +57,22 @@ if the asset is in `public_media`.
 | `GET /owner/media/{id}/raw/{variant}` | owner-only bytes for previews, `no-store` |
 
 Publish/unpublish/visibility/archive/restore/delete/upload/replace write the R11 audit events.
+
+## Amendment (T038 review, 003 parity)
+
+Keeps 003's public behaviour now that the public pages read this API:
+
+- `PublicResume` gains `bytes` (file size) and `viewUrl` next to `url` (download).
+- `GET /files/{id}/{sha8}/view/{name}.pdf`: same lookup and the same indistinguishable 404 as
+  `/files`; `Content-Disposition: inline`, `Content-Type: application/pdf`, `nosniff`,
+  `X-Robots-Tag: noindex`, CSP `default-src 'none'; frame-ancestors 'none'` without `sandbox`
+  (Chromium's PDF viewer fails under `sandbox`; same decision as 007 R4).
+- `PublicProjectSummary` gains `links` (verified only) and `hasCaseStudy` (any case-study section
+  present in that locale, counting public media only). A project without a case study is listed,
+  but `/public/projects/{slug}` returns 404 and the sitemap omits it for that locale, as in 003. The
+  owner preview still renders it.
+- Skills in experiences and project summaries are `{id, name}`.
+- No English fallback: a missing locale's text is `null` (lists `[]`). Parity with 003 comes from
+  publish validation instead: an optional text present in one locale must be present in every
+  non-omitted locale (003 rule D6), else 422 with a `missing-locale` problem. Items whose locale is
+  omitted stay hidden in that locale.

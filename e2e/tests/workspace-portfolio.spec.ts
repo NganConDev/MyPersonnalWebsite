@@ -1,0 +1,257 @@
+// T034 [V:H] (Feature 005 US2): the owner's portfolio editor end to end. UNRUN: authored against the
+// UI copy and the contracts (cms-api.md), not yet executed on a stack; expect selector tuning.
+// Runs only on an isolated stack with E2E_OWNER_RESET=1 (resets the e2e owner; the owner's own
+// stacks are never touched). The stack's public site must read the API (T038).
+//
+// Covered: create a bilingual project · publish refused with the problem list · preview ·
+// publish · conflict in two tabs · slug redirect · unsaved guard · scheduled publish appears ·
+// a published item set private is gone from its public page within 60 s (FR-005).
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+import {
+  PASSWORD,
+  enabled,
+  enroll,
+  freshCode,
+  freshOwner,
+  resetThrottles,
+  signInPassword,
+} from './owner-support.ts';
+
+test.skip(!enabled, 'needs E2E_OWNER_RESET=1 (resets the e2e owner of the running stack)');
+test.describe.configure({ mode: 'serial', timeout: 240_000 });
+
+let key = '';
+const run = Date.now().toString(36);
+const slug = `e2e-${run}`;
+const renamed = `e2e-${run}-renamed`;
+const scheduledSlug = `e2e-${run}-later`;
+const draftSlug = `e2e-${run}-draft`;
+let projectId = '';
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(150_000);
+  freshOwner();
+  resetThrottles();
+  const p = await browser.newPage();
+  await p.goto('/workspace/sign-in');
+  await signInPassword(p);
+  key = await enroll(p);
+  await p.close();
+});
+test.beforeEach(() => resetThrottles());
+
+async function signedIn(browser: Browser): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/workspace/sign-in');
+  await signInPassword(page, PASSWORD);
+  await page.getByLabel('Code').fill(await freshCode(key));
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  return page;
+}
+
+/** Fills the project form: both languages, so it can publish. */
+async function fillProject(page: Page, slugValue: string, over: { summaryVi?: string } = {}) {
+  await page.getByLabel('Title, English').fill(`E2E project ${run}`);
+  await page.getByLabel('Title, Tiếng Việt').fill(`Dự án E2E ${run}`);
+  await page.getByLabel('Summary, English').fill('A fictional project made by the e2e test.');
+  await page
+    .getByLabel('Summary, Tiếng Việt')
+    .fill(over.summaryVi ?? 'Một dự án hư cấu do bài kiểm thử e2e tạo ra.');
+  await page.getByLabel('Role, English').fill('Engineer');
+  await page.getByLabel('Role, Tiếng Việt').fill('Kỹ sư');
+  await page.getByLabel('Start month').fill('2024-01');
+  await page.getByLabel('Slug', { exact: true }).fill(slugValue);
+  // A public project page needs a case study (003): one context paragraph per language.
+  await page.getByLabel('Context, English').fill('Why the project exists.');
+  await page.getByLabel('Context, Tiếng Việt').fill('Vì sao dự án tồn tại.');
+}
+
+const publicStatus = async (page: Page, path: string) =>
+  (await page.request.get(path, { maxRedirects: 0 })).status();
+
+test('create a bilingual project as a draft', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto('/workspace/portfolio/projects/new');
+  await expect(page.getByRole('heading', { name: 'New project' })).toBeVisible();
+  await fillProject(page, slug);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Created. You can publish it from the panel.')).toBeVisible();
+  projectId = page.url().split('/').pop()!.split('?')[0]!;
+  expect(projectId).toMatch(/^[0-9a-f-]{36}$/);
+  // A draft is not public.
+  expect(await publicStatus(page, `/en/projects/${slug}`)).toBe(404);
+  // It is in the list, with both languages.
+  await page.goto('/workspace/portfolio/projects');
+  await expect(page.getByRole('link', { name: `E2E project ${run}` })).toBeVisible();
+});
+
+test('publishing an incomplete project is refused with a problem list', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto('/workspace/portfolio/projects/new');
+  await fillProject(page, draftSlug, { summaryVi: '' });
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Created. You can publish it from the panel.')).toBeVisible();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  const refused = page.getByRole('alert').filter({ hasText: /Publishing refused/ });
+  await expect(refused).toBeVisible();
+  // The problem names the field and links to it.
+  const link = refused.getByRole('link', { name: /summary/i }).first();
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page.getByLabel('Summary, Tiếng Việt')).toBeFocused();
+  // Nothing went public.
+  expect(await publicStatus(page, `/en/projects/${draftSlug}`)).toBe(404);
+});
+
+test('preview shows the draft under a "not public" bar', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  const popup = page.waitForEvent('popup').catch(() => null);
+  await page
+    .getByRole('link', { name: /Preview/ })
+    .first()
+    .click();
+  const view = (await popup) ?? page;
+  await expect(view).toHaveURL(new RegExp(`/workspace/preview/projects/${projectId}`));
+  await expect(view.getByText('Preview — not public')).toBeVisible();
+  await expect(view.getByRole('heading', { level: 1, name: `E2E project ${run}` })).toBeVisible();
+  await expect(view.getByText('Why the project exists.')).toBeVisible();
+  // The other language, from the bar.
+  await view.getByRole('link', { name: 'VI', exact: true }).click();
+  await expect(view.getByRole('heading', { level: 1, name: `Dự án E2E ${run}` })).toBeVisible();
+  // Never indexable, never public.
+  expect(await publicStatus(page, `/en/projects/${slug}`)).toBe(404);
+});
+
+test('publish: the project appears on the public site', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText(/^Published\./)).toBeVisible();
+  // Cache 30 s plus the sweep: visible within 60 s.
+  await expect
+    .poll(() => publicStatus(page, `/en/projects/${slug}`), { timeout: 70_000, intervals: [3000] })
+    .toBe(200);
+  await page.goto(`/en/projects/${slug}`);
+  await expect(page.getByRole('heading', { level: 1, name: `E2E project ${run}` })).toBeVisible();
+  await page.goto(`/vi/projects/${slug}`);
+  await expect(page.getByRole('heading', { level: 1, name: `Dự án E2E ${run}` })).toBeVisible();
+});
+
+test('two tabs: the second save is a conflict and keeps what was typed', async ({ browser }) => {
+  const a = await signedIn(browser);
+  const b = await await a.context().newPage();
+  await a.goto(`/workspace/portfolio/projects/${projectId}`);
+  await b.goto(`/workspace/portfolio/projects/${projectId}`);
+  await a.getByLabel('Role, English').fill('Tech lead');
+  await a.getByRole('button', { name: 'Update' }).click();
+  await expect(a.getByText(/Published\.|Draft saved\./)).toBeVisible();
+  await b.getByLabel('Role, English').fill('My unsaved role');
+  await b.getByRole('button', { name: 'Update' }).click();
+  await expect(b.getByText(/This was changed elsewhere at/)).toBeVisible();
+  // Nothing typed is lost; reloading is the owner's choice.
+  await expect(b.getByLabel('Role, English')).toHaveValue('My unsaved role');
+  await expect(b.getByRole('button', { name: 'Reload latest' })).toBeVisible();
+});
+
+test('changing the slug keeps the old address redirecting', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  await page.getByLabel('Slug', { exact: true }).fill(renamed);
+  await expect(page.getByText(/will redirect here permanently/)).toBeVisible();
+  await page.getByRole('button', { name: 'Update' }).click();
+  await expect(page.getByText(/Published\.|Draft saved\./)).toBeVisible();
+  await expect
+    .poll(() => publicStatus(page, `/en/projects/${renamed}`), {
+      timeout: 70_000,
+      intervals: [3000],
+    })
+    .toBe(200);
+  // The old address answers a permanent redirect to the new one.
+  await expect
+    .poll(
+      async () => {
+        const r = await page.request.get(`/en/projects/${slug}`, { maxRedirects: 0 });
+        return `${r.status()} ${r.headers()['location'] ?? ''}`;
+      },
+      { timeout: 70_000, intervals: [3000] },
+    )
+    .toMatch(new RegExp(`^308 .*/en/projects/${renamed}$`));
+});
+
+test('unsaved changes: leaving asks first, Stay keeps the page', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  await page.getByLabel('Summary, English').fill('Changed, not saved.');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Workspace navigation' })
+    .getByRole('link', { name: 'Overview' })
+    .click();
+  await expect(page.getByText('You have unsaved changes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Stay' }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
+  await expect(page.getByLabel('Summary, English')).toHaveValue('Changed, not saved.');
+  // Leaving without saving goes on.
+  await page
+    .getByRole('navigation', { name: 'Workspace navigation' })
+    .getByRole('link', { name: 'Overview' })
+    .click();
+  await page.getByRole('button', { name: 'Leave without saving' }).click();
+  await expect(page).toHaveURL(/\/workspace$/);
+});
+
+test('a scheduled project is public only after its time', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.goto('/workspace/portfolio/projects/new');
+  await fillProject(page, scheduledSlug);
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Created. You can publish it from the panel.')).toBeVisible();
+  // About 70 seconds ahead, in the browser's own zone (what the panel's note says).
+  const when = await page.evaluate(() => {
+    const d = new Date(Date.now() + 70_000);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return {
+      date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+      time: `${p(d.getHours())}:${p(d.getMinutes())}`,
+    };
+  });
+  await page.getByRole('radio', { name: 'Schedule' }).check();
+  await page.getByLabel('Date').fill(when.date);
+  await page.getByLabel('Time').fill(when.time);
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(page.getByText('Scheduled.')).toBeVisible();
+  expect(await publicStatus(page, `/en/projects/${scheduledSlug}`)).toBe(404);
+  // The minute passes, the job (every 20 s) publishes, the cache (30 s) lets it through.
+  await expect
+    .poll(() => publicStatus(page, `/en/projects/${scheduledSlug}`), {
+      timeout: 150_000,
+      intervals: [5000],
+    })
+    .toBe(200);
+  await page.goto('/workspace/portfolio/projects');
+  await expect(page.getByText('Published').first()).toBeVisible();
+});
+
+test('setting a published project private removes it from the site within 60 s (FR-005)', async ({
+  browser,
+}) => {
+  const page = await signedIn(browser);
+  await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  await page.getByRole('radio', { name: /^Private/ }).check();
+  await page.getByRole('button', { name: 'Update' }).click();
+  await expect(page.getByText(/not on the website|Published but private/i).first()).toBeVisible();
+  const started = Date.now();
+  await expect
+    .poll(() => publicStatus(page, `/en/projects/${renamed}`), {
+      timeout: 60_000,
+      intervals: [2000],
+    })
+    .toBe(404);
+  expect(Date.now() - started).toBeLessThan(60_000);
+  // Its sitemap entry is gone as well.
+  const sitemap = await (await page.request.get('/sitemap.xml')).text();
+  expect(sitemap).not.toContain(renamed);
+});

@@ -1,18 +1,20 @@
-//! Owner preview of a project (T027; contracts/cms-api.md § Owner, FR-005).
+//! Owner previews (T027, T027b; contracts/cms-api.md § Owner, FR-005).
 //!
-//! `GET /owner/projects/{id}/preview?locale=` answers with the public project shape
-//! ([`PublicProject`]) for a project in any state, so the workspace renders the page as it will
-//! look once published.
+//! - `GET /owner/projects/{id}/preview?locale=`: the public project shape ([`PublicProject`])
+//!   for a project in any state.
+//! - `GET /owner/profile/preview?locale=`: the public portfolio/home shape ([`PublicPortfolio`])
+//!   with the profile and every item in any state.
+//!
+//! The workspace renders the pages as they will look once published.
 //!
 //! This is owner code, not a public module: it is deliberately absent from
 //! `tests/public_queries_use_views.rs` `PUBLIC_MODULES` and reads the base tables
-//! (`projects`, `project_links`, `project_skills`, `skills`, `media_assets`), because a draft is
+//! (the portfolio tables and `media_assets`), because a draft is
 //! not in any `public_*` view. What keeps it private is the full owner session the handler
 //! requires, `Cache-Control: no-store` (no shared cache keeps a draft) and
 //! `X-Robots-Tag: noindex`. Media URLs point at the owner raw route, so draft images load too.
-//! Shaping is shared with [`super::public`] so the two cannot drift.
-//!
-//! Profile and home previews are a later follow-up.
+//! Shaping is shared with [`super::public`] ([`build_portfolio`], [`summary`],
+//! [`build_case_study`]) so a preview and the public page cannot drift.
 
 use std::collections::HashMap;
 
@@ -26,8 +28,10 @@ use uuid::Uuid;
 
 use super::owner::{Owner, parse_id};
 use super::public::{
-    LocaleQuery, MediaRow, ProjectRow, PublicLink, PublicMediaObject, PublicProject, PublicSkill,
-    build_case_study, case_study_media, db, media_object, summary,
+    ContactRow, EducationRow, ExperienceRow, GroupRow, LinkRow, LocaleQuery, MediaRow, PairRow,
+    PortfolioRows, ProfileRow, ProjectRow, PublicLink, PublicMediaObject, PublicPortfolio,
+    PublicProject, PublicSkill, ResumeRow, SkillRefRow, SkillRow, SocialRow, Urls,
+    build_case_study, build_portfolio, case_study_media, db, media_object, owner_urls, summary,
 };
 use crate::AppState;
 use crate::core::error::{ApiError, Problem};
@@ -35,7 +39,9 @@ use crate::core::error::{ApiError, Problem};
 const X_ROBOTS_TAG: HeaderName = HeaderName::from_static("x-robots-tag");
 
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(preview_project))
+    OpenApiRouter::new()
+        .routes(routes!(preview_project))
+        .routes(routes!(preview_profile))
 }
 
 /// Media in any state, with owner raw URLs.
@@ -61,11 +67,7 @@ async fn owner_media(
         .iter()
         .map(|m| {
             let mut o = media_object(m, l);
-            let base = format!("/api/v1/owner/media/{}/raw", m.id);
-            o.url = format!("{base}/original");
-            for v in &mut o.variants {
-                v.url = format!("{base}/{}", v.width);
-            }
+            owner_urls(&mut o);
             (m.id, o)
         })
         .collect())
@@ -141,9 +143,159 @@ async fn preview_project(
         summary: summary(&p, l, skills, links, case_study.has_content()),
         case_study,
     };
-    let mut res = Json(body).into_response();
+    Ok(private(Json(body).into_response()))
+}
+
+fn private(mut res: Response) -> Response {
     let h = res.headers_mut();
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     h.insert(X_ROBOTS_TAG, HeaderValue::from_static("noindex"));
-    Ok(res)
+    res
+}
+
+/// Every row in any state, from the base tables, in the public route's order.
+async fn owner_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
+    let pool = &state.pool;
+    Ok(PortfolioRows {
+        profile: sqlx::query_as!(
+            ProfileRow,
+            "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
+                    bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en,
+                    location_vi, availability_en, availability_vi, name_confirmed, portrait_id,
+                    share_image_id, updated_at, omitted_locales
+             FROM profile WHERE id = 1"
+        )
+        .fetch_optional(pool)
+        .await
+        .map_err(db("preview profile"))?,
+        contact: sqlx::query_as!(
+            ContactRow,
+            "SELECT address, response_time_en, response_time_vi, omitted_locales
+             FROM contact_channel WHERE id = 1"
+        )
+        .fetch_optional(pool)
+        .await
+        .map_err(db("preview contact"))?,
+        social: sqlx::query_as!(
+            SocialRow,
+            r#"SELECT id, platform::text AS "platform!", url, label_en, label_vi, omitted_locales
+               FROM social_profiles ORDER BY position, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview social"))?,
+        projects: sqlx::query_as!(
+            ProjectRow,
+            "SELECT id, slug, title_en, title_vi, summary_en, summary_vi, role_en, role_vi,
+                    start_month, end_month, featured, case_study, updated_at, omitted_locales
+             FROM projects ORDER BY position, start_month DESC, slug"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview projects"))?,
+        project_skills: sqlx::query_as!(
+            SkillRefRow,
+            "SELECT ps.project_id AS owner_id, s.id, s.name
+             FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
+             ORDER BY s.position, s.name"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview project skills"))?,
+        // Every link, also unverified ones, as the project preview shows them.
+        project_links: sqlx::query_as!(
+            LinkRow,
+            "SELECT project_id, url, label_en, label_vi FROM project_links ORDER BY position, id"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview project links"))?,
+        experiences: sqlx::query_as!(
+            ExperienceRow,
+            r#"SELECT id, organization_en, organization_vi, title_en, title_vi,
+                      kind::text AS "kind!", start_month, end_month, location_en, location_vi,
+                      remote, contributions_en, contributions_vi, omitted_locales
+               FROM experiences ORDER BY position, start_month DESC, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview experiences"))?,
+        experience_skills: sqlx::query_as!(
+            SkillRefRow,
+            "SELECT es.experience_id AS owner_id, s.id, s.name
+             FROM experience_skills es JOIN skills s ON s.id = es.skill_id
+             ORDER BY s.position, s.name"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview experience skills"))?,
+        experience_projects: sqlx::query_as!(
+            PairRow,
+            "SELECT experience_id, project_id FROM experience_projects"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview experience projects"))?,
+        education: sqlx::query_as!(
+            EducationRow,
+            "SELECT id, institution_en, institution_vi, qualification_en, qualification_vi,
+                    field_en, field_vi, start_month, end_month, notes_en, notes_vi,
+                    omitted_locales
+             FROM education ORDER BY position, start_month DESC, id"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview education"))?,
+        skills: sqlx::query_as!(
+            SkillRow,
+            "SELECT id, group_id, name FROM skills ORDER BY position, name"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview skills"))?,
+        groups: sqlx::query_as!(
+            GroupRow,
+            "SELECT id, area_en, area_vi, omitted_locales FROM skill_groups
+             ORDER BY position, id"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview skill groups"))?,
+        resumes: sqlx::query_as!(
+            ResumeRow,
+            "SELECT r.locale, r.filename, r.updated_on, r.media_id, m.sha256, m.bytes
+             FROM resumes r JOIN media_assets m ON m.id = r.media_id ORDER BY r.locale"
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("preview resumes"))?,
+    })
+}
+
+/// The home page as it will look once published: the profile and every item, in any state.
+#[utoipa::path(
+    get,
+    path = "/profile/preview",
+    operation_id = "previewOwnerProfile",
+    tag = "owner-portfolio",
+    params(LocaleQuery),
+    responses(
+        (status = 200, description = "The public portfolio shape with every item in any state; media and résumé URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex", body = PublicPortfolio),
+        (status = 400, description = "Unknown locale", body = Problem, content_type = "application/problem+json"),
+        (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "Level check failed", body = Problem, content_type = "application/problem+json"),
+        (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
+    )
+)]
+async fn preview_profile(
+    State(state): State<AppState>,
+    _owner: Owner,
+    Query(q): Query<LocaleQuery>,
+) -> Result<Response, ApiError> {
+    let l = q.locale()?;
+    let rows = owner_rows(&state).await?;
+    let media = owner_media(&state, &rows.media_ids(), l).await?;
+    Ok(private(
+        Json(build_portfolio(rows, l, &media, Urls::Owner)).into_response(),
+    ))
 }

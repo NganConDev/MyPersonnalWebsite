@@ -650,3 +650,71 @@ async fn a_half_translated_optional_field_blocks_publish(admin: PgPool) {
     )
     .await;
 }
+
+/// T027b: the home preview shows the draft profile and draft items, in the public shape, with
+/// owner raw media URLs; the public route shows none of them.
+#[sqlx::test(migrations = false)]
+async fn home_preview_shows_drafts_the_public_route_does_not(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let portrait = o.media("image").await; // draft asset
+    o.ok(
+        "PUT",
+        "/owner/profile",
+        Some(
+            json!({"version": 0, "nameEn": "Khanh", "nameVi": "Khánh", "roleEn": "Engineer",
+                    "roleVi": "Kỹ sư", "portraitId": portrait}),
+        ),
+    )
+    .await;
+    o.ok(
+        "POST",
+        "/owner/projects",
+        Some(project(0, "atlas", Some(1), None)),
+    )
+    .await;
+    o.ok(
+        "POST",
+        "/owner/experiences",
+        Some(experience(0, Some("Kỹ sư"))),
+    )
+    .await;
+
+    let public =
+        o.b.request("GET", "/public/portfolio?locale=vi", None, None)
+            .await;
+    let pv = public.json();
+    assert!(pv["profile"].is_null(), "{pv}");
+    assert_eq!(pv["projects"], json!([]));
+    assert_eq!(pv["experience"], json!([]));
+
+    let r = o
+        .call("GET", "/owner/profile/preview?locale=vi", None)
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(r.headers["cache-control"], "no-store");
+    assert_eq!(r.headers["x-robots-tag"], "noindex");
+    let v = r.json();
+    assert_eq!(v["locale"], "vi");
+    assert_eq!(v["profile"]["name"], "Khánh");
+    assert_eq!(
+        v["profile"]["portrait"]["url"],
+        format!("/api/v1/owner/media/{portrait}/raw/original")
+    );
+    assert_eq!(v["projects"][0]["slug"], "atlas");
+    assert_eq!(v["projects"][0]["hasCaseStudy"], true);
+    assert_eq!(v["featured"][0]["slug"], "atlas");
+    assert_eq!(v["experience"][0]["title"], "Kỹ sư");
+    // The same top-level shape as the public route.
+    let keys = |x: &Value| x.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+    assert_eq!(keys(&v), keys(&pv));
+
+    let r = o
+        .call("GET", "/owner/profile/preview?locale=fr", None)
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    o.b.jar.clear();
+    let r =
+        o.b.request("GET", "/owner/profile/preview", None, None)
+            .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+}

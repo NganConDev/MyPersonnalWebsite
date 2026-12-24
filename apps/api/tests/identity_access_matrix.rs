@@ -89,6 +89,7 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/owner/projects"), full),
         (("get", "/owner/projects/{id}"), full),
         (("get", "/owner/projects/{id}/preview"), full),
+        (("get", "/owner/profile/preview"), full),
         (("get", "/owner/resumes"), full),
         (("get", "/owner/skill-groups"), full),
         (("get", "/owner/skill-groups/{id}"), full),

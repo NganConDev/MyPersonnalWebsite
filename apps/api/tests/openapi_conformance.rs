@@ -558,6 +558,15 @@ async fn every_005_operation_matches_the_document(admin: PgPool) {
     )
     .await;
 
+    // The home preview has the public portfolio shape.
+    w.call(
+        "get",
+        "/owner/profile/preview",
+        "/owner/profile/preview?locale=vi",
+        None,
+    )
+    .await;
+
     // Public reads, while everything is published.
     w.call(
         "get",

@@ -476,6 +476,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/profile/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The home page as it will look once published: the profile and every item, in any state. */
+    get: operations['previewOwnerProfile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/owner/projects': {
     parameters: {
       query?: never;
@@ -4393,6 +4410,65 @@ export interface operations {
       };
       /** @description Changed elsewhere (`currentVersion`) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewOwnerProfile: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The public portfolio shape with every item in any state; media and résumé URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicPortfolio'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
         headers: {
           [name: string]: unknown;
         };

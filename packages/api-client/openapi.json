@@ -2939,6 +2939,76 @@
         }
       }
     },
+    "/owner/profile/preview": {
+      "get": {
+        "tags": ["owner-portfolio"],
+        "summary": "The home page as it will look once published: the profile and every item, in any state.",
+        "operationId": "previewOwnerProfile",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "`en` (default) or `vi`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Locale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public portfolio shape with every item in any state; media and résumé URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPortfolio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown locale",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/owner/projects": {
       "get": {
         "tags": ["owner-portfolio"],

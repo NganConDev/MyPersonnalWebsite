@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT address, response_time_en, response_time_vi,\n                  omitted_locales AS \"omitted_locales!\"\n           FROM public_contact_channel",
+  "query": "SELECT address, response_time_en, response_time_vi, omitted_locales\n             FROM contact_channel WHERE id = 1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "public_contact_channel",
+            "table": "contact_channel",
             "name": "address"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "public_contact_channel",
+            "table": "contact_channel",
             "name": "response_time_en"
           }
         }
@@ -31,18 +31,18 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "public_contact_channel",
+            "table": "contact_channel",
             "name": "response_time_vi"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "omitted_locales!",
+        "name": "omitted_locales",
         "type_info": "TextArray",
         "origin": {
           "Table": {
-            "table": "public_contact_channel",
+            "table": "contact_channel",
             "name": "omitted_locales"
           }
         }
@@ -55,8 +55,8 @@
       true,
       true,
       true,
-      true
+      false
     ]
   },
-  "hash": "eab3bf3f0c3b53a224f8065647480e98cad0d2e1dbffb723b5e88383ecaee96e"
+  "hash": "348982a2aa53fe06bc746671c05709a37a58e4211a80b3a77b60797b74900332"
 }

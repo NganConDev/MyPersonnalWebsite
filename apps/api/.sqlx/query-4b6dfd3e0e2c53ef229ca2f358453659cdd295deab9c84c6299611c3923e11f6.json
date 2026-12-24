@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,\n                  bio_short_en, bio_short_vi, bio_long_en AS \"bio_long_en!\",\n                  bio_long_vi AS \"bio_long_vi!\", location_en, location_vi, availability_en,\n                  availability_vi, name_confirmed AS \"name_confirmed!\", portrait_id,\n                  share_image_id, updated_at AS \"updated_at!\",\n                  omitted_locales AS \"omitted_locales!\"\n           FROM public_profile",
+  "query": "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,\n                      bio_short_en, bio_short_vi, bio_long_en AS \"bio_long_en!\",\n                      bio_long_vi AS \"bio_long_vi!\", location_en, location_vi, availability_en,\n                      availability_vi, name_confirmed AS \"name_confirmed!\", portrait_id,\n                      share_image_id, updated_at AS \"updated_at!\",\n                      omitted_locales AS \"omitted_locales!\"\n               FROM public_profile",
   "describe": {
     "columns": [
       {
@@ -238,5 +238,5 @@
       true
     ]
   },
-  "hash": "1e0cc5ec8c77442e9d8c0de462bffdae60cba3345bfb5b115bbdc6bf8bd7addd"
+  "hash": "4b6dfd3e0e2c53ef229ca2f358453659cdd295deab9c84c6299611c3923e11f6"
 }

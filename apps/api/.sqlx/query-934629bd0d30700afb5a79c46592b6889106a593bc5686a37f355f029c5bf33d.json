@@ -1,0 +1,242 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,\n                    bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en,\n                    location_vi, availability_en, availability_vi, name_confirmed, portrait_id,\n                    share_image_id, updated_at, omitted_locales\n             FROM profile WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "name_en"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "name_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "role_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "role_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "role_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "positioning_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "positioning_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "positioning_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "positioning_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "bio_short_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "bio_short_en"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "bio_short_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "bio_short_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "bio_long_en",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "bio_long_en"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "bio_long_vi",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "bio_long_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "location_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "location_en"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "location_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "location_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "availability_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "availability_en"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "availability_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "availability_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "name_confirmed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "name_confirmed"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "portrait_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "portrait_id"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "share_image_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "share_image_id"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "profile",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "934629bd0d30700afb5a79c46592b6889106a593bc5686a37f355f029c5bf33d"
+}

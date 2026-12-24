@@ -404,48 +404,6 @@ async fn public_projects(state: &AppState) -> Result<Vec<ProjectRow>, ApiError> 
     .map_err(db("public projects"))
 }
 
-/// `project id → skills`, through the public join and skill views only.
-async fn project_skills(state: &AppState) -> Result<HashMap<Uuid, Vec<PublicSkill>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT ps.project_id AS "project_id!", s.id AS "id!", s.name AS "name!"
-           FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id
-           ORDER BY s.position, s.name"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public project skills"))?;
-    let mut map: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
-    for r in rows {
-        map.entry(r.project_id).or_default().push(PublicSkill {
-            id: r.id,
-            name: r.name,
-        });
-    }
-    Ok(map)
-}
-
-/// `project id → verified public links` in this locale.
-async fn project_links(
-    state: &AppState,
-    l: Locale,
-) -> Result<HashMap<Uuid, Vec<PublicLink>>, ApiError> {
-    let rows = sqlx::query!(
-        r#"SELECT project_id AS "project_id!", url AS "url!", label_en, label_vi
-           FROM public_project_links ORDER BY position, id"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public project links"))?;
-    let mut map: HashMap<Uuid, Vec<PublicLink>> = HashMap::new();
-    for r in rows {
-        map.entry(r.project_id).or_default().push(PublicLink {
-            url: r.url,
-            label: l.pick(r.label_en, r.label_vi),
-        });
-    }
-    Ok(map)
-}
-
 /// `project id → has case-study content in this locale` (public media only, as the page).
 async fn case_studies(
     state: &AppState,
@@ -466,6 +424,482 @@ async fn case_studies(
         .collect())
 }
 
+// ---------------------------------------------------------------- portfolio rows
+
+/// Rows of every portfolio type, with the column names the views and the base tables share. The
+/// public route reads them from the `public_*` views; the owner preview (`super::preview`) from
+/// the base tables. [`build_portfolio`] shapes both, so the two cannot drift.
+pub(crate) struct PortfolioRows {
+    pub(crate) profile: Option<ProfileRow>,
+    pub(crate) contact: Option<ContactRow>,
+    pub(crate) social: Vec<SocialRow>,
+    pub(crate) projects: Vec<ProjectRow>,
+    pub(crate) project_skills: Vec<SkillRefRow>,
+    pub(crate) project_links: Vec<LinkRow>,
+    pub(crate) experiences: Vec<ExperienceRow>,
+    pub(crate) experience_skills: Vec<SkillRefRow>,
+    pub(crate) experience_projects: Vec<PairRow>,
+    pub(crate) education: Vec<EducationRow>,
+    pub(crate) skills: Vec<SkillRow>,
+    pub(crate) groups: Vec<GroupRow>,
+    pub(crate) resumes: Vec<ResumeRow>,
+}
+
+pub(crate) struct ProfileRow {
+    pub(crate) name_en: Option<String>,
+    pub(crate) name_vi: Option<String>,
+    pub(crate) role_en: Option<String>,
+    pub(crate) role_vi: Option<String>,
+    pub(crate) positioning_en: Option<String>,
+    pub(crate) positioning_vi: Option<String>,
+    pub(crate) bio_short_en: Option<String>,
+    pub(crate) bio_short_vi: Option<String>,
+    pub(crate) bio_long_en: Vec<String>,
+    pub(crate) bio_long_vi: Vec<String>,
+    pub(crate) location_en: Option<String>,
+    pub(crate) location_vi: Option<String>,
+    pub(crate) availability_en: Option<String>,
+    pub(crate) availability_vi: Option<String>,
+    pub(crate) name_confirmed: bool,
+    pub(crate) portrait_id: Option<Uuid>,
+    pub(crate) share_image_id: Option<Uuid>,
+    pub(crate) updated_at: OffsetDateTime,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+pub(crate) struct ContactRow {
+    pub(crate) address: Option<String>,
+    pub(crate) response_time_en: Option<String>,
+    pub(crate) response_time_vi: Option<String>,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+pub(crate) struct SocialRow {
+    pub(crate) id: Uuid,
+    pub(crate) platform: String,
+    pub(crate) url: String,
+    pub(crate) label_en: Option<String>,
+    pub(crate) label_vi: Option<String>,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+/// `(owner id, skill)` for project and experience skills.
+pub(crate) struct SkillRefRow {
+    pub(crate) owner_id: Uuid,
+    pub(crate) id: Uuid,
+    pub(crate) name: String,
+}
+
+pub(crate) struct LinkRow {
+    pub(crate) project_id: Uuid,
+    pub(crate) url: String,
+    pub(crate) label_en: Option<String>,
+    pub(crate) label_vi: Option<String>,
+}
+
+pub(crate) struct PairRow {
+    pub(crate) experience_id: Uuid,
+    pub(crate) project_id: Uuid,
+}
+
+pub(crate) struct ExperienceRow {
+    pub(crate) id: Uuid,
+    pub(crate) organization_en: Option<String>,
+    pub(crate) organization_vi: Option<String>,
+    pub(crate) title_en: Option<String>,
+    pub(crate) title_vi: Option<String>,
+    pub(crate) kind: String,
+    pub(crate) start_month: Date,
+    pub(crate) end_month: Option<Date>,
+    pub(crate) location_en: Option<String>,
+    pub(crate) location_vi: Option<String>,
+    pub(crate) remote: bool,
+    pub(crate) contributions_en: Vec<String>,
+    pub(crate) contributions_vi: Vec<String>,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+pub(crate) struct EducationRow {
+    pub(crate) id: Uuid,
+    pub(crate) institution_en: Option<String>,
+    pub(crate) institution_vi: Option<String>,
+    pub(crate) qualification_en: Option<String>,
+    pub(crate) qualification_vi: Option<String>,
+    pub(crate) field_en: Option<String>,
+    pub(crate) field_vi: Option<String>,
+    pub(crate) start_month: Date,
+    pub(crate) end_month: Option<Date>,
+    pub(crate) notes_en: Option<String>,
+    pub(crate) notes_vi: Option<String>,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+pub(crate) struct SkillRow {
+    pub(crate) id: Uuid,
+    pub(crate) group_id: Uuid,
+    pub(crate) name: String,
+}
+
+pub(crate) struct GroupRow {
+    pub(crate) id: Uuid,
+    pub(crate) area_en: Option<String>,
+    pub(crate) area_vi: Option<String>,
+    pub(crate) omitted_locales: Vec<String>,
+}
+
+pub(crate) struct ResumeRow {
+    pub(crate) locale: String,
+    pub(crate) filename: String,
+    pub(crate) updated_on: Date,
+    pub(crate) media_id: Uuid,
+    pub(crate) sha256: Vec<u8>,
+    pub(crate) bytes: i64,
+}
+
+/// Where media and résumé URLs point: the public byte routes, or the owner raw route (preview).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Urls {
+    Public,
+    Owner,
+}
+
+/// Points a media object at the owner raw route (any asset state).
+pub(crate) fn owner_urls(o: &mut PublicMediaObject) {
+    let base = format!("/api/v1/owner/media/{}/raw", o.id);
+    o.url = format!("{base}/original");
+    for v in &mut o.variants {
+        v.url = format!("{base}/{}", v.width);
+    }
+}
+
+impl PortfolioRows {
+    /// Every media id the rows reference (portrait, share image, case-study images).
+    pub(crate) fn media_ids(&self) -> Vec<Uuid> {
+        let mut ids: Vec<Uuid> = self
+            .profile
+            .iter()
+            .flat_map(|p| [p.portrait_id, p.share_image_id])
+            .flatten()
+            .collect();
+        for p in &self.projects {
+            ids.extend(case_study_media(p.case_study.as_ref()));
+        }
+        ids
+    }
+}
+
+fn skill_map(rows: Vec<SkillRefRow>) -> HashMap<Uuid, Vec<PublicSkill>> {
+    let mut map: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
+    for r in rows {
+        map.entry(r.owner_id).or_default().push(PublicSkill {
+            id: r.id,
+            name: r.name,
+        });
+    }
+    map
+}
+
+/// The portfolio in one locale from `rows`; `media` holds the objects to show (already pointed
+/// at the right route), anything missing from it is left out.
+pub(crate) fn build_portfolio(
+    rows: PortfolioRows,
+    l: Locale,
+    media: &HashMap<Uuid, PublicMediaObject>,
+    urls: Urls,
+) -> PublicPortfolio {
+    let profile = rows
+        .profile
+        .filter(|p| l.shows(&p.omitted_locales))
+        .map(|p| PublicProfile {
+            name: l.pick(p.name_en, p.name_vi),
+            role: l.pick(p.role_en, p.role_vi),
+            positioning: l.pick(p.positioning_en, p.positioning_vi),
+            bio_short: l.pick(p.bio_short_en, p.bio_short_vi),
+            bio_long: l.pick(p.bio_long_en, p.bio_long_vi),
+            location: l.pick(p.location_en, p.location_vi),
+            availability: l.pick(p.availability_en, p.availability_vi),
+            name_confirmed: p.name_confirmed,
+            portrait: p.portrait_id.and_then(|id| media.get(&id).cloned()),
+            share_image: p.share_image_id.and_then(|id| media.get(&id).cloned()),
+            updated_at: stamp(p.updated_at),
+        });
+    let contact = rows
+        .contact
+        .filter(|c| l.shows(&c.omitted_locales))
+        .map(|c| PublicContact {
+            address: c.address,
+            response_time: l.pick(c.response_time_en, c.response_time_vi),
+        });
+    let social = rows
+        .social
+        .into_iter()
+        .filter(|s| l.shows(&s.omitted_locales))
+        .map(|s| PublicSocial {
+            id: s.id,
+            platform: s.platform,
+            url: s.url,
+            label: l.pick(s.label_en, s.label_vi),
+        })
+        .collect();
+
+    let mut skills_of = skill_map(rows.project_skills);
+    let mut links_of: HashMap<Uuid, Vec<PublicLink>> = HashMap::new();
+    for k in rows.project_links {
+        links_of.entry(k.project_id).or_default().push(PublicLink {
+            url: k.url,
+            label: l.pick(k.label_en, k.label_vi),
+        });
+    }
+    let mut slug_of: HashMap<Uuid, String> = HashMap::new();
+    let mut summaries = Vec::new();
+    for p in rows.projects.iter().filter(|p| l.shows(&p.omitted_locales)) {
+        slug_of.insert(p.id, p.slug.clone());
+        let has = build_case_study(p.case_study.as_ref(), l, media).has_content();
+        summaries.push(summary(
+            p,
+            l,
+            skills_of.remove(&p.id).unwrap_or_default(),
+            links_of.remove(&p.id).unwrap_or_default(),
+            has,
+        ));
+    }
+    let mut featured: Vec<PublicProjectSummary> = summaries
+        .iter()
+        .filter(|p| p.featured.is_some())
+        .cloned()
+        .collect();
+    featured.sort_by_key(|p| p.featured);
+
+    let mut exp_skills = skill_map(rows.experience_skills);
+    let mut exp_projects: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for r in rows.experience_projects {
+        // Only projects visible in this locale are linked.
+        if let Some(slug) = slug_of.get(&r.project_id) {
+            exp_projects
+                .entry(r.experience_id)
+                .or_default()
+                .push(slug.clone());
+        }
+    }
+    let experience = rows
+        .experiences
+        .into_iter()
+        .filter(|e| l.shows(&e.omitted_locales))
+        .map(|e| PublicExperience {
+            id: e.id,
+            organization: l.pick(e.organization_en, e.organization_vi),
+            title: l.pick(e.title_en, e.title_vi),
+            kind: e.kind,
+            start_month: month(e.start_month),
+            end_month: e.end_month.map(month),
+            location: l.pick(e.location_en, e.location_vi),
+            remote: e.remote,
+            contributions: l.pick(e.contributions_en, e.contributions_vi),
+            skills: exp_skills.remove(&e.id).unwrap_or_default(),
+            projects: exp_projects.remove(&e.id).unwrap_or_default(),
+        })
+        .collect();
+    let education = rows
+        .education
+        .into_iter()
+        .filter(|e| l.shows(&e.omitted_locales))
+        .map(|e| PublicEducation {
+            id: e.id,
+            institution: l.pick(e.institution_en, e.institution_vi),
+            qualification: l.pick(e.qualification_en, e.qualification_vi),
+            field: l.pick(e.field_en, e.field_vi),
+            start_month: month(e.start_month),
+            end_month: e.end_month.map(month),
+            notes: l.pick(e.notes_en, e.notes_vi),
+        })
+        .collect();
+
+    let mut group_skills: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
+    for s in rows.skills {
+        group_skills
+            .entry(s.group_id)
+            .or_default()
+            .push(PublicSkill {
+                id: s.id,
+                name: s.name,
+            });
+    }
+    let skills = rows
+        .groups
+        .into_iter()
+        .filter(|g| l.shows(&g.omitted_locales))
+        .map(|g| PublicSkillGroup {
+            id: g.id,
+            area: l.pick(g.area_en, g.area_vi),
+            skills: group_skills.remove(&g.id).unwrap_or_default(),
+        })
+        .collect();
+
+    let resumes = rows
+        .resumes
+        .into_iter()
+        .map(|r| {
+            let (url, view_url) = match urls {
+                Urls::Public => {
+                    let base = format!("/files/{}/{}", r.media_id, sha8(&r.sha256));
+                    (
+                        format!("{base}/{}", r.filename),
+                        format!("{base}/view/{}", r.filename),
+                    )
+                }
+                Urls::Owner => {
+                    let raw = format!("/api/v1/owner/media/{}/raw/original", r.media_id);
+                    (raw.clone(), raw)
+                }
+            };
+            PublicResume {
+                url,
+                view_url,
+                bytes: r.bytes,
+                locale: r.locale,
+                filename: r.filename,
+                updated_on: day(r.updated_on),
+            }
+        })
+        .collect();
+
+    PublicPortfolio {
+        locale: l,
+        profile,
+        contact,
+        social,
+        experience,
+        education,
+        skills,
+        featured,
+        projects: summaries,
+        resumes,
+    }
+}
+
+/// The rows of the public site: `public_*` views only.
+async fn public_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
+    let pool = &state.pool;
+    Ok(PortfolioRows {
+        profile: sqlx::query_as!(
+            ProfileRow,
+            r#"SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
+                      bio_short_en, bio_short_vi, bio_long_en AS "bio_long_en!",
+                      bio_long_vi AS "bio_long_vi!", location_en, location_vi, availability_en,
+                      availability_vi, name_confirmed AS "name_confirmed!", portrait_id,
+                      share_image_id, updated_at AS "updated_at!",
+                      omitted_locales AS "omitted_locales!"
+               FROM public_profile"#
+        )
+        .fetch_optional(pool)
+        .await
+        .map_err(db("public profile"))?,
+        contact: sqlx::query_as!(
+            ContactRow,
+            r#"SELECT address, response_time_en, response_time_vi,
+                      omitted_locales AS "omitted_locales!"
+               FROM public_contact_channel"#
+        )
+        .fetch_optional(pool)
+        .await
+        .map_err(db("public contact"))?,
+        social: sqlx::query_as!(
+            SocialRow,
+            r#"SELECT id AS "id!", platform::text AS "platform!", url AS "url!", label_en,
+                      label_vi, omitted_locales AS "omitted_locales!"
+               FROM public_social_profiles ORDER BY position, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public social"))?,
+        projects: public_projects(state).await?,
+        project_skills: sqlx::query_as!(
+            SkillRefRow,
+            r#"SELECT ps.project_id AS "owner_id!", s.id AS "id!", s.name AS "name!"
+               FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id
+               ORDER BY s.position, s.name"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public project skills"))?,
+        project_links: sqlx::query_as!(
+            LinkRow,
+            r#"SELECT project_id AS "project_id!", url AS "url!", label_en, label_vi
+               FROM public_project_links ORDER BY position, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public project links"))?,
+        experiences: sqlx::query_as!(
+            ExperienceRow,
+            r#"SELECT id AS "id!", organization_en, organization_vi, title_en, title_vi,
+                      kind::text AS "kind!", start_month AS "start_month!", end_month,
+                      location_en, location_vi, remote AS "remote!",
+                      contributions_en AS "contributions_en!",
+                      contributions_vi AS "contributions_vi!",
+                      omitted_locales AS "omitted_locales!"
+               FROM public_experiences ORDER BY position, start_month DESC, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public experiences"))?,
+        experience_skills: sqlx::query_as!(
+            SkillRefRow,
+            r#"SELECT es.experience_id AS "owner_id!", s.id AS "id!", s.name AS "name!"
+               FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id
+               ORDER BY s.position, s.name"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public experience skills"))?,
+        experience_projects: sqlx::query_as!(
+            PairRow,
+            r#"SELECT experience_id AS "experience_id!", project_id AS "project_id!"
+               FROM public_experience_projects"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public experience projects"))?,
+        education: sqlx::query_as!(
+            EducationRow,
+            r#"SELECT id AS "id!", institution_en, institution_vi, qualification_en,
+                      qualification_vi, field_en, field_vi, start_month AS "start_month!",
+                      end_month, notes_en, notes_vi, omitted_locales AS "omitted_locales!"
+               FROM public_education ORDER BY position, start_month DESC, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public education"))?,
+        skills: sqlx::query_as!(
+            SkillRow,
+            r#"SELECT id AS "id!", group_id AS "group_id!", name AS "name!"
+               FROM public_skills ORDER BY position, name"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public skills"))?,
+        groups: sqlx::query_as!(
+            GroupRow,
+            r#"SELECT id AS "id!", area_en, area_vi, omitted_locales AS "omitted_locales!"
+               FROM public_skill_groups ORDER BY position, id"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public skill groups"))?,
+        resumes: sqlx::query_as!(
+            ResumeRow,
+            r#"SELECT r.locale AS "locale!", r.filename AS "filename!",
+                      r.updated_on AS "updated_on!", r.media_id AS "media_id!",
+                      m.sha256 AS "sha256!", m.bytes AS "bytes!"
+               FROM public_resumes r JOIN public_media m ON m.id = r.media_id
+               ORDER BY r.locale"#
+        )
+        .fetch_all(pool)
+        .await
+        .map_err(db("public resumes"))?,
+    })
+}
+
 /// Public portfolio in one locale.
 #[utoipa::path(
     get,
@@ -483,255 +917,9 @@ async fn portfolio(
     Query(q): Query<LocaleQuery>,
 ) -> Result<Json<PublicPortfolio>, ApiError> {
     let l = q.locale()?;
-
-    let profile = sqlx::query!(
-        r#"SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
-                  bio_short_en, bio_short_vi, bio_long_en AS "bio_long_en!",
-                  bio_long_vi AS "bio_long_vi!", location_en, location_vi, availability_en,
-                  availability_vi, name_confirmed AS "name_confirmed!", portrait_id,
-                  share_image_id, updated_at AS "updated_at!",
-                  omitted_locales AS "omitted_locales!"
-           FROM public_profile"#
-    )
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(db("public profile"))?
-    .filter(|p| l.shows(&p.omitted_locales));
-    let profile = match profile {
-        None => None,
-        Some(p) => {
-            let ids: Vec<Uuid> = [p.portrait_id, p.share_image_id]
-                .into_iter()
-                .flatten()
-                .collect();
-            let mut media = public_media(&state, &ids, l).await?;
-            Some(PublicProfile {
-                name: l.pick(p.name_en, p.name_vi),
-                role: l.pick(p.role_en, p.role_vi),
-                positioning: l.pick(p.positioning_en, p.positioning_vi),
-                bio_short: l.pick(p.bio_short_en, p.bio_short_vi),
-                bio_long: l.pick(p.bio_long_en, p.bio_long_vi),
-                location: l.pick(p.location_en, p.location_vi),
-                availability: l.pick(p.availability_en, p.availability_vi),
-                name_confirmed: p.name_confirmed,
-                portrait: p.portrait_id.and_then(|id| media.remove(&id)),
-                share_image: p.share_image_id.and_then(|id| media.remove(&id)),
-                updated_at: stamp(p.updated_at),
-            })
-        }
-    };
-
-    let contact = sqlx::query!(
-        r#"SELECT address, response_time_en, response_time_vi,
-                  omitted_locales AS "omitted_locales!"
-           FROM public_contact_channel"#
-    )
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(db("public contact"))?
-    .filter(|c| l.shows(&c.omitted_locales))
-    .map(|c| PublicContact {
-        address: c.address,
-        response_time: l.pick(c.response_time_en, c.response_time_vi),
-    });
-
-    let social = sqlx::query!(
-        r#"SELECT id AS "id!", platform::text AS "platform!", url AS "url!", label_en, label_vi,
-                  omitted_locales AS "omitted_locales!"
-           FROM public_social_profiles ORDER BY position, id"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public social"))?
-    .into_iter()
-    .filter(|s| l.shows(&s.omitted_locales))
-    .map(|s| PublicSocial {
-        id: s.id,
-        platform: s.platform,
-        url: s.url,
-        label: l.pick(s.label_en, s.label_vi),
-    })
-    .collect();
-
-    let projects = public_projects(&state).await?;
-    let mut skills_of = project_skills(&state).await?;
-    let mut links_of = project_links(&state, l).await?;
-    let has_cs = case_studies(&state, &projects, l).await?;
-    let mut slug_of: HashMap<Uuid, String> = HashMap::new();
-    let mut summaries = Vec::new();
-    for p in projects.iter().filter(|p| l.shows(&p.omitted_locales)) {
-        slug_of.insert(p.id, p.slug.clone());
-        summaries.push(summary(
-            p,
-            l,
-            skills_of.remove(&p.id).unwrap_or_default(),
-            links_of.remove(&p.id).unwrap_or_default(),
-            has_cs.get(&p.id).copied().unwrap_or(false),
-        ));
-    }
-    let mut featured: Vec<PublicProjectSummary> = summaries
-        .iter()
-        .filter(|p| p.featured.is_some())
-        .cloned()
-        .collect();
-    featured.sort_by_key(|p| p.featured);
-
-    let mut exp_skills: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
-    for r in sqlx::query!(
-        r#"SELECT es.experience_id AS "experience_id!", s.id AS "id!", s.name AS "name!"
-           FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id
-           ORDER BY s.position, s.name"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public experience skills"))?
-    {
-        exp_skills
-            .entry(r.experience_id)
-            .or_default()
-            .push(PublicSkill {
-                id: r.id,
-                name: r.name,
-            });
-    }
-    let mut exp_projects: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for r in sqlx::query!(
-        r#"SELECT experience_id AS "experience_id!", project_id AS "project_id!"
-           FROM public_experience_projects"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public experience projects"))?
-    {
-        // Only projects visible in this locale are linked.
-        if let Some(slug) = slug_of.get(&r.project_id) {
-            exp_projects
-                .entry(r.experience_id)
-                .or_default()
-                .push(slug.clone());
-        }
-    }
-    let experience = sqlx::query!(
-        r#"SELECT id AS "id!", organization_en, organization_vi, title_en, title_vi,
-                  kind::text AS "kind!", start_month AS "start_month!", end_month,
-                  location_en, location_vi, remote AS "remote!",
-                  contributions_en AS "contributions_en!", contributions_vi AS "contributions_vi!",
-                  omitted_locales AS "omitted_locales!"
-           FROM public_experiences ORDER BY position, start_month DESC, id"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public experiences"))?
-    .into_iter()
-    .filter(|e| l.shows(&e.omitted_locales))
-    .map(|e| PublicExperience {
-        id: e.id,
-        organization: l.pick(e.organization_en, e.organization_vi),
-        title: l.pick(e.title_en, e.title_vi),
-        kind: e.kind,
-        start_month: month(e.start_month),
-        end_month: e.end_month.map(month),
-        location: l.pick(e.location_en, e.location_vi),
-        remote: e.remote,
-        contributions: l.pick(e.contributions_en, e.contributions_vi),
-        skills: exp_skills.remove(&e.id).unwrap_or_default(),
-        projects: exp_projects.remove(&e.id).unwrap_or_default(),
-    })
-    .collect();
-
-    let education = sqlx::query!(
-        r#"SELECT id AS "id!", institution_en, institution_vi, qualification_en,
-                  qualification_vi, field_en, field_vi, start_month AS "start_month!", end_month,
-                  notes_en, notes_vi, omitted_locales AS "omitted_locales!"
-           FROM public_education ORDER BY position, start_month DESC, id"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public education"))?
-    .into_iter()
-    .filter(|e| l.shows(&e.omitted_locales))
-    .map(|e| PublicEducation {
-        id: e.id,
-        institution: l.pick(e.institution_en, e.institution_vi),
-        qualification: l.pick(e.qualification_en, e.qualification_vi),
-        field: l.pick(e.field_en, e.field_vi),
-        start_month: month(e.start_month),
-        end_month: e.end_month.map(month),
-        notes: l.pick(e.notes_en, e.notes_vi),
-    })
-    .collect();
-
-    let mut group_skills: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
-    for s in sqlx::query!(
-        r#"SELECT id AS "id!", group_id AS "group_id!", name AS "name!"
-           FROM public_skills ORDER BY position, name"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public skills"))?
-    {
-        group_skills
-            .entry(s.group_id)
-            .or_default()
-            .push(PublicSkill {
-                id: s.id,
-                name: s.name,
-            });
-    }
-    let skills = sqlx::query!(
-        r#"SELECT id AS "id!", area_en, area_vi, omitted_locales AS "omitted_locales!"
-           FROM public_skill_groups ORDER BY position, id"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public skill groups"))?
-    .into_iter()
-    .filter(|g| l.shows(&g.omitted_locales))
-    .map(|g| PublicSkillGroup {
-        id: g.id,
-        area: l.pick(g.area_en, g.area_vi),
-        skills: group_skills.remove(&g.id).unwrap_or_default(),
-    })
-    .collect();
-
-    let resumes = sqlx::query!(
-        r#"SELECT r.locale AS "locale!", r.filename AS "filename!",
-                  r.updated_on AS "updated_on!", r.media_id AS "media_id!",
-                  m.sha256 AS "sha256!", m.bytes AS "bytes!"
-           FROM public_resumes r JOIN public_media m ON m.id = r.media_id
-           ORDER BY r.locale"#
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(db("public resumes"))?
-    .into_iter()
-    .map(|r| PublicResume {
-        url: format!("/files/{}/{}/{}", r.media_id, sha8(&r.sha256), r.filename),
-        view_url: format!(
-            "/files/{}/{}/view/{}",
-            r.media_id,
-            sha8(&r.sha256),
-            r.filename
-        ),
-        bytes: r.bytes,
-        locale: r.locale,
-        filename: r.filename,
-        updated_on: day(r.updated_on),
-    })
-    .collect();
-
-    Ok(Json(PublicPortfolio {
-        locale: l,
-        profile,
-        contact,
-        social,
-        experience,
-        education,
-        skills,
-        featured,
-        projects: summaries,
-        resumes,
-    }))
+    let rows = public_rows(&state).await?;
+    let media = public_media(&state, &rows.media_ids(), l).await?;
+    Ok(Json(build_portfolio(rows, l, &media, Urls::Public)))
 }
 
 // ---------------------------------------------------------------- project detail

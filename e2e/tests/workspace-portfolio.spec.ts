@@ -37,6 +37,7 @@ const renamed = `e2e-${run}-renamed`;
 const scheduledSlug = `e2e-${run}-later`;
 const draftSlug = `e2e-${run}-draft`;
 let projectId = '';
+let draftId = '';
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(150_000);
@@ -137,6 +138,7 @@ test('publishing an incomplete project is refused with a problem list', async ({
   await fillProject(page, draftSlug, { summaryVi: '' });
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('Created. You can publish it from the panel.')).toBeVisible();
+  draftId = page.url().split('/').pop()!.split('?')[0]!;
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const refused = page.getByRole('alert').filter({ hasText: /Publishing refused/ });
   await expect(refused).toBeVisible();
@@ -148,6 +150,27 @@ test('publishing an incomplete project is refused with a problem list', async ({
   // Nothing went public.
   expect(await publicStatus(page, `/en/projects/${draftSlug}`)).toBe(404);
 });
+
+// C9: the refusal is an Alert at the top of the publish panel, "focused and announced". Below
+// 64rem the panel is a collapsed <details> (§5.3); the refusal must still be shown and focused.
+for (const width of [320, 1280]) {
+  test(`at ${width} px the refused publish shows its summary and focuses it (C9)`, async ({
+    browser,
+  }) => {
+    const page = await signedIn(browser);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/workspace/portfolio/projects/${draftId}`, { waitUntil: 'networkidle' });
+    const panel = page.locator('details.adm-panel-details');
+    await expect
+      .poll(async () => panel.evaluate((d: HTMLDetailsElement) => d.open))
+      .toBe(width >= 1024);
+    if (width < 1024) await panel.locator('> summary').click();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    const refused = page.getByRole('alert').filter({ hasText: /Publishing refused/ });
+    await expect(refused).toBeVisible();
+    await expect(refused).toBeFocused();
+  });
+}
 
 test('preview shows the draft under a "not public" bar', async ({ browser }) => {
   const page = await signedIn(browser);

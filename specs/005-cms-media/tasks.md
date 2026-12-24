@@ -212,3 +212,7 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
   built from 005 is still open: it ran only against the 1643a53 images. It runs once in T047, which
   builds the 005 images (disk space is limited, so one build). T044 ticks when that scan is clean.
 - (orchestrator, T044) artifact-check clean on platform-api:1604c17 (also tagged 0c3eb2b) and platform-web:0c3eb2b.
+- (orchestrator, T039) Deliberate 003 deviation: skills on experiences and projects are listed in the owner's
+  skills-list order (public.rs, by skill position), not the per-item written order 003 kept. The owner
+  controls it by ordering the skills list. portfolio-experience.spec.ts asserts the new exact order.
+  Listed for the G001 owner review.

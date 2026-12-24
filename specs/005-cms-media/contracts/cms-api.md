@@ -65,13 +65,18 @@ Keeps 003's public behaviour now that the public pages read this API:
 
 - `PublicResume` gains `bytes` (file size) and `viewUrl` next to `url` (download).
 - `GET /files/{id}/{sha8}/view/{name}.pdf`: same lookup and the same indistinguishable 404 as
-  `/files`; `Content-Disposition: inline`, `Content-Type: application/pdf`, `nosniff`,
+  `/files`; `Content-Disposition: inline; filename="…"; filename*=UTF-8''…` with the résumé's
+  file name (as 003), `Content-Type: application/pdf`, `nosniff`,
   `X-Robots-Tag: noindex`, CSP `default-src 'none'; frame-ancestors 'none'` without `sandbox`
   (Chromium's PDF viewer fails under `sandbox`; same decision as 007 R4).
 - `PublicProjectSummary` gains `links` (verified only) and `hasCaseStudy` (any case-study section
   present in that locale, counting public media only). A project without a case study is listed,
   but `/public/projects/{slug}` returns 404 and the sitemap omits it for that locale, as in 003. The
   owner preview still renders it.
+- **T046 N6:** a PDF is served, on both `/files/…/{name}` and `/files/…/view/{name}`, only when the
+  decoded `{name}` equals the file name of a published résumé that uses it (either locale); any
+  other name gets the same 404. Résumé `url` and `viewUrl` percent-encode the name, and the owner
+  `publicUrl` of a document uses that résumé name (null when no published résumé uses it).
 - Skills in experiences and project summaries are `{id, name}`.
 - No English fallback: a missing locale's text is `null` (lists `[]`). Parity with 003 comes from
   publish validation instead: an optional text present in one locale must be present in every

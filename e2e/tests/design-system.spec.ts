@@ -220,8 +220,9 @@ test('primitives have usable states, actions and cues', async ({ page }) => {
   await group.getByRole('button', { name: 'Reset' }).click();
   await expect(group.getByRole('status')).toBeEmpty();
   await expect(group.getByRole('button', { name: 'Unavailable' })).toBeDisabled();
+  // The status cues only: the icon inventory in this section also names a `Warning` icon (004).
   for (const label of ['Error', 'Warning', 'Success'])
-    await expect(group.getByText(label, { exact: true })).toBeVisible();
+    await expect(group.locator('.feedback').getByText(label, { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).toHaveCount(1);
 });
 

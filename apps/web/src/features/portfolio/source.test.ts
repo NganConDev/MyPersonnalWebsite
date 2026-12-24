@@ -156,3 +156,9 @@ test('a discarded cached read that rejects is not an unhandled rejection', async
   assert.equal(out, 'fresh');
   assert.deepEqual(seen, []);
 });
+
+test('the site marker comes from the API flag, not from the environment alone', () => {
+  const site = readFileSync(path.join(src, 'features/portfolio/site.ts'), 'utf8');
+  assert.match(site, /showSample\(appEnv\(\), api\.sample\)/);
+  assert.doesNotMatch(site, /appEnv\(\) === 'test'/);
+});

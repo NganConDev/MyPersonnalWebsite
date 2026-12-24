@@ -9,7 +9,7 @@ import { languages } from '@/features/design-system/preferences';
 import { getPortfolio } from './api';
 import { portfolioCopy, routes } from './copy';
 import { toContentSet } from './map';
-import { appEnv } from './env';
+import { appEnv, showSample } from './env';
 import { available } from './pages';
 
 /** What the shell needs for one locale, from the public API (FR-025). */
@@ -41,8 +41,9 @@ export const site = cache(async (locale: Locale) => {
     .sort();
   return {
     set,
-    // The test stack holds only fictional fixtures (FR-026); real content is never marked.
-    sample: appEnv() === 'test',
+    // The API says whether the public content is fixture-imported (FR-026): the marker follows
+    // the content's origin, never the environment alone; production never shows it.
+    sample: showSample(appEnv(), api.sample),
     copy,
     routes: r,
     pages,

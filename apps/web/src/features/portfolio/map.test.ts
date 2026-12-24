@@ -71,6 +71,7 @@ const portfolio = (over: Partial<PublicPortfolio> = {}): PublicPortfolio => ({
   skills: [{ id: 'g', area: 'Languages', skills: [rust] }],
   featured: [summary],
   projects: [summary],
+  sample: false,
   resumes: [
     {
       locale: 'vi',

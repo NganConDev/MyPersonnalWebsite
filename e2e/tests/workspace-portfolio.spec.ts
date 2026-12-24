@@ -216,16 +216,20 @@ test('changing the slug keeps the old address redirecting', async ({ browser }) 
       intervals: [3000],
     })
     .toBe(200);
-  // The old address answers a permanent redirect to the new one.
-  await expect
-    .poll(
-      async () => {
-        const r = await page.request.get(`/en/projects/${slug}`, { maxRedirects: 0 });
-        return `${r.status()} ${r.headers()['location'] ?? ''}`;
-      },
-      { timeout: 70_000, intervals: [3000] },
-    )
-    .toMatch(new RegExp(`^308 .*/en/projects/${renamed}$`));
+  // The old address answers a permanent redirect to the new one, in both languages. The public
+  // pages are cached for 30 s, so the first answer after a rename can still be the old page: the
+  // redirect must hold within FR-005's 60 s window (exact status and Location).
+  for (const locale of ['en', 'vi']) {
+    await expect
+      .poll(
+        async () => {
+          const r = await page.request.get(`/${locale}/projects/${slug}`, { maxRedirects: 0 });
+          return `${r.status()} ${r.headers()['location'] ?? ''}`;
+        },
+        { timeout: 60_000, intervals: [3000] },
+      )
+      .toMatch(new RegExp(`^308 (https?://[^/]+)?/${locale}/projects/${renamed}$`));
+  }
 });
 
 test('unsaved changes: leaving asks first, Stay keeps the page', async ({ browser }) => {

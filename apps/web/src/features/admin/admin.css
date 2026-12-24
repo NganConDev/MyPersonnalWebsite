@@ -50,6 +50,10 @@
   display: inline-flex;
   align-items: center;
   min-block-size: var(--ws-ctl, 2.75rem);
+  /* Short labels ("All") must still be 24 px wide; do not rely on the row gap alone. */
+  min-inline-size: 1.5rem;
+  justify-content: center;
+  margin-inline-end: 0.5rem;
 }
 .ds .adm-filter[aria-current='true'] {
   color: var(--ds-text);

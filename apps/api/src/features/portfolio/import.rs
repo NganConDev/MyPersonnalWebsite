@@ -18,15 +18,21 @@
 //!   uploads. `--dry-run` runs everything, prints the plan, and rolls back without staging files.
 //! - **Audit (R11), `trigger: "import"`:** `media_uploaded` per asset, `content_published` per item
 //!   imported as published, and one `content_imported` with the number of rows created.
-//! - **Guards.** `--fixtures` (test personas) only with `APP_ENV=test` (exit 7); without it any
-//!   entry or medium marked `fixture` is refused. A `DATABASE_URL` on port 5432 (the owner's
-//!   stack) is refused without `--i-know-this-is-the-owner-db` (exit 7): the real import is an
-//!   owner-gated step.
+//! - **Guards (exit 7).** The port of `DATABASE_URL` says nothing (every compose stack reaches
+//!   its database as `db:5432`), so the guards look at intent and at the data instead:
+//!   - `--dry-run` is always allowed: it rolls back and writes no files.
+//!   - A real import of real content needs `--confirm-real-import`, on any database. On the
+//!     owner's stack it is an owner-gated step.
+//!   - `--fixtures` (test personas) needs `APP_ENV=test`, and is refused when the database holds
+//!     any portfolio or media row a fixture import did not create: a key outside
+//!     [`FIXTURE_NS`], or no key at all (made in the workspace). A mistaken `APP_ENV=test` on the
+//!     owner's stack still cannot mix fixtures into real data. Fixture imports write every key
+//!     under [`FIXTURE_NS`].
+//!   - Without `--fixtures`, any entry or medium marked `fixture` is refused.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -48,14 +54,27 @@ use crate::features::publishing::registry::{ContentKind, Trigger};
 
 pub const EXIT_INVALID: u8 = 2;
 pub const EXIT_REFUSED: u8 = 7;
-pub const OWNER_DB_FLAG: &str = "--i-know-this-is-the-owner-db";
-/// The owner's stack (`personal002`) publishes PostgreSQL on 5432; test stacks use other ports.
-pub const OWNER_DB_PORT: u16 = 5432;
+/// Required for a real (not dry-run, not fixture) import, whatever the database.
+pub const CONFIRM_FLAG: &str = "--confirm-real-import";
+/// Prefix of every `import_key` a `--fixtures` import writes.
+pub const FIXTURE_NS: &str = "fixture:";
+/// Every table with an `import_key`. Child rows (skills, links, joins) hang off these.
+const KEYED_TABLES: [&str; 9] = [
+    "profile",
+    "contact_channel",
+    "social_profiles",
+    "experiences",
+    "education",
+    "skill_groups",
+    "projects",
+    "resumes",
+    "media_assets",
+];
 const VERSION: u64 = 1;
 /// Résumés carry no rights field in 003; the owner's own document.
 const RESUME_RIGHTS: &str = "Owner's own résumé";
 
-const USAGE: &str = "usage: api portfolio import <export.json> [--assets <dir>] [--dry-run] [--fixtures] [--i-know-this-is-the-owner-db]";
+const USAGE: &str = "usage: api portfolio import <export.json> [--assets <dir>] [--dry-run] [--fixtures] [--confirm-real-import]";
 
 // ------------------------------------------------------------------------------ export format
 
@@ -111,6 +130,8 @@ pub struct Options {
     pub fixtures: bool,
     /// `APP_ENV == "test"`, read by the caller.
     pub app_env_test: bool,
+    /// `--confirm-real-import` was given.
+    pub confirmed: bool,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -192,6 +213,16 @@ pub enum ImportError {
     Invalid(String),
     #[error("--fixtures is allowed only when APP_ENV=test")]
     FixturesRefused,
+    #[error(
+        "refused: a real import writes to this database; run --dry-run first, then pass \
+         --confirm-real-import (on the owner's stack this is an owner-approved step)"
+    )]
+    NotConfirmed,
+    #[error(
+        "refused: --fixtures, but the database holds {0} portfolio or media row(s) not created by \
+         a fixture import; fixtures never mix with real content"
+    )]
+    RealData(i64),
     #[error("database: {0}")]
     Db(String),
     #[error("{0}")]
@@ -202,7 +233,7 @@ impl ImportError {
     pub fn exit_code(&self) -> u8 {
         match self {
             Self::Invalid(_) => EXIT_INVALID,
-            Self::FixturesRefused => EXIT_REFUSED,
+            Self::FixturesRefused | Self::NotConfirmed | Self::RealData(_) => EXIT_REFUSED,
             Self::Db(_) | Self::Other(_) => 1,
         }
     }
@@ -212,45 +243,63 @@ fn db_err(e: sqlx::Error) -> ImportError {
     ImportError::Db(crate::core::db::error_kind(&e).to_owned())
 }
 
-/// `true` when `url` targets port 5432 (also the default when the URL names none).
-pub fn targets_owner_db(url: &str) -> Result<bool, ImportError> {
-    let opts = sqlx::postgres::PgConnectOptions::from_str(url)
-        .map_err(|_| ImportError::Other("DATABASE_URL is not a postgres:// URL".into()))?;
-    Ok(opts.get_port() == OWNER_DB_PORT)
+/// The guards that need no database, in the order the CLI reports them.
+pub fn check_intent(opts: &Options) -> Result<(), ImportError> {
+    if opts.fixtures && !opts.app_env_test {
+        return Err(ImportError::FixturesRefused);
+    }
+    if !opts.fixtures && !opts.dry_run && !opts.confirmed {
+        return Err(ImportError::NotConfirmed);
+    }
+    Ok(())
+}
+
+/// Portfolio and media rows a fixture import did not create (no key, or a key outside
+/// [`FIXTURE_NS`]).
+async fn real_rows(conn: &mut PgConnection) -> Result<i64, ImportError> {
+    let sql = KEYED_TABLES
+        .iter()
+        .map(|t| {
+            format!(
+                "SELECT count(*) AS n FROM {t} \
+                 WHERE import_key IS NULL OR NOT starts_with(import_key, '{FIXTURE_NS}')"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" UNION ALL ");
+    sqlx::query_scalar::<_, i64>(AssertSqlSafe(format!(
+        "SELECT coalesce(sum(n), 0)::bigint FROM ({sql}) c"
+    )))
+    .fetch_one(conn)
+    .await
+    .map_err(db_err)
 }
 
 // ------------------------------------------------------------------------------ CLI
 
-struct Args {
-    opts: Options,
-    owner_db_ok: bool,
-}
-
-fn parse_args(args: &[String]) -> Option<Args> {
+fn parse_args(args: &[String]) -> Option<Options> {
     let mut export = None;
     let mut assets = None;
-    let (mut dry_run, mut fixtures, mut owner_db_ok) = (false, false, false);
+    let (mut dry_run, mut fixtures, mut confirmed) = (false, false, false);
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--assets" => assets = Some(PathBuf::from(it.next()?)),
             "--dry-run" => dry_run = true,
             "--fixtures" => fixtures = true,
-            OWNER_DB_FLAG => owner_db_ok = true,
+            CONFIRM_FLAG => confirmed = true,
             s if s.starts_with("--") => return None,
             s if export.is_none() => export = Some(PathBuf::from(s)),
             _ => return None,
         }
     }
-    Some(Args {
-        opts: Options {
-            export: export?,
-            assets,
-            dry_run,
-            fixtures,
-            app_env_test: std::env::var("APP_ENV").is_ok_and(|v| v.trim() == "test"),
-        },
-        owner_db_ok,
+    Some(Options {
+        export: export?,
+        assets,
+        dry_run,
+        fixtures,
+        app_env_test: std::env::var("APP_ENV").is_ok_and(|v| v.trim() == "test"),
+        confirmed,
     })
 }
 
@@ -260,33 +309,19 @@ pub async fn cli(args: &[String]) -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(EXIT_INVALID);
     };
-    let Some(Args { opts, owner_db_ok }) = parse_args(rest) else {
+    let Some(opts) = parse_args(rest) else {
         eprintln!("{USAGE}");
         return ExitCode::from(EXIT_INVALID);
     };
-    // Both guards run before any connection is made.
-    if opts.fixtures && !opts.app_env_test {
-        eprintln!("{}", ImportError::FixturesRefused);
-        return ExitCode::from(EXIT_REFUSED);
+    // Intent guards run before any connection; the real-data guard of --fixtures runs in `run`.
+    if let Err(e) = check_intent(&opts) {
+        eprintln!("{e}");
+        return ExitCode::from(e.exit_code());
     }
     let Ok(url) = std::env::var("DATABASE_URL") else {
         eprintln!("missing configuration: DATABASE_URL");
         return ExitCode::FAILURE;
     };
-    match targets_owner_db(&url) {
-        Ok(true) if !owner_db_ok => {
-            eprintln!(
-                "refused: DATABASE_URL uses port {OWNER_DB_PORT}, the owner's database. The real \
-                 import is an owner-approved step; pass {OWNER_DB_FLAG} only for it."
-            );
-            return ExitCode::from(EXIT_REFUSED);
-        }
-        Ok(_) => {}
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    }
     if let Err(e) = read_export(&opts.export) {
         eprintln!("{e}");
         return ExitCode::from(e.exit_code());
@@ -336,16 +371,33 @@ pub fn read_export(path: &Path) -> Result<Export, ImportError> {
     Ok(export)
 }
 
-/// One import. Guards on `opts.fixtures` again, so library callers cannot skip it.
+/// One import. Applies every guard again, so library callers cannot skip them.
 pub async fn run(
     pool: &PgPool,
     store: Arc<dyn MediaStore>,
     opts: &Options,
 ) -> Result<Report, ImportError> {
-    if opts.fixtures && !opts.app_env_test {
-        return Err(ImportError::FixturesRefused);
+    check_intent(opts)?;
+    let mut export = read_export(&opts.export)?;
+    if opts.fixtures {
+        // Every key a fixture import writes is in the fixture namespace (see `real_rows`).
+        let t = &mut export.types;
+        for e in [
+            &mut t.profile,
+            &mut t.contact,
+            &mut t.social,
+            &mut t.experience,
+            &mut t.education,
+            &mut t.skills,
+            &mut t.projects,
+            &mut t.resumes,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            e.import_key = format!("{FIXTURE_NS}{}", e.import_key);
+        }
     }
-    let export = read_export(&opts.export)?;
     let mut report = Report {
         dry_run: opts.dry_run,
         ..Report::default()
@@ -355,6 +407,12 @@ pub async fn run(
         .execute(&mut *outer)
         .await
         .map_err(db_err)?;
+    if opts.fixtures {
+        let n = real_rows(&mut outer).await?;
+        if n > 0 {
+            return Err(ImportError::RealData(n));
+        }
+    }
 
     let media_meta = media_metadata(&export.types);
     let mut ctx = Ctx {
@@ -438,6 +496,11 @@ struct Ctx {
 }
 
 impl Ctx {
+    /// The key namespace of this run: [`FIXTURE_NS`] for `--fixtures`, none otherwise.
+    fn ns(&self) -> &'static str {
+        if self.fixtures { FIXTURE_NS } else { "" }
+    }
+
     fn approved(&self, e: &Entry) -> bool {
         e.approved || (self.fixtures && e.item["status"] == "verified")
     }
@@ -532,7 +595,7 @@ async fn import_asset(
     staged: &mut Vec<(Uuid, Staged)>,
     report: &mut Report,
 ) {
-    let key = format!("asset:{}:{}", a.root, a.file);
+    let key = format!("{}asset:{}:{}", ctx.ns(), a.root, a.file);
     let reference = format!("{}:{}", a.root, a.file);
     let refuse = |report: &mut Report, why: String| {
         report.assets.refused += 1;
@@ -1241,7 +1304,7 @@ async fn insert(
                 let project = sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM projects WHERE import_key = $1 OR slug = $2 LIMIT 1",
                 )
-                .bind(format!("projects:{slug}"))
+                .bind(format!("{}projects:{slug}", ctx.ns()))
                 .bind(slug)
                 .fetch_optional(&mut *conn)
                 .await?;
@@ -1455,11 +1518,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn owner_db_guard_reads_the_port() {
-        assert!(targets_owner_db("postgres://u:p@db.invalid:5432/x").unwrap());
-        assert!(targets_owner_db("postgres://u@db.invalid/x").unwrap()); // default port
-        assert!(!targets_owner_db("postgres://u:p@127.0.0.1:5433/x").unwrap());
-        assert!(targets_owner_db("not a url").is_err());
+    fn intent_guards_do_not_look_at_the_port() {
+        let o = |dry_run, fixtures, app_env_test, confirmed| Options {
+            export: PathBuf::new(),
+            assets: None,
+            dry_run,
+            fixtures,
+            app_env_test,
+            confirmed,
+        };
+        let code = |o: Options| check_intent(&o).err().map(|e| e.exit_code());
+        assert_eq!(code(o(true, false, false, false)), None); // dry run: always
+        assert_eq!(code(o(false, false, false, false)), Some(EXIT_REFUSED)); // real, unconfirmed
+        assert_eq!(code(o(false, false, false, true)), None);
+        assert_eq!(code(o(false, true, false, false)), Some(EXIT_REFUSED)); // fixtures, no test env
+        assert_eq!(code(o(true, true, false, true)), Some(EXIT_REFUSED));
+        assert_eq!(code(o(false, true, true, false)), None); // fixtures in test: data check next
     }
 
     #[test]

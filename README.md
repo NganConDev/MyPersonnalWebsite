@@ -173,15 +173,19 @@ pnpm --filter web content:export --out .local/005/export.json
 # 1. Dry run: prints the per-type summary and writes nothing.
 docker compose --env-file .env -f infra/compose.yaml run --rm -v "$PWD/.local/005:/import:ro" \
   api portfolio import /import/export.json --assets /import --dry-run
-# 2. The real run: the same command without --dry-run (a second run must report 0 created).
+# 2. The real run: --confirm-real-import instead of --dry-run (a second run must report 0 created).
 ```
 
-- **Owner-gated.** On the owner's stack (port 5432 or no port in `DATABASE_URL`) the command
-  refuses (exit 7) without `--i-know-this-is-the-owner-db`. The real import there is an owner
-  decision; do the dry run first and review its summary.
+- **Owner-gated.** Every real import refuses (exit 7) without `--confirm-real-import`, on any
+  stack: inside compose every stack reaches its database as `db:5432`, so the port tells nothing.
+  `--dry-run` needs no flag. On the owner's stack the real import is an owner decision; do the
+  dry run first and review its summary.
 - **Fixtures are for test stacks only.** `content:export --fixtures` and `portfolio import
 --fixtures` use synthetic content on the isolated stack (`personal004t`), never real content.
-- Exit codes: 0 done (even with drafted items), 2 invalid export file, 7 owner-db flag missing,
+  `portfolio import --fixtures` needs `APP_ENV=test` and refuses (exit 7) a database holding any
+  row it did not create (fixture keys are `fixture:<key>`).
+- Exit codes: 0 done (even with drafted items), 2 invalid export file, 7 refused (confirmation
+  missing, or `--fixtures` outside a test environment or onto real content),
   1 other errors. Export files and `.local/` stay out of git and out of every image
   (`.dockerignore`); `make artifact-check` verifies the images.
 

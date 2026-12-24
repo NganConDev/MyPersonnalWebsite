@@ -203,6 +203,11 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
   portfolio-resume.spec.ts L12 (/en/resume/file → viewUrl), L23 (?download=1 → /files URL), L28 (VI);
   grep portfolio-seo/home/a11y specs for /media/ and resume/file. Plain srcset replaces the R9
   next/image loader (deviation; Lighthouse in T039 decides).
+- (QA, T039 prep be285ea; lead decision 2026-12-24) Deliberate 003 deviation: the résumé PDF is
+  served with `Cache-Control: public, max-age=31536000, immutable` (003: `max-age=3600`). The
+  `/files/{id}/{sha8}/…` URL carries the content hash, so a new file gets a new URL and immutable
+  caching is correct; 003's stable `/resume/file` URL could not do that. portfolio-resume.spec.ts
+  asserts the new header.
 - (orchestrator, T044) Compose and runbook are done in 2dcb5be. The `make artifact-check` on images
   built from 005 is still open: it ran only against the 1643a53 images. It runs once in T047, which
   builds the 005 images (disk space is limited, so one build). T044 ticks when that scan is clean.

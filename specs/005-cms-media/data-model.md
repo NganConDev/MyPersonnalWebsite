@@ -152,3 +152,12 @@ are not filtered by the view, so FR-007 filtering of those stays the API's job.
 - Case-study results: `evidence_url` present (https).
 - Projects: 1–3 featured unique; slug format; links https.
 - Résumé: media kind document; filename ends `.pdf`.
+
+## Amendment (2026-12-24, import of 003 content): result evidence
+
+003 required every published result to carry an evidence note (`results[].evidence`, free text,
+validate.ts rule 5) and never showed it publicly. 005 keeps that rule and adds an optional public
+link: `results[{text, evidence_note?, evidence_url?}]`. Publishing requires `evidence_note` (non-empty)
+or `evidence_url` (https). `evidence_note` is owner-only: it never appears in public views, the public
+API or the preview. The public result shows `evidence_url` as a link when present. The import maps
+003 `evidence` to `evidence_url` when it is an https URL, otherwise to `evidence_note`.

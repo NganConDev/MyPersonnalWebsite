@@ -360,3 +360,9 @@ the item's current title (looked up when shown; events themselves store no title
   import of gitignored local drafts or through the workspace.
 - Blog (006), Library (007), Notifications (006A), video and public announcements are out of scope;
   the publishing model here is built to be reused by them.
+
+## Amendment (2026-12-24): result evidence
+
+Acceptance scenario US2-7 reads "evidence link or private evidence note": a result claim with
+neither cannot be published. This keeps 003's rule (an evidence note was required and stayed
+private) while allowing a public evidence link (data-model amendment of the same date).

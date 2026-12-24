@@ -221,7 +221,12 @@ jobs:
       - run: make e2e
         env:
           E2E_SEED_FIXTURES: '1'
-      - run: make down && make prod-up && make trust
+      # The production run checks a site with nothing published, so it starts from empty volumes:
+      # this job's throwaway project (COMPOSE_PROJECT_NAME above) still holds the e2e fixtures.
+      - run: >-
+          docker compose --env-file .env -f infra/compose.yaml -f infra/compose.deps.yaml
+          -f infra/compose.prod.yaml down --volumes --remove-orphans
+      - run: make prod-up && make trust
       - run: make e2e-prod
       - if: failure()
         run: docker compose --env-file .env -f infra/compose.yaml logs --no-color --tail 200

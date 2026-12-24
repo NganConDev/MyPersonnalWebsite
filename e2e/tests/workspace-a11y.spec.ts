@@ -257,4 +257,73 @@ for (const lang of LANGS) {
     await sweep(page, 'delete confirm');
     await ctx.close();
   });
+
+  // WCAG 2.5.3: a picker tile's accessible name is its visible text with the action word
+  // ("Use"/"Dùng") in front, separated by spaces: never "Usea11y.webp" or "a11y.webpNo alt text".
+  test(`${lang}: picker tiles are named by their visible text`, async ({ browser, baseURL }) => {
+    test.setTimeout(300_000);
+    resetThrottles();
+    const ctx = await browser.newContext();
+    await language(ctx, baseURL!, lang);
+    const page = await ctx.newPage();
+    await page.goto('/workspace/sign-in');
+    await signInPassword(page);
+    await page.locator('#code').fill(await freshCode(key));
+    await page.locator('main form button[type=submit]').click();
+    await expect(page).toHaveURL(/\/workspace$/);
+
+    const use = lang === 'en' ? 'Use' : 'Dùng';
+    const noAlt = lang === 'en' ? 'No alt text' : 'Chưa có văn bản thay thế';
+    const withAlt = 'screenshot-dashboard.png'; // a fixture image with alt text in both languages
+    const bare = `names-${lang}-${Date.now().toString(36)}.webp`; // uploaded without alt text
+    const csrf = (
+      (await (await page.request.get('/api/v1/auth/session')).json()) as { csrfToken: string }
+    ).csrfToken;
+    const headers = { Origin: new URL(page.url()).origin, 'X-CSRF-Token': csrf };
+    const upload = await page.request.post('/api/v1/owner/media', {
+      headers,
+      multipart: {
+        rights: 'E2E fixture (synthetic)',
+        file: {
+          name: bare,
+          mimeType: 'image/webp',
+          buffer: readFileSync(
+            new URL('../../apps/api/tests/fixtures/media/accepted/pixel.webp', import.meta.url),
+          ),
+        },
+      },
+    });
+    expect(upload.status(), await upload.text()).toBe(201);
+    const bareId = ((await upload.json()) as { id: string }).id;
+
+    // The library in pick mode (the no-JavaScript picker): tiles are links.
+    await page.goto(
+      `/workspace/media?pick=portraitId&return=${encodeURIComponent('/workspace/portfolio/profile')}`,
+    );
+    await expect(page.locator('a.med-tile', { hasText: bare })).toHaveAccessibleName(
+      `${use} ${bare} ${noAlt}`,
+    );
+    await expect(page.locator('a.med-tile', { hasText: withAlt })).toHaveAccessibleName(
+      `${use} ${withAlt}`,
+    );
+
+    // The picker dialog in the profile editor: tiles are buttons.
+    await page.goto('/workspace/portfolio/profile');
+    await page.locator('a[href*="pick=portraitId"]').first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('button', { hasText: bare })).toHaveAccessibleName(
+      `${use} ${bare} ${noAlt}`,
+    );
+    await expect(dialog.locator('button', { hasText: withAlt })).toHaveAccessibleName(
+      `${use} ${withAlt}`,
+    );
+    await page.keyboard.press('Escape');
+
+    // Leave nothing behind: the upload is an unused draft.
+    expect((await page.request.delete(`/api/v1/owner/media/${bareId}`, { headers })).status()).toBe(
+      204,
+    );
+    await ctx.close();
+  });
 }

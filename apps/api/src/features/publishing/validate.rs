@@ -165,21 +165,18 @@ impl Validator {
     }
 
     /// A case-study result: evidence is mandatory and must be an https URL.
-    pub fn evidence_url(&mut self, field: &str, url: Option<&str>) {
+    /// A result claim needs evidence (003 rule 5): a private note or a public link. A link, when
+    /// given, must be https. Problems are reported on `field` (the link's field).
+    pub fn evidence(&mut self, field: &str, url: Option<&str>, note: Option<&str>) {
         match url {
-            None => self.push(
+            Some(u) if !blank(Some(u)) => self.https_url(field, u),
+            _ if !blank(note) => {}
+            _ => self.push(
                 field,
                 None,
                 "evidence-required",
-                "Add a link that backs this result.",
+                "Add a private evidence note or a link that backs this result.",
             ),
-            Some(u) if blank(Some(u)) => self.push(
-                field,
-                None,
-                "evidence-required",
-                "Add a link that backs this result.",
-            ),
-            Some(u) => self.https_url(field, u),
         }
     }
 
@@ -310,7 +307,8 @@ mod tests {
         let mut v = Validator::new(&[]);
         v.localized("title", Some("Hi"), Some("Chào"));
         v.image_alt("portrait", false, Some("a"), Some("b"));
-        v.evidence_url("results[0]", Some("https://example.com/x"));
+        v.evidence("results[0]", Some("https://example.com/x"), None);
+        v.evidence("results[1]", None, Some("Measured in the 2025 load test."));
         assert!(v.finish().is_ok());
     }
 
@@ -364,12 +362,16 @@ mod tests {
     }
 
     #[test]
-    fn evidence_must_exist_and_be_https() {
+    fn evidence_is_a_note_or_an_https_link() {
         let mut v = Validator::new(&[]);
-        v.evidence_url("a", None);
-        v.evidence_url("b", Some(" "));
-        v.evidence_url("c", Some("http://example.com"));
-        v.evidence_url("d", Some("javascript:alert(1)"));
+        v.evidence("a", None, None);
+        v.evidence("b", Some(" "), Some("  "));
+        v.evidence("c", Some("http://example.com"), None);
+        // A note does not excuse a bad link.
+        v.evidence("d", Some("javascript:alert(1)"), Some("A note"));
+        v.evidence("ok1", None, Some("A private note"));
+        v.evidence("ok2", Some(" "), Some("A private note"));
+        v.evidence("ok3", Some("https://example.com/proof"), None);
         let c = codes(v);
         assert_eq!(
             c.iter().map(|x| x.2).collect::<Vec<_>>(),

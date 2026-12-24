@@ -1002,7 +1002,12 @@ export interface components {
       problems: Record<string, never>[];
     };
     CaseResult: {
-      /** @description `https://…`; required to publish. */
+      /**
+       * @description Private evidence note (003 `evidence`): owner-only, never in a public view, the public
+       *     API or a preview.
+       */
+      evidenceNote?: string | null;
+      /** @description Public evidence link, `https://…`. Publishing needs this or `evidenceNote`. */
       evidenceUrl?: string | null;
       text: components['schemas']['Loc'];
     };

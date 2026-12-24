@@ -436,7 +436,10 @@ async fn every_005_operation_matches_the_document(admin: PgPool) {
                 "architecture": {"text": [{"en": "API", "vi": "API"}], "diagrams": [img]},
                 "challenges": [{"challenge": {"en": "Load", "vi": "Tải"}, "solution": {"en": "Cache", "vi": "Bộ đệm"}}],
                 "screenshots": [img],
-                "results": [{"text": {"en": "Faster", "vi": "Nhanh"}, "evidenceUrl": "https://example.com/proof"}]
+                "results": [
+                    {"text": {"en": "Faster", "vi": "Nhanh"}, "evidenceUrl": "https://example.com/proof"},
+                    {"text": {"en": "Cheaper", "vi": "Rẻ"}, "evidenceNote": "Private note"}
+                ]
             }
         })
     };

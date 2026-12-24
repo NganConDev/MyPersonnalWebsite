@@ -51,6 +51,7 @@ use crate::features::media::pool::IngestPool;
 use crate::features::media::routes::{NewAsset, insert_asset};
 use crate::features::media::store::{DiskStore, MediaStore, Staged};
 use crate::features::publishing::registry::{ContentKind, Trigger};
+use crate::features::publishing::validate::is_https_url;
 
 pub const EXIT_INVALID: u8 = 2;
 pub const EXIT_REFUSED: u8 = 7;
@@ -1462,7 +1463,20 @@ fn case_study(ctx: &Ctx, cs: &Value, notes: &mut Vec<String>) -> (Option<Value>,
         "results".into(),
         list(&cs["results"])
             .iter()
-            .map(|r| json!({"text": pair(&r["text"]), "evidence_url": r["evidence"].as_str()}))
+            .map(|r| {
+                // 003 `evidence` is a free-text private note (rule 5), sometimes a link: an https
+                // link becomes the public evidence link, anything else the private note.
+                let evidence = r["evidence"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|e| !e.is_empty());
+                match evidence {
+                    Some(e) if is_https_url(e) => {
+                        json!({"text": pair(&r["text"]), "evidence_url": e})
+                    }
+                    e => json!({"text": pair(&r["text"]), "evidence_note": e}),
+                }
+            })
             .collect(),
     );
     // Absent keys stay absent rather than `null`, as the owner API stores them.

@@ -264,9 +264,10 @@ pub async fn project(conn: &mut PgConnection, id: Uuid) -> Problems {
         for (i, r) in arr("results").iter().enumerate() {
             let (en, vi) = loc(r.get("text"));
             v.localized(&format!("caseStudy.results[{i}].text"), en, vi);
-            v.evidence_url(
+            v.evidence(
                 &format!("caseStudy.results[{i}].evidenceUrl"),
                 r.get("evidence_url").and_then(|u| u.as_str()),
+                r.get("evidence_note").and_then(|n| n.as_str()),
             );
         }
     }

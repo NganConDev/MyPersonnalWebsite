@@ -573,3 +573,68 @@ fn the_cli_guards_by_intent_not_by_port() {
         .unwrap();
     assert_eq!(o.status.code(), Some(2));
 }
+
+/// 003 `evidence` is a private free-text note (rule 5), sometimes a link: an https link becomes
+/// the public `evidence_url`, anything else the owner-only `evidence_note`. Both publish.
+#[sqlx::test(migrations = false)]
+async fn evidence_notes_and_links_both_publish(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let d = full_dir();
+    let mut ex = export("Atlas");
+    ex["types"]["projects"][0]["item"]["caseStudy"]["results"] = json!([
+        {"text": {"en": "Faster", "vi": "Nhanh"}, "verified": true,
+         "evidence": "Measured in the 2025 load test."},
+        {"text": {"en": "Cheaper", "vi": "Rẻ"}, "verified": true,
+         "evidence": " https://example.com/proof "}
+    ]);
+    let r = run(&pool, d.store(), &d.opts(d.export(&ex))).await.unwrap();
+    assert_eq!(c(&r, "projects").published, 1, "{}", r.render());
+    let (results, state): (String, String) = sqlx::query_as(
+        "SELECT (case_study -> 'results')::text, state::text FROM projects WHERE slug = 'atlas'",
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert_eq!(state, "published");
+    let results: Value = serde_json::from_str(&results).unwrap();
+    assert_eq!(
+        results,
+        json!([
+            {"text": {"en": "Faster", "vi": "Nhanh"}, "evidence_note": "Measured in the 2025 load test."},
+            {"text": {"en": "Cheaper", "vi": "Rẻ"}, "evidence_url": "https://example.com/proof"}
+        ])
+    );
+}
+
+/// qa-004: the fixture flagship (a sentence as evidence, as `content:export --fixtures` writes
+/// it) imports as published, not as a draft.
+#[sqlx::test(migrations = false)]
+async fn the_fixture_flagship_imports_as_published(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let d = full_dir();
+    let mut ex = export("Sample platform");
+    let item = &mut ex["types"]["projects"][0];
+    item["importKey"] = json!("projects:sample-platform");
+    item["approved"] = json!(false); // as content:export marks fixtures
+    item["item"]["fixture"] = json!(true);
+    item["item"]["slug"] = json!("sample-platform");
+    item["item"]["caseStudy"]["results"] = json!([{
+        "text": {"en": "A sample verified result.", "vi": "Một kết quả mẫu đã xác minh."},
+        "verified": true, "evidence": "Fixture: no real evidence exists."
+    }]);
+    let mut opts = d.opts(d.export(&ex));
+    (opts.fixtures, opts.app_env_test, opts.confirmed) = (true, true, false);
+    let r = run(&pool, d.store(), &opts).await.unwrap();
+    assert_eq!(c(&r, "projects").published, 1, "{}", r.render());
+    // No problems to attend to (`attention` NULL or empty).
+    let (state, no_attention, note): (String, bool, Option<String>) = sqlx::query_as(
+        "SELECT state::text, coalesce(attention = '[]'::jsonb, true), case_study -> 'results' -> 0 ->> 'evidence_note'
+         FROM projects WHERE slug = 'sample-platform'",
+    )
+    .fetch_one(&admin)
+    .await
+    .unwrap();
+    assert_eq!(state, "published");
+    assert!(no_attention);
+    assert_eq!(note.as_deref(), Some("Fixture: no real evidence exists."));
+}

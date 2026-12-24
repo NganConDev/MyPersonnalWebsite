@@ -718,3 +718,121 @@ async fn home_preview_shows_drafts_the_public_route_does_not(admin: PgPool) {
             .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
+
+/// 005 amendment (2026-12-24, 003 rule 5): a result needs a private evidence note or an https
+/// link. The note is owner-only: it is absent from the public view, the public API and both
+/// previews.
+#[sqlx::test(migrations = false)]
+async fn the_evidence_note_publishes_and_never_leaves_the_workspace(admin: PgPool) {
+    const NOTE: &str = "Private: measured in the staging load test";
+    let mut o = Owner::new(&admin).await;
+    let mut p = project(0, "atlas", Some(1), None);
+    p["caseStudy"]["results"] = json!([
+        {"text": {"en": "Faster", "vi": "Nhanh hơn"}, "evidenceNote": NOTE},
+        {"text": {"en": "Cheaper", "vi": "Rẻ hơn"}, "evidenceUrl": "https://example.com/proof"},
+        {"text": {"en": "Both", "vi": "Cả hai"}, "evidenceNote": NOTE,
+         "evidenceUrl": "https://example.com/both"}
+    ]);
+    let created = o.ok("POST", "/owner/projects", Some(p.clone())).await;
+    let id = created["id"].as_str().unwrap().to_owned();
+    assert_eq!(created["caseStudy"]["results"][0]["evidenceNote"], NOTE);
+    let (stored,): (String,) = sqlx::query_as("SELECT case_study::text FROM projects")
+        .fetch_one(&admin)
+        .await
+        .unwrap();
+    assert!(stored.contains("\"evidence_note\""), "{stored}");
+
+    // Neither a note nor a link: not publishable; an http link is refused even with a note.
+    let mut bad = p.clone();
+    bad["version"] = json!(1);
+    bad["caseStudy"]["results"] = json!([
+        {"text": {"en": "Faster", "vi": "Nhanh hơn"}},
+        {"text": {"en": "Cheaper", "vi": "Rẻ hơn"}, "evidenceNote": NOTE,
+         "evidenceUrl": "http://example.com/proof"}
+    ]);
+    o.ok("PUT", &format!("/owner/projects/{id}"), Some(bad))
+        .await;
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{id}/publish"),
+            Some(json!({"version": 2})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    let problems: Vec<(String, String)> = r.json()["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| {
+            (
+                x["field"].as_str().unwrap().into(),
+                x["code"].as_str().unwrap().into(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            (
+                "caseStudy.results[0].evidenceUrl".into(),
+                "evidence-required".into()
+            ),
+            (
+                "caseStudy.results[1].evidenceUrl".into(),
+                "url-not-https".into()
+            ),
+        ]
+    );
+
+    p["version"] = json!(2);
+    o.ok("PUT", &format!("/owner/projects/{id}"), Some(p)).await;
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/projects/{id}/publish"),
+            Some(json!({"version": 3, "visibility": "public"})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+
+    let leaks = |what: &str, body: &str| {
+        assert!(
+            !body.contains(NOTE)
+                && !body.contains("evidence_note")
+                && !body.contains("evidenceNote"),
+            "{what} carries the private note: {body}"
+        );
+    };
+    let (view,): (String,) = sqlx::query_as("SELECT case_study::text FROM public_projects")
+        .fetch_one(&admin)
+        .await
+        .unwrap();
+    leaks("public_projects", &view);
+    assert!(view.contains("https://example.com/proof"), "{view}");
+    for path in [
+        "/public/projects/atlas?locale=en".to_owned(),
+        "/public/portfolio?locale=en".to_owned(),
+        format!("/owner/projects/{id}/preview?locale=en"),
+        "/owner/profile/preview?locale=en".to_owned(),
+    ] {
+        let r = o.call("GET", &path, None).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {}", r.text);
+        leaks(&path, &r.text);
+    }
+    let detail = o
+        .call("GET", "/public/projects/atlas?locale=en", None)
+        .await
+        .json();
+    assert_eq!(
+        detail["caseStudy"]["results"],
+        json!([
+            {"text": "Faster", "evidenceUrl": null},
+            {"text": "Cheaper", "evidenceUrl": "https://example.com/proof"},
+            {"text": "Both", "evidenceUrl": "https://example.com/both"}
+        ])
+    );
+    // The owner still reads it.
+    let own = o.ok("GET", &format!("/owner/projects/{id}"), None).await;
+    assert_eq!(own["caseStudy"]["results"][0]["evidenceNote"], NOTE);
+}

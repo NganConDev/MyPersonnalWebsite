@@ -63,9 +63,13 @@ pub struct Challenge {
 #[serde(deny_unknown_fields)]
 pub struct CaseResult {
     pub text: Loc,
-    /// `https://…`; required to publish.
+    /// Public evidence link, `https://…`. Publishing needs this or `evidenceNote`.
     #[serde(rename = "evidenceUrl", alias = "evidence_url")]
     pub evidence_url: Option<String>,
+    /// Private evidence note (003 `evidence`): owner-only, never in a public view, the public
+    /// API or a preview.
+    #[serde(rename = "evidenceNote", alias = "evidence_note")]
+    pub evidence_note: Option<String>,
 }
 
 /// data-model.md `case_study` (R5): read and written whole, at most 64 KB stored.
@@ -116,23 +120,32 @@ impl CaseStudy {
         let long = |s: &Option<String>| s.as_ref().is_some_and(|s| s.chars().count() > TEXT_MAX);
         if lists.iter().any(|n| *n > LIST_MAX)
             || self.texts().iter().any(|l| long(&l.en) || long(&l.vi))
-            || self.results.iter().any(|r| long(&r.evidence_url))
+            || self
+                .results
+                .iter()
+                .any(|r| long(&r.evidence_url) || long(&r.evidence_note))
         {
             return Err(ApiError::BadRequest);
         }
         Ok(())
     }
 
-    /// Stored form: `evidence_url`, as public reads and publish validation expect.
+    /// Stored form: `evidence_url` and `evidence_note`, as public reads (which drop the note) and
+    /// publish validation expect.
     fn to_db(&self) -> Value {
         let mut v =
             serde_json::to_value(self).unwrap_or_else(|_| Value::Object(Default::default()));
         if let Some(results) = v.get_mut("results").and_then(Value::as_array_mut) {
             for r in results {
-                if let Some(o) = r.as_object_mut()
-                    && let Some(url) = o.remove("evidenceUrl")
-                {
-                    o.insert("evidence_url".into(), url);
+                if let Some(o) = r.as_object_mut() {
+                    for (camel, snake) in [
+                        ("evidenceUrl", "evidence_url"),
+                        ("evidenceNote", "evidence_note"),
+                    ] {
+                        if let Some(x) = o.remove(camel) {
+                            o.insert(snake.into(), x);
+                        }
+                    }
                 }
             }
         }

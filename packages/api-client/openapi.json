@@ -6348,9 +6348,13 @@
         "type": "object",
         "required": ["text"],
         "properties": {
+          "evidenceNote": {
+            "type": ["string", "null"],
+            "description": "Private evidence note (003 `evidence`): owner-only, never in a public view, the public\nAPI or a preview."
+          },
           "evidenceUrl": {
             "type": ["string", "null"],
-            "description": "`https://…`; required to publish."
+            "description": "Public evidence link, `https://…`. Publishing needs this or `evidenceNote`."
           },
           "text": {
             "$ref": "#/components/schemas/Loc"

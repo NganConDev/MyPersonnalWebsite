@@ -1,7 +1,9 @@
 /**
  * Content export for the 005 import (research R10). Pure: the CLI (`scripts/content-export.ts`)
- * supplies the sources. It never receives the fixtures module, and drops anything marked
- * `fixture`, so test personas cannot reach a real database. Shape: scripts/content-export.md.
+ * supplies the sources. `buildExport` never receives the fixtures module and drops anything marked
+ * `fixture`, so test personas cannot reach a real database. `buildFixturesExport` is the test
+ * stacks' counterpart: the fixtures set alone, never mixed with real content (contracts/cli.md).
+ * Shape: scripts/content-export.md.
  */
 import type { Approval, ContentSet, Media } from './model.ts';
 
@@ -12,7 +14,7 @@ export type ExportEntry<T> = {
   importKey: string;
   /** verified + approvedOn + not a fixture. */
   approved: boolean;
-  source: 'published' | 'local';
+  source: 'published' | 'local' | 'fixtures';
   /** The 003 item exactly as written (all fields, both languages). */
   item: T;
 };
@@ -47,6 +49,8 @@ export type ContentExport = {
 type Sourced = Partial<ContentSet> | undefined;
 
 export const isApproved = (a: Approval) => a.status === 'verified' && !!a.approvedOn && !a.fixture;
+/** A fixture counts as approved when it is verified and dated: the test stack shows it as public. */
+const fixtureApproved = (a: Approval) => a.status === 'verified' && !!a.approvedOn;
 
 const slug = (s: string) =>
   s
@@ -96,7 +100,9 @@ function collect<T extends Approval>(
   published: T[],
   local: T[],
   assets: Map<string, ExportAsset>,
+  fixtureMode = false,
 ): ExportEntry<T>[] {
+  const approvedOf = fixtureMode ? fixtureApproved : isApproved;
   const seen = new Set<string>();
   const out: ExportEntry<T>[] = [];
   for (const [source, items] of [
@@ -104,18 +110,24 @@ function collect<T extends Approval>(
     ['local', local],
   ] as const)
     for (const item of items) {
-      if (item.fixture) continue;
+      // Real export: never a fixture. Fixtures export: nothing but fixtures.
+      if (!!item.fixture !== fixtureMode) continue;
       const importKey = (keys[type] as (i: T) => string)(item);
       if (seen.has(importKey)) continue; // published wins over a local draft of the same item
       seen.add(importKey);
-      out.push({ importKey, approved: isApproved(item), source, item });
+      out.push({
+        importKey,
+        approved: approvedOf(item),
+        source: fixtureMode ? 'fixtures' : source,
+        item,
+      });
       for (const { m } of media(type, importKey, item)) {
-        if (m.fixture) continue;
-        addAsset(assets, m.file, m.kind, isApproved(m), importKey);
+        if (!!m.fixture !== fixtureMode) continue;
+        addAsset(assets, m.file, m.kind, approvedOf(m), importKey);
       }
       if (type === 'resumes') {
         const r = item as unknown as ContentSet['resumes'][number];
-        addAsset(assets, r.file, 'resume', isApproved(r) && r.metadataReviewed, importKey);
+        addAsset(assets, r.file, 'resume', approvedOf(r) && r.metadataReviewed, importKey);
       }
     }
   return out;
@@ -147,11 +159,11 @@ function addAsset(
 
 const list = (v: unknown): unknown[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
-/** Build the export from `published` and the owner's local drafts. Fixtures are not an input. */
-export function buildExport(
+function assemble(
   published: Sourced,
   local: Sourced,
-  generatedAt = new Date().toISOString(),
+  generatedAt: string,
+  fixtureMode: boolean,
 ): ContentExport {
   const assets = new Map<string, ExportAsset>();
   const both = <K extends keyof ContentSet>(k: K, type: keyof typeof keys) =>
@@ -160,6 +172,7 @@ export function buildExport(
       list(published?.[k]) as Approval[],
       list(local?.[k]) as Approval[],
       assets,
+      fixtureMode,
     ) as never;
   const types: ContentExport['types'] = {
     profile: both('profile', 'profile'),
@@ -179,4 +192,21 @@ export function buildExport(
       `${a.root}${a.file}`.localeCompare(`${b.root}${b.file}`),
     ),
   };
+}
+
+/** Build the export from `published` and the owner's local drafts. Fixtures are not an input. */
+export function buildExport(
+  published: Sourced,
+  local: Sourced,
+  generatedAt = new Date().toISOString(),
+): ContentExport {
+  return assemble(published, local, generatedAt, false);
+}
+
+/** The fixtures set alone (test stacks). Anything not marked `fixture` is dropped. */
+export function buildFixturesExport(
+  fixtures: Sourced,
+  generatedAt = new Date().toISOString(),
+): ContentExport {
+  return assemble(fixtures, undefined, generatedAt, true);
 }

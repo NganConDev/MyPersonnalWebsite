@@ -56,7 +56,7 @@ const detailed: Project[] = [
         diagrams: [
           {
             ...f,
-            file: 'fixtures/assets/architecture.svg',
+            file: 'fixtures/assets/architecture.png',
             alt: {
               en: 'Diagram: browser to web server, web server to API, API to database.',
               vi: 'Sơ đồ: trình duyệt đến máy chủ web, máy chủ web đến API, API đến cơ sở dữ liệu.',

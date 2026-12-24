@@ -39,3 +39,12 @@ Asset: `root` is `content` (relative to `apps/web/src/content/`) or `local` (rel
 kind or `resume`, `approved` is the media's own approval (résumés also need `metadataReviewed`),
 `usedBy` lists the `importKey`s that reference it. The export lists files; it does not copy them.
 Résumé `item.file` is relative to `src/content/`, as in 003.
+
+## `--fixtures` (test stacks only)
+
+`pnpm --filter web content:export --fixtures [--out <path>]` writes the same format (default
+`.local/005/fixtures.json`) from the `fixtures` set **alone**: published and local content are not
+read, and anything not marked `fixture: true` is dropped. Entries have `source: "fixtures"` and
+`approved: true` (verified and dated), so the test stack publishes them. The fixture diagram is a PNG
+(`fixtures/assets/architecture.png`): the API refuses SVG. A release image has no fixtures and the
+command exits 1.

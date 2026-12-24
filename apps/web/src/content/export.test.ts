@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildExport } from './export.ts';
+import { buildExport, buildFixturesExport } from './export.ts';
 import { fixtures } from './fixtures/index.ts';
 import { emptySet, type ContentSet } from './model.ts';
 
@@ -82,4 +82,36 @@ test('assets list paths relative to their root with who uses them', () => {
       usedBy: ['projects:alpha'],
     },
   ]);
+});
+
+test('the fixtures export holds only fixtures, with their assets, approved as the test stack shows them', () => {
+  const out = buildFixturesExport(fixtures, 't');
+  const all = Object.values(out.types).flat();
+  assert.ok(all.length > 0);
+  for (const e of all) {
+    assert.equal(e.source, 'fixtures');
+    assert.equal((e.item as { fixture?: boolean }).fixture, true);
+    assert.equal(e.approved, true);
+  }
+  assert.ok(out.types.projects.some((p) => p.importKey === 'projects:sample-platform'));
+  // The diagram is a raster the API accepts, and it is listed with the other files.
+  const files = out.assets.map((a) => a.file);
+  assert.ok(files.includes('fixtures/assets/architecture.png'));
+  assert.ok(!out.assets.some((a) => a.format === 'svg'));
+  // Real content passed in alongside is ignored: only fixtures count.
+  const mixed = buildFixturesExport(
+    { ...owner(), projects: [...owner().projects, ...fixtures.projects] },
+    't',
+  );
+  assert.ok(!mixed.types.projects.some((p) => p.importKey === 'projects:alpha'));
+  assert.equal(mixed.types.education.length, 0);
+});
+
+test('the normal export is unchanged by the fixtures mode: still no fixtures', () => {
+  const out = buildExport(owner(), { projects: [fixtures.projects[0]!] }, 't');
+  assert.deepEqual(
+    out.types.projects.map((p) => p.importKey),
+    ['projects:alpha'],
+  );
+  assert.ok(out.assets.every((a) => !a.file.startsWith('fixtures/')));
 });

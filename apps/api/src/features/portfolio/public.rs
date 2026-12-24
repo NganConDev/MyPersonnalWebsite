@@ -605,6 +605,12 @@ fn skill_map(rows: Vec<SkillRefRow>) -> HashMap<Uuid, Vec<PublicSkill>> {
     map
 }
 
+/// The "sample content" flag the API reports: the profile was fixture-imported, and the API is
+/// not running as production (a test database restored into production is never labelled).
+pub(crate) fn public_sample(is_sample: bool, env: crate::config::AppEnv) -> bool {
+    is_sample && env != crate::config::AppEnv::Production
+}
+
 /// The portfolio in one locale from `rows`; `media` holds the objects to show (already pointed
 /// at the right route), anything missing from it is left out.
 pub(crate) fn build_portfolio(
@@ -928,9 +934,8 @@ async fn portfolio(
     let rows = public_rows(&state).await?;
     let media = public_media(&state, &rows.media_ids(), l).await?;
     let mut out = build_portfolio(rows, l, &media, Urls::Public);
-    // Defence in depth: a test database restored into production must not be labelled (and
-    // production runs with secure cookies, see `identity::Settings::from_config`).
-    out.sample &= !state.identity.secure_cookies;
+    // Defence in depth: a test database restored into production must not be labelled.
+    out.sample = public_sample(out.sample, state.app_env);
     Ok(Json(out))
 }
 
@@ -1304,5 +1309,21 @@ mod tests {
         assert_eq!(texts(Some(&arr), Locale::En), vec!["a"]);
         let ids = json!(["not-a-uuid", "00000000-0000-0000-0000-000000000001", 5]);
         assert_eq!(media_ids(Some(&ids)).len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod sample_tests {
+    use super::public_sample;
+    use crate::config::AppEnv::{Development, Production, Test};
+
+    #[test]
+    fn sample_is_never_reported_in_production() {
+        assert!(!public_sample(true, Production));
+        assert!(!public_sample(false, Production));
+        for env in [Test, Development] {
+            assert!(public_sample(true, env));
+            assert!(!public_sample(false, env));
+        }
     }
 }

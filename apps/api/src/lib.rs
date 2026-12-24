@@ -38,6 +38,8 @@ pub struct AppState {
     /// Publishers of every content module (Feature 005 R3): titles for `usedBy`, audit and the
     /// overview, so lower modules (media) never import content modules.
     pub registry: Arc<features::publishing::registry::Registry>,
+    /// The environment the API runs in (main: from config). Tests default to development.
+    pub app_env: config::AppEnv,
 }
 
 impl AppState {
@@ -48,7 +50,14 @@ impl AppState {
             identity: Arc::new(identity),
             media: Arc::new(features::media::Media::on_disk(config::DEFAULT_MEDIA_ROOT)),
             registry: Arc::new(features::portfolio::registry()),
+            app_env: config::AppEnv::Development,
         }
+    }
+
+    /// The environment from configuration (main only).
+    pub fn with_app_env(mut self, app_env: config::AppEnv) -> Self {
+        self.app_env = app_env;
+        self
     }
 
     /// The publishing registry (main and tests: every content module's publishers).

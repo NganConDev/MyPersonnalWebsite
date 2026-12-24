@@ -87,7 +87,8 @@ async fn serve() -> ExitCode {
             pool.clone(),
             api::features::identity::Settings::from_config(&config),
         )
-        .with_media(media),
+        .with_media(media)
+        .with_app_env(config.app_env),
     );
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 

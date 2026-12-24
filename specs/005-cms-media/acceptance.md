@@ -277,6 +277,46 @@ No public path changed since 448c1a8, so this result also stands for 94d32e0.
 | Tools | Lighthouse 13.9.1, Chrome 159, Node 24.24.0 |
 | Content | fixture reseed: 10 projects, 4 media, 2 experience entries |
 
+## T034 — Portfolio editor workflow (e2e)
+
+**Result: pass.** `workspace-portfolio.spec.ts` passed 9/9 on 94d32e0 and **12/12 on web dcb6473**
+(the final build).
+
+```sh
+cd e2e && E2E_OWNER_RESET=1 E2E_SEED_FIXTURES=1 E2E_BASE_URL=http://localhost:8082 \
+  COMPOSE_PROJECT_NAME=personal004t PW_CHANNEL=chrome pnpm exec playwright test workspace-portfolio.spec.ts
+```
+
+**Covered:**
+
+- a bilingual draft;
+- a refused publish with its problem list;
+- the draft preview;
+- publishing to the public site;
+- the two-tab conflict;
+- slug redirects;
+- the unsaved-changes guard;
+- scheduled publishing;
+- setting a published item private, which removes it from the site within 60 s (FR-005).
+
+**On 94d32e0 (9/9):** this was the run after the visibility fix (9cab5a8, 9fee9bc). Before that
+fix the visibility change was sent as POST against a PUT route (405) and failed silently. The
+private test asserts the exact visible hint, "Published but private: this item is not on the
+website." (d29d7fb).
+
+**Added for T042 (12/12 on dcb6473):**
+
+- **C9, at 320 and 1280 (1a86928):** after a refused publish, the "Publishing refused" summary
+  is visible and focused. Below 64rem the panel is opened first.
+- **The sticky action bar at 320 (05ea728):** on a long editor scrolled to mid-form, the bar is
+  fully in view, its bottom edge is within 1 px of the viewport bottom, and Save is clickable.
+
+**Caveat on C9:** these two tests were written after the defect was found, and they were never
+run against a build that has the defect (33df4bd). The defect itself was shown with a host
+probe: at 320, after a refused publish, `details.adm-panel-details` was closed, `.adm-summary`
+was not visible, and nothing had focus. At 1280 the summary was open and focused. The tests have
+only been seen passing, on the fixed builds (12af41b, then dcb6473).
+
 ## T041 — Accessibility (axe, WCAG 2.2 AA) on the content pages
 
 **Result: pass.** 8 passed (8.9 min).

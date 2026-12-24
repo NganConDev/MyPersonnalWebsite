@@ -96,13 +96,99 @@ pub struct Publisher {
 #[derive(Clone, Default)]
 pub struct Registry {
     publishers: Vec<Publisher>,
+    /// Profile and contact (`id = 1`): validated like the others, never scheduled, so kept out of
+    /// [`Registry::publishers`], which the scheduler walks.
+    singletons: Vec<Publisher>,
 }
 
 impl Registry {
     pub fn new(publishers: impl IntoIterator<Item = Publisher>) -> Self {
         Self {
             publishers: publishers.into_iter().collect(),
+            singletons: Vec::new(),
         }
+    }
+
+    pub fn with_singletons(mut self, singletons: impl IntoIterator<Item = Publisher>) -> Self {
+        self.singletons = singletons.into_iter().collect();
+        self
+    }
+
+    fn any(&self, kind: ContentKind) -> Option<&Publisher> {
+        self.get(kind)
+            .or_else(|| self.singletons.iter().find(|p| p.kind == kind))
+    }
+
+    /// Security review N1 (FR-006): the publish problems of a row that is live (`published` or
+    /// `scheduled`); empty for any other state. Saves of live rows call this inside their
+    /// transaction, after the write, and refuse when it is not empty, so an edit can never put
+    /// on the site what publishing would have refused.
+    pub async fn live_problems(
+        &self,
+        conn: &mut PgConnection,
+        kind: ContentKind,
+        id: Uuid,
+    ) -> Result<Vec<FieldProblem>, sqlx::Error> {
+        let Some(p) = self.any(kind) else {
+            return Ok(Vec::new());
+        };
+        // Table names are code constants from the registry, never request input.
+        let state: Option<String> = if kind.is_singleton() {
+            let sql = format!("SELECT state::text FROM {} WHERE id = 1", p.table);
+            sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                .fetch_optional(&mut *conn)
+                .await?
+        } else {
+            let sql = format!("SELECT state::text FROM {} WHERE id = $1", p.table);
+            sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                .bind(id)
+                .fetch_optional(&mut *conn)
+                .await?
+        };
+        if !matches!(state.as_deref(), Some("published" | "scheduled")) {
+            return Ok(Vec::new());
+        }
+        (p.validate)(conn, id).await
+    }
+
+    /// N1 for media metadata: the problems a medium's current metadata causes in the live items
+    /// that use it (only the problems on the fields where they use it), each field prefixed
+    /// `<kind>[<id>].`, as publish prefixes `media[<id>].`.
+    pub async fn live_users_problems(
+        &self,
+        conn: &mut PgConnection,
+        media_id: Uuid,
+    ) -> Result<Vec<FieldProblem>, sqlx::Error> {
+        let uses: Vec<(String, Uuid, String)> = sqlx::query_as(
+            "SELECT owner_kind, owner_id, field FROM media_usages WHERE media_id = $1
+             ORDER BY owner_kind, owner_id, field",
+        )
+        .bind(media_id)
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut out = Vec::new();
+        let mut done: Vec<(String, Uuid)> = Vec::new();
+        for (owner_kind, owner_id, _) in &uses {
+            if done.contains(&(owner_kind.clone(), *owner_id)) {
+                continue;
+            }
+            done.push((owner_kind.clone(), *owner_id));
+            let Some(kind) = ContentKind::parse(owner_kind) else {
+                continue;
+            };
+            let fields: Vec<&str> = uses
+                .iter()
+                .filter(|(k, i, _)| k == owner_kind && i == owner_id)
+                .map(|(_, _, f)| f.as_str())
+                .collect();
+            for mut p in self.live_problems(conn, kind, *owner_id).await? {
+                if fields.contains(&p.field.as_str()) {
+                    p.field = format!("{owner_kind}[{owner_id}].{}", p.field);
+                    out.push(p);
+                }
+            }
+        }
+        Ok(out)
     }
 
     pub fn publishers(&self) -> &[Publisher] {

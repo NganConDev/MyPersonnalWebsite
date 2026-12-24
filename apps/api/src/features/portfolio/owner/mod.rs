@@ -413,6 +413,27 @@ pub(crate) async fn commit(tx: sqlx::Transaction<'static, sqlx::Postgres>) -> Re
     tx.commit().await.map_err(write_error("commit"))
 }
 
+/// Security review N1 (FR-006): after a save, a live (published or scheduled) row must still pass
+/// publish validation; otherwise the save is refused with the publish refusal (`422
+/// publish-invalid`, the same `problems`) and the transaction rolls back.
+pub(crate) async fn refuse_if_live_invalid(
+    state: &AppState,
+    conn: &mut PgConnection,
+    kind: ContentKind,
+    id: Uuid,
+) -> Result<(), ApiError> {
+    let problems = state
+        .registry
+        .live_problems(conn, kind, id)
+        .await
+        .map_err(internal("live validation"))?;
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(ApiError::PublishInvalid { problems })
+    }
+}
+
 pub(crate) async fn create_item<I: Editable, O: DeserializeOwned>(
     state: &AppState,
     spec: &Spec,
@@ -443,6 +464,7 @@ pub(crate) async fn update_item<I: Editable, O: DeserializeOwned>(
         .ok_or(ApiError::NotFound)?;
     update(&mut tx, spec, id, input.version(), row).await?;
     input.after_save(&mut tx, id, Some(&old)).await?;
+    refuse_if_live_invalid(state, &mut tx, spec.kind, id).await?;
     let out = read_one(&mut tx, spec, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -668,7 +690,7 @@ macro_rules! crud {
                     (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
                     (status = 404, description = "No such item", body = Problem, content_type = "application/problem+json"),
                     (status = 409, description = "Changed elsewhere (`currentVersion`) or a removed child is in use", body = Problem, content_type = "application/problem+json"),
-                    (status = 422, description = "Field problems (`invalid-input`, e.g. slug taken)", body = Problem, content_type = "application/problem+json"),
+                    (status = 422, description = "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks", body = Problem, content_type = "application/problem+json"),
                     (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
                 ))]
             pub async fn put(

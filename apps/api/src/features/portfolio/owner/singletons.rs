@@ -13,7 +13,8 @@ use utoipa_axum::routes;
 use uuid::Uuid;
 
 use super::{
-    Editable, Meta, Owner, begin, commit, decode, internal, row_of, select_sql, write_error,
+    Editable, Meta, Owner, begin, commit, decode, internal, refuse_if_live_invalid, row_of,
+    select_sql, write_error,
 };
 use crate::AppState;
 use crate::core::error::{ApiError, Problem, ensure_version_matched};
@@ -28,6 +29,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 }
 
 pub(crate) struct Singleton {
+    pub kind: ContentKind,
     pub table: &'static str,
     pub select: &'static str,
     pub columns: &'static str,
@@ -94,6 +96,7 @@ async fn save<I: Editable, O: DeserializeOwned>(
     input
         .after_save(&mut tx, SINGLETON_OWNER, old.as_ref())
         .await?;
+    refuse_if_live_invalid(state, &mut tx, s.kind, SINGLETON_OWNER).await?;
     let out = read(&mut tx, s).await?;
     commit(tx).await?;
     Ok(out)
@@ -200,6 +203,7 @@ fn empty() -> Value {
 }
 
 pub(crate) const PROFILE: Singleton = Singleton {
+    kind: ContentKind::Profile,
     table: "profile",
     select: select_sql!(
         "t.name_en, t.name_vi, t.role_en, t.role_vi, t.positioning_en, t.positioning_vi, \
@@ -234,6 +238,7 @@ async fn get_profile(State(state): State<AppState>, _s: Owner) -> Result<Json<Pr
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     ))]
 async fn put_profile(
@@ -282,6 +287,7 @@ pub struct Contact {
 }
 
 pub(crate) const CONTACT: Singleton = Singleton {
+    kind: ContentKind::ContactChannel,
     table: "contact_channel",
     select: select_sql!("t.address, t.response_time_en, t.response_time_vi, t.omitted_locales"),
     columns: "address, response_time_en, response_time_vi, omitted_locales",
@@ -309,6 +315,7 @@ async fn get_contact(State(state): State<AppState>, _s: Owner) -> Result<Json<Co
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     ))]
 async fn put_contact(

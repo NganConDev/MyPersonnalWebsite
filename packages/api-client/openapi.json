@@ -1099,6 +1099,16 @@
               }
             }
           },
+          "422": {
+            "description": "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -1485,7 +1495,7 @@
             }
           },
           "422": {
-            "description": "Field problems (`invalid-input`, e.g. slug taken)",
+            "description": "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1959,7 +1969,7 @@
             }
           },
           "422": {
-            "description": "Field problems (`invalid-input`, e.g. slug taken)",
+            "description": "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2422,6 +2432,16 @@
           },
           "409": {
             "description": "Changed elsewhere (`currentVersion`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The asset is published or scheduled and the edit would fail its publish checks, or would break a live item that uses it (fields `<kind>[<id>].…`) (`publish-invalid`, `problems` as for publish)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2926,6 +2946,16 @@
               }
             }
           },
+          "422": {
+            "description": "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -3382,7 +3412,7 @@
             }
           },
           "422": {
-            "description": "Field problems (`invalid-input`, e.g. slug taken)",
+            "description": "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3710,6 +3740,16 @@
           },
           "409": {
             "description": "Changed elsewhere (`currentVersion`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4386,7 +4426,7 @@
             }
           },
           "422": {
-            "description": "Field problems (`invalid-input`, e.g. slug taken)",
+            "description": "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4860,7 +4900,7 @@
             }
           },
           "422": {
-            "description": "Field problems (`invalid-input`, e.g. slug taken)",
+            "description": "Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks",
             "content": {
               "application/problem+json": {
                 "schema": {

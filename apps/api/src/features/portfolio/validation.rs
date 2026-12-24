@@ -340,6 +340,32 @@ macro_rules! boxed {
     }};
 }
 
+fn profile_row(conn: &mut PgConnection, _id: Uuid) -> BoxFuture<'_, Problems> {
+    Box::pin(profile(conn))
+}
+
+fn contact_row(conn: &mut PgConnection, _id: Uuid) -> BoxFuture<'_, Problems> {
+    Box::pin(contact(conn))
+}
+
+/// Profile and contact (`id = 1`), for live-save validation (security review N1).
+pub fn singletons() -> Vec<Publisher> {
+    vec![
+        Publisher {
+            kind: ContentKind::Profile,
+            table: "profile",
+            title_sql: "'Profile'",
+            validate: profile_row,
+        },
+        Publisher {
+            kind: ContentKind::ContactChannel,
+            table: "contact_channel",
+            title_sql: "'Contact'",
+            validate: contact_row,
+        },
+    ]
+}
+
 /// Every schedulable portfolio and media table (singletons are never scheduled).
 pub fn publishers() -> Vec<Publisher> {
     vec![

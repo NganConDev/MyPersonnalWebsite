@@ -10,4 +10,5 @@ pub mod validation;
 /// The publishing registry of every portfolio and media table (R3).
 pub fn registry() -> crate::features::publishing::registry::Registry {
     crate::features::publishing::registry::Registry::new(validation::publishers())
+        .with_singletons(validation::singletons())
 }

@@ -88,6 +88,7 @@ async fn list_resumes(
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "Unknown locale", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish)", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     ))]
 async fn put_resume(
@@ -152,6 +153,7 @@ async fn put_resume(
         &[(input.media_id, "media".into())],
     )
     .await?;
+    super::refuse_if_live_invalid(&state, &mut tx, ContentKind::Resume, id).await?;
     let out = read_one(&mut tx, &RESUME, id)
         .await?
         .ok_or(ApiError::NotFound)?;

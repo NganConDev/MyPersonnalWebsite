@@ -2899,6 +2899,15 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       /** @description Error */
       default: {
         headers: {
@@ -3222,7 +3231,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3623,7 +3632,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3999,6 +4008,15 @@ export interface operations {
       };
       /** @description Changed elsewhere (`currentVersion`) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The asset is published or scheduled and the edit would fail its publish checks, or would break a live item that uses it (fields `<kind>[<id>].…`) (`publish-invalid`, `problems` as for publish) */
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -4422,6 +4440,15 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       /** @description Error */
       default: {
         headers: {
@@ -4804,7 +4831,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5077,6 +5104,15 @@ export interface operations {
       };
       /** @description Changed elsewhere (`currentVersion`) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -5629,7 +5665,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
       422: {
         headers: {
           [name: string]: unknown;
@@ -6030,7 +6066,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
       422: {
         headers: {
           [name: string]: unknown;

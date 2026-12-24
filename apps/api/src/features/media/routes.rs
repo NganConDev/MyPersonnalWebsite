@@ -895,6 +895,7 @@ async fn get_media(
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such asset", body = Problem, content_type = "application/problem+json"),
         (status = 409, description = "Changed elsewhere (`currentVersion`)", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The asset is published or scheduled and the edit would fail its publish checks, or would break a live item that uses it (fields `<kind>[<id>].…`) (`publish-invalid`, `problems` as for publish)", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -941,6 +942,24 @@ async fn update_media(
         None
     };
     ensure_version_matched(n, current)?;
+    // Security review N1 (FR-006): a live medium must still pass its own publish checks, and the
+    // live items that use it must too (alt text on the fields where they use it); otherwise the
+    // edit is refused with the publish refusal and rolled back.
+    let mut problems = state
+        .registry
+        .live_problems(&mut tx, ContentKind::Media, id)
+        .await
+        .map_err(internal("live validation"))?;
+    problems.extend(
+        state
+            .registry
+            .live_users_problems(&mut tx, id)
+            .await
+            .map_err(internal("live users validation"))?,
+    );
+    if !problems.is_empty() {
+        return Err(ApiError::PublishInvalid { problems });
+    }
     let row = fetch(&mut tx, id).await?.ok_or(ApiError::NotFound)?;
     tx.commit().await.map_err(internal("commit"))?;
     Ok(axum::Json(row.into_owner()))

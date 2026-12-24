@@ -14,9 +14,10 @@ use super::{
     Editable, Meta, Month, Spec, crud, internal, month_sql, row_of, select_sql, write_error,
 };
 use crate::AppState;
-use crate::core::error::ApiError;
+use crate::core::error::{ApiError, FieldProblem};
 use crate::features::portfolio::usage;
 use crate::features::publishing::registry::{BoxFuture, ContentKind};
+use crate::features::publishing::validate::is_https_url;
 
 pub fn router() -> OpenApiRouter<AppState> {
     projects::router()
@@ -126,6 +127,27 @@ impl CaseStudy {
                 .any(|r| long(&r.evidence_url) || long(&r.evidence_note))
         {
             return Err(ApiError::BadRequest);
+        }
+        // Security review N1: an evidence link is https on every save, whatever the state (link
+        // columns have a CHECK; this one lives in JSONB).
+        let problems: Vec<FieldProblem> = self
+            .results
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| {
+                r.evidence_url
+                    .as_deref()
+                    .is_some_and(|u| !u.trim().is_empty() && !is_https_url(u))
+            })
+            .map(|(i, _)| FieldProblem {
+                field: format!("caseStudy.results[{i}].evidenceUrl"),
+                locale: None,
+                code: "url-not-https",
+                message: "Use an https:// link.".into(),
+            })
+            .collect();
+        if !problems.is_empty() {
+            return Err(ApiError::InvalidInput { problems });
         }
         Ok(())
     }

@@ -742,13 +742,24 @@ async fn the_evidence_note_publishes_and_never_leaves_the_workspace(admin: PgPoo
         .unwrap();
     assert!(stored.contains("\"evidence_note\""), "{stored}");
 
-    // Neither a note nor a link: not publishable; an http link is refused even with a note.
+    // An http link is refused on save even with a note (security review N1).
+    let mut http = p.clone();
+    http["version"] = json!(1);
+    http["caseStudy"]["results"] = json!([
+        {"text": {"en": "Cheaper", "vi": "Rẻ hơn"}, "evidenceNote": NOTE,
+         "evidenceUrl": "http://example.com/proof"}
+    ]);
+    let r = o
+        .call("PUT", &format!("/owner/projects/{id}"), Some(http))
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["problems"][0]["code"], "url-not-https");
+    // Neither a note nor a link: saves as a draft, but is not publishable.
     let mut bad = p.clone();
     bad["version"] = json!(1);
     bad["caseStudy"]["results"] = json!([
         {"text": {"en": "Faster", "vi": "Nhanh hơn"}},
-        {"text": {"en": "Cheaper", "vi": "Rẻ hơn"}, "evidenceNote": NOTE,
-         "evidenceUrl": "http://example.com/proof"}
+        {"text": {"en": "Cheaper", "vi": "Rẻ hơn"}, "evidenceNote": NOTE}
     ]);
     o.ok("PUT", &format!("/owner/projects/{id}"), Some(bad))
         .await;
@@ -773,16 +784,10 @@ async fn the_evidence_note_publishes_and_never_leaves_the_workspace(admin: PgPoo
         .collect();
     assert_eq!(
         problems,
-        [
-            (
-                "caseStudy.results[0].evidenceUrl".into(),
-                "evidence-required".into()
-            ),
-            (
-                "caseStudy.results[1].evidenceUrl".into(),
-                "url-not-https".into()
-            ),
-        ]
+        [(
+            "caseStudy.results[0].evidenceUrl".into(),
+            "evidence-required".into()
+        )]
     );
 
     p["version"] = json!(2);
@@ -937,4 +942,193 @@ async fn item_skills_follow_group_then_skill_position(admin: PgPool) {
         let v = o.ok("GET", &path, None).await;
         assert_eq!(names(&v["skills"]), want, "{path}");
     }
+}
+
+fn problems_of(r: &Value) -> Vec<(String, Option<String>, String)> {
+    r["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["field"].as_str().unwrap().to_owned(),
+                p["locale"].as_str().map(str::to_owned),
+                p["code"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+fn problem(field: &str, locale: Option<&str>, code: &str) -> (String, Option<String>, String) {
+    (field.into(), locale.map(Into::into), code.into())
+}
+
+/// Security review N1 (FR-006): a save of a published or scheduled item must still pass the
+/// publish checks, or it is refused like a publish (`422 publish-invalid`) and nothing changes.
+/// Drafts save freely; an evidence link must be https whatever the state.
+#[sqlx::test(migrations = false)]
+async fn live_items_keep_passing_the_publish_checks_on_save(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let shot = o.media("image").await;
+    let mut ids = Vec::new();
+    for slug in ["live", "planned", "draft"] {
+        let p = o
+            .ok(
+                "POST",
+                "/owner/projects",
+                Some(project(0, slug, None, Some(shot))),
+            )
+            .await;
+        ids.push(p["id"].as_str().unwrap().to_owned());
+    }
+    let (live, planned, draft) = (&ids[0], &ids[1], &ids[2]);
+    o.ok(
+        "POST",
+        &format!("/owner/projects/{live}/publish"),
+        Some(json!({"version": 1, "visibility": "public"})),
+    )
+    .await;
+    let at = (time::OffsetDateTime::now_utc() + time::Duration::hours(2))
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    o.ok(
+        "POST",
+        &format!("/owner/projects/{planned}/schedule"),
+        Some(json!({"version": 1, "at": at})),
+    )
+    .await;
+
+    // No Vietnamese title, and a result with no evidence at all.
+    let broken = |version: i64, slug: &str| {
+        let mut b = project(0, slug, None, Some(shot));
+        b["version"] = json!(version);
+        b["titleVi"] = Value::Null;
+        b["caseStudy"]["results"] = json!([{"text": {"en": "Faster", "vi": "Nhanh hơn"}}]);
+        b
+    };
+    for (id, slug) in [(live, "live"), (planned, "planned")] {
+        let before = o.ok("GET", &format!("/owner/projects/{id}"), None).await;
+        let version = before["version"].as_i64().unwrap();
+        let r = o
+            .call(
+                "PUT",
+                &format!("/owner/projects/{id}"),
+                Some(broken(version, slug)),
+            )
+            .await;
+        assert_eq!(
+            r.status,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{slug}: {}",
+            r.text
+        );
+        let body = r.json();
+        assert_eq!(body["type"], "about:blank#publish-invalid", "{slug}");
+        assert_eq!(
+            problems_of(&body),
+            [
+                problem("title", Some("vi"), "missing-locale"),
+                problem(
+                    "caseStudy.results[0].evidenceUrl",
+                    None,
+                    "evidence-required"
+                ),
+            ],
+            "{slug}"
+        );
+        let after = o.ok("GET", &format!("/owner/projects/{id}"), None).await;
+        assert_eq!(after, before, "{slug}: rolled back");
+    }
+    // A draft saves the same body.
+    let r = o
+        .call(
+            "PUT",
+            &format!("/owner/projects/{draft}"),
+            Some(broken(1, "draft")),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    // An evidence link is https on every save, drafts included.
+    let mut http = project(2, "draft", None, Some(shot));
+    http["caseStudy"]["results"][0]["evidenceUrl"] = json!("http://example.com/proof");
+    let r = o
+        .call("PUT", &format!("/owner/projects/{draft}"), Some(http))
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#invalid-input");
+    assert_eq!(
+        problems_of(&r.json()),
+        [problem(
+            "caseStudy.results[0].evidenceUrl",
+            None,
+            "url-not-https"
+        )]
+    );
+
+    // A published image: clearing its Vietnamese alt text breaks the image itself and both live
+    // projects that show it (published and scheduled); the draft that shows it is not reported.
+    let m = o.ok("GET", &format!("/owner/media/{shot}"), None).await;
+    assert_eq!(m["state"], "published", "published with the live project");
+    let edit = json!({"version": m["version"], "altEn": "Alt", "altVi": null, "decorative": false,
+                      "rights": "mine", "omittedLocales": []});
+    let r = o
+        .call("PUT", &format!("/owner/media/{shot}"), Some(edit))
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#publish-invalid");
+    let mut got = problems_of(&r.json());
+    got.sort();
+    let mut want = vec![
+        problem("alt", Some("vi"), "alt-required"),
+        problem(
+            &format!("project[{live}].caseStudy.screenshots[0]"),
+            Some("vi"),
+            "alt-required",
+        ),
+        problem(
+            &format!("project[{planned}].caseStudy.screenshots[0]"),
+            Some("vi"),
+            "alt-required",
+        ),
+    ];
+    want.sort();
+    assert_eq!(got, want);
+    let still = o.ok("GET", &format!("/owner/media/{shot}"), None).await;
+    assert_eq!(still["altVi"], "Chú thích");
+}
+
+/// N1 for the singletons: a published profile keeps passing the publish checks on save.
+#[sqlx::test(migrations = false)]
+async fn a_live_profile_keeps_passing_the_publish_checks_on_save(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let body = |version: i64, name_vi: Option<&str>| {
+        json!({
+            "version": version, "nameEn": "Khanh", "nameVi": name_vi, "roleEn": "Engineer",
+            "roleVi": "Kỹ sư", "positioningEn": "Backend", "positioningVi": "Máy chủ",
+            "bioShortEn": "Hi", "bioShortVi": "Chào", "bioLongEn": ["Long"], "bioLongVi": ["Dài"],
+            "nameConfirmed": true, "omittedLocales": []
+        })
+    };
+    // As a draft, a missing Vietnamese name saves.
+    o.ok("PUT", "/owner/profile", Some(body(0, None))).await;
+    o.ok("PUT", "/owner/profile", Some(body(1, Some("Khánh"))))
+        .await;
+    o.ok(
+        "POST",
+        "/owner/profile/publish",
+        Some(json!({"version": 2, "visibility": "public"})),
+    )
+    .await;
+    let r = o.call("PUT", "/owner/profile", Some(body(3, None))).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#publish-invalid");
+    assert_eq!(
+        problems_of(&r.json()),
+        [problem("name", Some("vi"), "missing-locale")]
+    );
+    let p = o.ok("GET", "/owner/profile", None).await;
+    assert_eq!(
+        (p["nameVi"].as_str(), p["version"].as_i64()),
+        (Some("Khánh"), Some(3))
+    );
 }

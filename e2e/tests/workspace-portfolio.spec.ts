@@ -172,6 +172,30 @@ for (const width of [320, 1280]) {
   });
 }
 
+// The editor action bar is sticky to the viewport end (§5.3); the visual references capture it in
+// place (T042), so its stuck placement is checked here.
+test('at 320 px the action bar stays at the bottom of the screen mid-form', async ({ browser }) => {
+  const page = await signedIn(browser);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`/workspace/portfolio/projects/${draftId}`, { waitUntil: 'networkidle' });
+  const scroll = await page.evaluate(() => {
+    const form = document.querySelector('form#pf-form, main form')!.getBoundingClientRect();
+    const mid = window.scrollY + form.top + form.height / 2 - window.innerHeight / 2;
+    window.scrollTo(0, mid);
+    return { mid, max: document.documentElement.scrollHeight - window.innerHeight };
+  });
+  // Mid-form, well away from the end where the bar would rest in flow anyway.
+  expect(scroll.mid).toBeGreaterThan(900);
+  expect(scroll.max - scroll.mid).toBeGreaterThan(900);
+  const bar = page.locator('.adm-actionbar');
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  const box = (await bar.boundingBox())!;
+  expect(Math.abs(box.y + box.height - 900)).toBeLessThanOrEqual(1);
+  const save = bar.locator('button[name="intent"][value="save"]');
+  await expect(save).toBeVisible();
+  await save.click({ trial: true });
+});
+
 test('preview shows the draft under a "not public" bar', async ({ browser }) => {
   const page = await signedIn(browser);
   await page.goto(`/workspace/portfolio/projects/${projectId}`);

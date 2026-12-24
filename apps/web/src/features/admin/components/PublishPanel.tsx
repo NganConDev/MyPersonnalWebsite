@@ -7,7 +7,7 @@ import { ZonedTime } from '@/features/workspace/components/ZonedTime';
 
 import { type AdminCopy, type Lang, fill } from '../copy';
 import { withoutReserved } from '../upload';
-import { type Lifecycle, type Problem, panelActions } from '../publish';
+import { type Lifecycle, type Problem, panelActions, panelVisibility } from '../publish';
 import { SlugRedirectNote } from './SlugRedirectNote';
 import type { ItemState, Visibility } from '../status';
 import { PanelDetails } from './PanelDetails';
@@ -150,6 +150,7 @@ export function PublishPanel({
           ? t.publishesAt
           : null;
   const prefix = slugPrefix ?? '';
+  const view = panelVisibility(state, visibility, visibilityChoice);
   return (
     <aside className="ws-card adm-panel" aria-labelledby={`${base}-title`}>
       <Heading id={`${base}-title`}>{t.publishTitle}</Heading>
@@ -194,10 +195,8 @@ export function PublishPanel({
             </>
           )}
         </dl>
-        {state === 'published' && visibility === 'private' && (
-          <p className="ws-hint">{t.publishedPrivate}</p>
-        )}
-        {state === 'published' && visibility === 'public' && publicHref && (
+        {view.hint === 'publishedPrivate' && <p className="ws-hint">{t.publishedPrivate}</p>}
+        {view.hint === 'publicLink' && publicHref && (
           <a className="ws-link" href={publicHref} target="_blank" rel="noreferrer">
             {t.publicLink}
             <span className="adm-sr"> ({t.opensNewTab})</span> <Icon name="ExternalLink" />
@@ -218,7 +217,7 @@ export function PublishPanel({
                     name="visibility"
                     form={f}
                     value="private"
-                    defaultChecked={(visibilityChoice ?? visibility) === 'private'}
+                    defaultChecked={view.radios === 'private'}
                   />
                   <span>
                     {t.visPrivate}
@@ -231,7 +230,7 @@ export function PublishPanel({
                     name="visibility"
                     form={f}
                     value="public"
-                    defaultChecked={(visibilityChoice ?? visibility) === 'public'}
+                    defaultChecked={view.radios === 'public'}
                   />
                   <span>
                     {t.visPublic}

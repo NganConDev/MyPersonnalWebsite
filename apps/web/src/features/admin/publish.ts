@@ -1,4 +1,4 @@
-import type { ItemState } from './status.ts';
+import type { ItemState, Visibility } from './status.ts';
 
 export type Lifecycle =
   | 'publish'
@@ -84,4 +84,21 @@ export function problemTarget(p: Problem, exists: (id: string) => boolean, formI
  */
 export function resolveIntent(intent: string, when: string | null): string {
   return intent === 'publish' && when === 'schedule' ? 'schedule' : intent;
+}
+
+/**
+ * What the publish panel shows about visibility. The status badge and the "published but private"
+ * hint always come from the stored (server) value; the radios keep the owner's pending choice.
+ * A refused visibility change must therefore never look as if it had worked.
+ */
+export function panelVisibility(
+  state: ItemState,
+  stored: Visibility,
+  choice?: Visibility,
+): { badge: Visibility; radios: Visibility; hint: 'publishedPrivate' | 'publicLink' | null } {
+  return {
+    badge: stored,
+    radios: choice ?? stored,
+    hint: state !== 'published' ? null : stored === 'private' ? 'publishedPrivate' : 'publicLink',
+  };
 }

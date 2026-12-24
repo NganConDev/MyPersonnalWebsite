@@ -18,6 +18,7 @@ import {
   problemTarget,
   resolveIntent,
   scheduleIsPast,
+  panelVisibility,
   slugRedirects,
 } from './publish.ts';
 import { badgeModel } from './status.ts';
@@ -292,4 +293,14 @@ test('move focus stays on the moved row and flips when the button is now disable
   assert.equal(moveFocusTarget('up', 0, 9), 'down');
   assert.equal(moveFocusTarget('down', 3, 9), 'down');
   assert.equal(moveFocusTarget('down', 8, 9), 'up');
+});
+
+test('a pending "private" choice never changes what the status shows (server stays public)', () => {
+  const v = panelVisibility('published', 'public', 'private');
+  assert.deepEqual(v, { badge: 'public', radios: 'private', hint: 'publicLink' });
+  // The "published but private" hint appears only when the server says private.
+  assert.equal(panelVisibility('published', 'private', 'public').hint, 'publishedPrivate');
+  assert.equal(panelVisibility('draft', 'private', 'private').hint, null);
+  // Without a pending choice (résumé cards) the radios follow the server value.
+  assert.equal(panelVisibility('published', 'public').radios, 'public');
 });

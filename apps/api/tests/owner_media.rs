@@ -426,7 +426,19 @@ async fn replace_keeps_identity_and_changes_the_hash(admin: PgPool) {
     let url = after["publicUrl"].as_str().unwrap();
     assert!(url.ends_with("/original.webp"), "{url}");
     assert_eq!(o.events("media_replaced").await.len(), 1);
-    // The public route serves the new file under the new hash.
+    // The public route serves the new file under the new hash, while a published project shows
+    // it (security review N2: only used files are served).
+    sqlx::query(
+        "INSERT INTO projects (id, slug, title_en, start_month, case_study, state, visibility,
+                               published_at)
+         VALUES (gen_random_uuid(), 'shows-it', 'Atlas', '2024-01-01',
+                 jsonb_build_object('screenshots', jsonb_build_array($1::text)),
+                 'published', 'public', now())",
+    )
+    .bind(&id)
+    .execute(&admin)
+    .await
+    .unwrap();
     let res = send(o.browser.app.clone(), get(url)).await;
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(res.headers()["content-type"], "image/webp");

@@ -81,6 +81,39 @@ impl World {
         (id, sha8(&ing.sha256))
     }
 
+    /// A published + public item that uses `id` (security review N2: only used files are
+    /// served): a project showing an image, or a résumé of a PDF. Returns the item's table and id.
+    async fn use_publicly(&self, admin: &PgPool, id: Uuid, image: bool) -> (&'static str, Uuid) {
+        let item = Uuid::new_v4();
+        if image {
+            sqlx::query(
+                r#"INSERT INTO projects (id, slug, title_en, start_month, case_study, state,
+                     visibility, published_at)
+                   VALUES ($1, $2, 'Atlas', '2024-01-01', jsonb_build_object('screenshots',
+                           jsonb_build_array($3::text)), 'published', 'public', now())"#,
+            )
+            .bind(item)
+            .bind(format!("p-{}", &item.simple().to_string()[..12]))
+            .bind(id.to_string())
+            .execute(admin)
+            .await
+            .unwrap();
+            ("projects", item)
+        } else {
+            sqlx::query(
+                r#"INSERT INTO resumes (id, locale, media_id, updated_on, filename, state,
+                     visibility, published_at)
+                   VALUES ($1, 'en', $2, '2026-01-01', 'cv.pdf', 'published', 'public', now())"#,
+            )
+            .bind(item)
+            .bind(id)
+            .execute(admin)
+            .await
+            .unwrap();
+            ("resumes", item)
+        }
+    }
+
     async fn req(&self, method: &str, uri: &str) -> axum::http::Response<Body> {
         let req = Request::builder()
             .method(method)
@@ -117,6 +150,7 @@ async fn public_image_and_variants_are_served_with_r8_headers(admin: PgPool) {
     let w = World::new(&admin).await;
     let ing = fixture("accepted/text-chunk.png");
     let (id, sha) = w.asset(&admin, &ing, "published", "public").await;
+    w.use_publicly(&admin, id, true).await;
 
     let res = w
         .req("GET", &format!("/media/{id}/{sha}/original.png"))
@@ -153,6 +187,7 @@ async fn every_miss_is_the_same_404(admin: PgPool) {
     let w = World::new(&admin).await;
     let ing = fixture("accepted/text-chunk.png");
     let (id, sha) = w.asset(&admin, &ing, "published", "public").await;
+    w.use_publicly(&admin, id, true).await;
     let unknown = w
         .req(
             "GET",
@@ -183,6 +218,7 @@ async fn every_miss_is_the_same_404(admin: PgPool) {
         ("archived", "public"),
     ] {
         let (hid, hsha) = w.asset(&admin, &ing, s, v).await;
+        w.use_publicly(&admin, hid, true).await;
         misses.push(format!("/media/{hid}/{hsha}/original.png"));
         misses.push(format!("/media/{hid}/{hsha}/64.webp"));
     }
@@ -207,6 +243,7 @@ async fn every_miss_is_the_same_404(admin: PgPool) {
 
     // A row whose files are gone is a 404 too, never a 500.
     let (gone, gsha) = w.asset(&admin, &ing, "published", "public").await;
+    w.use_publicly(&admin, gone, true).await;
     std::fs::remove_dir_all(w.root.join("objects").join(gone.to_string())).unwrap();
     let res = w
         .req("GET", &format!("/media/{gone}/{gsha}/original.png"))
@@ -220,21 +257,9 @@ async fn public_pdf_downloads_as_attachment_and_noindex(admin: PgPool) {
     let ing = fixture("accepted/metadata.pdf");
     let (id, sha) = w.asset(&admin, &ing, "published", "public").await;
 
-    // Not a résumé: generic name. The URL segment never becomes the header.
-    let res = w
-        .req("GET", &format!("/files/{id}/{sha}/evil%22.pdf"))
-        .await;
-    assert_eq!(res.status(), StatusCode::OK);
-    let h = res.headers().clone();
-    assert_security_headers(&h, "pdf");
-    assert_eq!(h["content-type"], "application/pdf");
-    assert_eq!(h["x-robots-tag"], "noindex");
-    assert_eq!(h["cache-control"], "public, max-age=31536000, immutable");
-    assert_eq!(
-        h["content-disposition"],
-        "attachment; filename=\"document.pdf\"; filename*=UTF-8''document.pdf"
-    );
-    assert_eq!(body_bytes(res).await, ing.master);
+    // A published PDF no published résumé uses is not served (security review N2).
+    let res = w.req("GET", &format!("/files/{id}/{sha}/cv.pdf")).await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
 
     sqlx::query(
         r#"INSERT INTO resumes (id, locale, media_id, updated_on, filename, state, visibility,
@@ -246,13 +271,21 @@ async fn public_pdf_downloads_as_attachment_and_noindex(admin: PgPool) {
     .execute(&admin)
     .await
     .unwrap();
+    // The URL segment never becomes the header: the résumé's stored name does.
     let res = w
-        .req("GET", &format!("/files/{id}/{sha}/anything.pdf"))
+        .req("GET", &format!("/files/{id}/{sha}/evil%22.pdf"))
         .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let h = res.headers().clone();
+    assert_security_headers(&h, "pdf");
+    assert_eq!(h["content-type"], "application/pdf");
+    assert_eq!(h["x-robots-tag"], "noindex");
+    assert_eq!(h["cache-control"], "public, max-age=31536000, immutable");
     assert_eq!(
-        res.headers()["content-disposition"],
+        h["content-disposition"],
         "attachment; filename=\"H_-s_ NNK.pdf\"; filename*=UTF-8''H%E1%BB%93-s%C6%A1%20NNK.pdf"
     );
+    assert_eq!(body_bytes(res).await, ing.master);
 
     // Misses on /files carry noindex too.
     let (hid, hsha) = w.asset(&admin, &ing, "draft", "private").await;
@@ -276,6 +309,7 @@ async fn public_pdf_view_is_inline_without_sandbox(admin: PgPool) {
     let w = World::new(&admin).await;
     let ing = fixture("accepted/metadata.pdf");
     let (id, sha) = w.asset(&admin, &ing, "published", "public").await;
+    w.use_publicly(&admin, id, false).await;
     let res = w
         .req("GET", &format!("/files/{id}/{sha}/view/cv.pdf"))
         .await;
@@ -328,3 +362,93 @@ async fn body_bytes(res: axum::http::Response<Body>) -> Vec<u8> {
     use http_body_util::BodyExt;
     res.into_body().collect().await.unwrap().to_bytes().to_vec()
 }
+
+/// Security review N2 (FR-005): file serving follows the visibility of the items that use the
+/// file. The asset row stays published throughout; only the users change.
+#[sqlx::test(migrations = false)]
+async fn files_leave_the_site_with_the_items_that_use_them(admin: PgPool) {
+    let w = World::new(&admin).await;
+    let png = fixture("accepted/text-chunk.png");
+    let pdf = fixture("accepted/metadata.pdf");
+    let (img, isha) = w.asset(&admin, &png, "published", "public").await;
+    let (doc, dsha) = w.asset(&admin, &pdf, "published", "public").await;
+    let image_url = format!("/media/{img}/{isha}/original.png");
+    let file_url = format!("/files/{doc}/{dsha}/cv.pdf");
+    let status = |uri: String| {
+        let w = &w;
+        async move { w.req("GET", &uri).await.status() }
+    };
+    let set = |table: &'static str, id: Uuid, state: &'static str| {
+        let admin = admin.clone();
+        async move {
+            let sql = format!("UPDATE {table} SET state = $2::publish_state WHERE id = $1");
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(id)
+                .bind(state)
+                .execute(&admin)
+                .await
+                .unwrap();
+        }
+    };
+
+    // Published but unused: not served.
+    assert_eq!(status(image_url.clone()).await, StatusCode::NOT_FOUND);
+    assert_eq!(status(file_url.clone()).await, StatusCode::NOT_FOUND);
+
+    // A published project shows the image, a published résumé is the PDF: served, immutable.
+    let (pt, project) = w.use_publicly(&admin, img, true).await;
+    let (rt, resume) = w.use_publicly(&admin, doc, false).await;
+    let res = w.req("GET", &image_url).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["cache-control"], IMMUTABLE_HEADER);
+    let res = w.req("GET", &file_url).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["cache-control"], IMMUTABLE_HEADER);
+    let variant = format!("/media/{img}/{isha}/{}.webp", png.variants[0].width);
+    assert_eq!(status(variant.clone()).await, StatusCode::OK);
+
+    // Unpublished: off the site, variants included.
+    set(pt, project, "draft").await;
+    set(rt, resume, "archived").await;
+    for uri in [&image_url, &variant, &file_url] {
+        assert_eq!(status(uri.clone()).await, StatusCode::NOT_FOUND, "{uri}");
+    }
+
+    // A private item does not make it public either.
+    sqlx::query("UPDATE projects SET state = 'published', visibility = 'private' WHERE id = $1")
+        .bind(project)
+        .execute(&admin)
+        .await
+        .unwrap();
+    assert_eq!(status(image_url.clone()).await, StatusCode::NOT_FOUND);
+
+    // The published profile's portrait and an architecture diagram are uses too.
+    sqlx::query(
+        "INSERT INTO profile (id, portrait_id, state, visibility, published_at)
+         VALUES (1, $1, 'published', 'public', now())",
+    )
+    .bind(img)
+    .execute(&admin)
+    .await
+    .unwrap();
+    assert_eq!(status(image_url.clone()).await, StatusCode::OK);
+    sqlx::query("UPDATE profile SET state = 'draft'")
+        .execute(&admin)
+        .await
+        .unwrap();
+    assert_eq!(status(image_url.clone()).await, StatusCode::NOT_FOUND);
+    sqlx::query(
+        "UPDATE projects SET visibility = 'public',
+                case_study = jsonb_build_object('architecture',
+                  jsonb_build_object('diagrams', jsonb_build_array($2::text)))
+         WHERE id = $1",
+    )
+    .bind(project)
+    .bind(img.to_string())
+    .execute(&admin)
+    .await
+    .unwrap();
+    assert_eq!(status(image_url).await, StatusCode::OK);
+}
+
+const IMMUTABLE_HEADER: &str = "public, max-age=31536000, immutable";

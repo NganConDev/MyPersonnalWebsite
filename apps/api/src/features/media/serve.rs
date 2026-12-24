@@ -7,8 +7,10 @@
 //!   (résumé "view"; 003 parity). Its CSP is [`VIEW_CSP`]: no `sandbox`, which breaks Chromium's
 //!   PDF viewer (007 R4), but `frame-ancestors 'none'` so no page can frame it.
 //!
-//! Only the `public_media` and `public_resumes` views are read (R2, checked by
-//! `tests/public_queries_use_views.rs`). The asset is found by `id` alone; the first 8 hex digits
+//! Only `public_*` views are read (R2, checked by `tests/public_queries_use_views.rs`). A file is
+//! served only while a published + public item uses it (security review N2): the published
+//! profile, a published résumé or a published project's case study. The asset is found by `id`
+//! alone; the first 8 hex digits
 //! of its SHA-256 must match, and the file is chosen from a fixed set (stored extension or a
 //! produced variant width). The `{name}` segment never reaches the file system or a header: the
 //! download name is the résumé's stored file name, or `document.pdf`. Anything else — unknown id,
@@ -119,7 +121,18 @@ async fn lookup(state: &AppState, id: &str, hash: &str) -> Result<Option<PublicA
         PublicAsset,
         r#"SELECT kind::text AS "kind!", content_type AS "content_type!",
                   sha256 AS "sha256!", variants AS "variants!"
-           FROM public_media WHERE id = $1"#,
+           FROM public_media m
+           WHERE m.id = $1
+             -- Security review N2 (FR-005): a file is public only while a published + public
+             -- item that uses it is; unpublishing a project, the profile or a résumé takes its
+             -- files off the site even though the asset row stays published.
+             AND (EXISTS (SELECT 1 FROM public_resumes r WHERE r.media_id = m.id)
+                  OR EXISTS (SELECT 1 FROM public_profile p
+                             WHERE m.id IN (p.portrait_id, p.share_image_id))
+                  OR EXISTS (SELECT 1 FROM public_projects p
+                             WHERE p.case_study -> 'screenshots' @> to_jsonb(m.id::text)
+                                OR p.case_study -> 'architecture' -> 'diagrams'
+                                   @> to_jsonb(m.id::text)))"#,
         id
     )
     .fetch_optional(&state.pool)

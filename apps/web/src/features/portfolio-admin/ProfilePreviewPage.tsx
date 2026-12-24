@@ -64,7 +64,7 @@ export async function ProfilePreviewPage({
     <>
       {bar}
       <p className="ws-hint pf-previewnote">{p.pvProfileLinks}</p>
-      <main id="main" lang={lang}>
+      <main className="ws-main" id="main" lang={lang}>
         <HomeBody set={toContentSet(out.portfolio)} locale={lang} />
       </main>
     </>

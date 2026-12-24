@@ -84,7 +84,7 @@ export async function PreviewPage({
   return (
     <>
       {bar}
-      <main id="main" lang={lang}>
+      <main className="ws-main" id="main" lang={lang}>
         <CaseStudyBody
           project={toProject(out.project)}
           locale={lang}

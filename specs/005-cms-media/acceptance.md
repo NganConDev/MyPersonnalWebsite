@@ -345,3 +345,134 @@ button:
   - **PDF test:** puts the PDF on the published English résumé. Its view carries the résumé's
     name (`inline; filename=…; filename*=…`, as in 003 and T039; e6dba75).
 - **Under N6:** no T025 URL uses a non-canonical résumé name. The URLs come from `publicUrl`.
+
+## T042 — Visual references for the content pages and states
+
+**Result: pass.** On web dcb6473 (2c82d68d8194) with api 4d4f2e87ece4: 300 references, and two
+comparison passes of 300/300 with 0 diffs.
+
+**Inventory:** 25 entries in EN/VI, Light/Dark, at 320/768/1280 (design §11). That is 300
+references (`e2e/tests/cms-visual.spec.ts-snapshots/`, e938c59).
+
+- **18 pages, captured full page:** hub, projects, project-editor, project-new, experience and
+  its editor, education and its editor, skills and its editor, profile, contact, resume,
+  preview (project), profile-preview, media, media image detail and media PDF detail.
+- **7 states, captured as named crops** (the union of the listed elements' boxes):
+  - omitted-language: `main h1`, `fieldset.pf-langs`, `.adm-omitted`;
+  - validation-summary: `aside.adm-panel`;
+  - changed-elsewhere: `main h1`, `.adm-conflict`, `fieldset.pf-langs`;
+  - upload-refused: `form:has(input[type=file])`, `.adm-uploads`;
+  - delete-refused: `section#delete`;
+  - picker-dialog: `dialog[open]`;
+  - scheduled: `aside.adm-panel`.
+- **Size:** 26 MB in all. Pages are 23.7 MB; state crops are 2.7 MB (144–504 KB per state, 12
+  files each). Captured as full pages, the states had come to 16.7 MB.
+
+**Environment:**
+
+- the pinned Playwright image `mcr.microsoft.com/playwright@sha256:6e51ecaf…`, with Chromium
+  161.0.8219.4 (r1260), linux/amd64;
+- `APP_ENV=development`, threshold 0, `maxDiffPixels` 0;
+- animations disabled, caret hidden;
+- `time.ws-time` masked.
+
+**Method:**
+
+- A setup pass on the host does the following:
+  - seeds the fixtures;
+  - adds three projects: one with Vietnamese omitted, one draft missing its Vietnamese summary,
+    and one scheduled for 2030-01-01 09:00 UTC;
+  - pins every time to 3 days back, each row on its own second in a stable order (746995e).
+- The container pass only reads. The state actions never write: the refused publish, the
+  conflict (a stale version, answered 409), the refused upload and the picker only opening.
+- Crashes: 6 Chromium launch crashes in generation, 7 in pass 1 and 2 in pass 2. Each was rerun
+  once as a target, and every rerun passed (D-092-4).
+
+**Known limitations, recorded:**
+
+- **The editor action bar is captured in place** (c9ad1bc). A screenshot-only rule in this suite
+  only, `.ds .adm-actionbar { position: static; }`, draws the bar at the end of its form.
+  - **Why:** at 320 the stuck bar wraps to two lines, and its second line sat on a fractional y
+    that moved 1 px between runs. In contact-vi-light-320 the bar's top border (y 796–797) and
+    status line were identical. Only the button row moved, its edges going from 844/887 to
+    845/888, with diffs at y 844–900 on three pages.
+  - **What the references no longer show:** the stuck placement.
+  - **How it is still checked:** a functional test (05ea728). At 320, mid-form, the bar is fully
+    in view, its bottom edge is within 1 px of the viewport bottom, and Save is clickable.
+  - **Rejected alternative:** scrolling to the page end first (3633c78) moved every sticky
+    element, and painted the header over the 320 upload crop. It was reverted.
+- **The time mask covers some controls.** The 004 screenshot CSS shows `time.ws-time` in a fixed
+  13.5rem masked box. Where space is tight, the box covers neighbouring controls, which are not
+  checked visually at these widths:
+  - "New project" on projects at 320;
+  - the preview bar's EN/VI toggle and "Back to editor" at 768 and 1280;
+  - the omit-language checkboxes in the editors at 320.
+
+  The 004 approach was left unchanged.
+- The picker crop masks only times inside the dialog (3633c78). The editor's masks behind the
+  modal painted over it, and the dialog shows no times.
+
+**Product defects found by T042 and fixed before the references:**
+
+- **C9:** below 64rem, a refused publish left its summary inside the collapsed panel, hidden and
+  not focused (12af41b). It is pinned by two tests in `workspace-portfolio.spec.ts` (1a86928):
+  the summary must be visible and focused at 320 and 1280. That file passes 12/12 on dcb6473.
+- **Section nav:** the links had no spacing ("BasicsCase studyLinks"). The same reset also took
+  the gap from the filter rows (6a81e34).
+- **Previews:** the project and profile previews had no content gutter (dcb6473).
+
+**Run of record (T042):**
+
+```sh
+# setup on the host, then the pinned container (Feature 002 README pattern, port forward to caddy)
+cd e2e && E2E_OWNER_RESET=1 CMS_VISUAL_SETUP=1 E2E_BASE_URL=http://localhost:8082 \
+  COMPOSE_PROJECT_NAME=personal004t PW_CHANNEL=chrome pnpm exec playwright test cms-visual
+docker run … -e CMS_VISUAL=1 -e APP_ENV=development playwright-pinned:1.66.1-6e51ecaf \
+  … playwright test cms-visual --update-snapshots=none
+```
+
+| Run | Result |
+| --- | --- |
+| Generation (`missing`) | 294 written, 6 launch crashes; each rerun once: 6 written |
+| Pass 1 (`none`) | 293 passed, 7 launch crashes; each rerun once: 7 passed, 0 diffs |
+| Pass 2 (`none`) | 298 passed, 2 launch crashes; each rerun once: 2 passed, 0 diffs |
+
+### T042, 004 regression: the workspace references after 005
+
+**Result: pass, after an approved rewrite.** All 57 references of `workspace-visual.spec.ts`
+were compared on web dcb6473 before anything was rewritten.
+
+- **16 sign-in references:** unchanged (they have no workspace shell).
+- **40 references differed**, all reviewed region by region (T087 style) and rewritten in the
+  pinned container (79798a7). The rewritten pages are account, sessions, not-found, overview and
+  security, in EN/VI, Light/Dark, at 390/1440.
+  - **Navigation:** the rail's "Content" group and "Settings" heading (T033). At 390 the phone bar
+    is Overview · Portfolio · Media · More, and the header menu button is removed while the bar
+    shows (design C2).
+  - **Security activity:** the content filter ("All activity / Content") above the list, with the
+    filter-row gap from 6a81e34.
+    - The list is unchanged, only moved down: at 1440 it shifts 77 px (76 px for the last row,
+      from a fractional offset), and at 390 it shifts 68 px.
+    - The rows match exactly after the shift. The one exception is the anti-aliased bottom edge
+      of the status pills, whose extents are otherwise identical.
+  - **Overview:** besides the navigation, only the API version cell differs, now masked
+    (0d4743f).
+- **Version mask (0d4743f):**
+  - **What it does:** the value is the running image tag (it read `ui004` in the 004 references
+    and `33df4bd` on the first 005 run), so it would fail every new build. `workspace-visual.css`
+    fixes that one cell at 8rem, right-aligned and nowrap, and masks it.
+  - **What the references therefore lose:** that one cell's real alignment. Nothing else on the
+    page is restyled.
+  - **Maintenance:** the selector is structural (`.ws-grid > section.ws-hc:first-child .ws-kv >
+    div:last-child > dd`). If a future overview change moves that section, the mask must move
+    with it.
+- **Comparison passes after the rewrite:** two passes, each 56/56 with 0 diffs (1 skipped is the
+  setup test). There were 2 launch crashes in pass 1 and 3 in pass 2; each was rerun once and
+  passed (D-092-4).
+
+### T041 recheck on the final build
+
+On web dcb6473: **8 passed** (8.2 min). This covers the filter rows with their new 1rem gap (axe
+target size and spacing), and the section nav. The viewport-cut exception cleared the same two
+nodes as before: the VI Save button on the media detail page with the delete confirm open, at
+320, light and dark (146.5 × 16.8 → 146.5 × 44.0 in view).

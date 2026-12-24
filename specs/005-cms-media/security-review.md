@@ -1,3 +1,301 @@
+# Feature 005 security review: full review (T046)
+
+> **Agent-prepared evidence. This is not a sign-off.** An AI security-review agent (security-005)
+> wrote this section on 2026-12-24 for T046. It reviewed `git diff c4e8d9df..HEAD` on
+> `feat/005-cms-media` (head `ebd7db5`; the last commit only touches an e2e spec). It read the
+> code, ran the unit tests and the read-only audits listed under "Commands run", and sent a few
+> dozen GET and unauthenticated requests to the isolated stack `personal004t`
+> (`http://localhost:8082`). It wrote nothing to any database, ran no `sqlx::test` suite, and did
+> not touch `personal002`. The early review (F1–F14) is kept unchanged below this section; its
+> resolutions are re-checked in "Early findings re-verified".
+
+- **Scope**: every owner route added by 005 (`/api/v1/owner/{media,portfolio,profile,contact,
+  resumes,…}`, transitions, previews); the public routes (`/api/v1/public/*`, `/media/*`,
+  `/files/*`) and the `public_*` views; media ingest, store, serve and sweep; the web relays
+  (`forward-core.ts`, the media upload, replace and delete routes, previews, public pages and the
+  data cache); the `api portfolio import` CLI; migrations `2026122409*`; Compose, Caddy and the
+  Dockerfile; secrets.
+- **Reference**: OWASP ASVS 5.0 L2: V1 (encoding and injection), V2 (validation and business
+  logic), V5 (files), V8 (authorization), V12 (secure communication and serving headers) and V13
+  (configuration).
+- **Confirmed** means shown by reading the code or by running it, with the evidence given.
+  **Plausible** means the failure depends on conditions this review did not reproduce.
+- **Paths**: `api/` is short for `apps/api/src/features/`, `web/` for `apps/web/src/`, and `mig/`
+  for `apps/api/migrations/`.
+
+## Summary (T046)
+
+| Severity | Count | Findings |
+|---|---|---|
+| Critical | 0 | none |
+| High | 0 | none |
+| Medium | 1 | N1 |
+| Low | 3 | N2–N4 |
+| Info | 6 | N5–N10 |
+
+No finding lets anyone without the owner's `full` session read private data or change content.
+
+- **Authorization is complete.** Every owner handler takes `Session<level::Full>`, whose
+  extractor enforces Origin and the CSRF token on unsafe methods. The access-matrix test fails on
+  any OpenAPI route that has no contract level.
+- **Public reads are views only.** Every public read goes through a `security_barrier` view.
+  Live probes found no owner-only fields (`evidence_note`, `original_name`, `import_key`,
+  `attention`) in public JSON.
+- **The web proxy holds.** Probes of the widened percent-escape rule in `forward-core.ts` found
+  no path-traversal or SSRF bypass.
+- **The import is insert-only**, and its intent guards hold.
+
+The one Medium finding is a business-logic gap: an **edit** to an item that is already published
+does not re-run the publish checks (FR-006).
+
+## What passed (T046 evidence)
+
+| Area | Evidence |
+|---|---|
+| Owner authorization (V8) | `openapi.rs:34-46` nests all 005 owner routers under `/owner`. Every handler in `api/media/routes.rs`, `api/portfolio/owner/*.rs` (including the `crud!` macro at `owner/mod.rs:610-723`) and `api/portfolio/preview.rs` takes `Session<level::Full>` (`Owner`) as an extractor before the body. `identity/extract.rs:335-347` rejects unsafe methods without Origin and token (`csrf_rejected` event). `tests/identity_access_matrix.rs:197-208` asserts that every OpenAPI `(method, path)` has a contract level, so a new route cannot be missed. The only routes outside OpenAPI are the three public byte routes in `media/serve.rs:37-42` (`lib.rs:81`). Live: `GET /api/v1/owner/media`, `/owner/projects/{id}/preview` and `/owner/profile/preview` without a session → `401`, `no-store`. `POST /api/v1/owner/media` with a forged Origin and cookie → `401`. |
+| `{type}` segments | `owner/transitions.rs:43-62` maps segments to `(kind, table)` through fixed `match` arms; unknown → `404`. Table and column names in dynamic SQL are code constants (`Spec`), and values are always binds. |
+| Mass assignment | Writable column lists (`owner/items.rs:85,252,334`, `projects.rs:413`, `resumes.rs:59`, `singletons.rs:210,287`, `skills.rs:152`) exclude `state`, `visibility`, `published_at`, `version`, `import_key` and `attention`. Inputs are `deny_unknown_fields`. |
+| SQL injection (V1) | Media search escapes `% _ \` and binds the pattern (`media/routes.rs` `like_pattern`, `ILIKE … ESCAPE '\'`). The cursor is parsed strictly. No request value is formatted into SQL. |
+| Public = views (R2, FR-002) | `public.rs` and `media/serve.rs` read only `public_*` views (grep of every `FROM`/`JOIN`). `tests/public_queries_use_views.rs` now lists `slug_history` as forbidden (F4 exemption removed). `mig/…090600` strips `results[].evidence_note` inside `public_projects`. Live: `/public/portfolio?locale=en` and all four `/public/projects/{slug}?locale=en|vi` bodies contain no `evidence_note`/`evidenceNote`, `original_name`/`originalName`, `import_key` or `attention`. The sitemap, JSON-LD and résumé page are built from these public reads (`web/app/sitemap.ts`, `seo/server.tsx`, `features/portfolio/api.ts`). |
+| FR-007 on public output | Case-study media are filtered through `public_media` (`public.rs` `case_studies`/`public_media`). Profile media ids are nulled by the view (F14). Links appear only when `verified`, through a public parent. The public `evidence_url` is kept only if it starts with `https://` (`public.rs:1070-1074`), and the web filters again (`portfolio/result-evidence.ts`). |
+| Old-slug 308 (FR-009) | `public.rs:1114-1134` reads `public_slug_redirects`. The `Location` is `/api/v1/public/projects/{slug}` with the slug from the database (CHECK `^[a-z0-9]+(-[a-z0-9]+)*$`, `mig/…090300:231-232`) and a locale from a two-value enum, so it is relative and cannot be an open redirect. The web parses it again with the same slug regex (`portfolio/source.ts` `slugFromLocation`). |
+| Locale params | `LocaleQuery::locale` accepts only `en`/`vi` (live: `locale=fr` → `400`). Owner `PUT /resumes/{locale}` → `404` for anything else. |
+| Previews | Owner-only (`Owner` extractor). Base-table reads are deliberate and documented (`preview.rs:10-17`). The `/api/v1/owner` layer forces `no-store` (`identity/routes.rs:41-56`), and previews also send `X-Robots-Tag: noindex`. The web loads them through `forward()` with `cache: 'no-store'` (`forward-core.ts`). Public reads use the data cache (`portfolio/api.ts`, tag `portfolio`), and no owner or preview read uses `next: { revalidate, tags }`, so no preview data can land in the public cache. React `cache()` is per request. |
+| Web proxy (`forward-core.ts:43-56`) | The path part allows only `[A-Za-z0-9/_-]`. Percent-escapes are allowed only after `?`, and never `%2F`, `%5C` or `%00`. `..` and `//` are refused. The URL is `new URL('/api/v1'+path, internalBase)` with a leading `/`, so the host cannot change. Probe (Node 24): refused `?q=%2e%2e%2f`, `?q=%2F`, `%2F..` in the path, `/owner/../auth`, `#`, `?@evil.example`, `//evil.example/x` and `?q=%5c`; forwarded `?q=%252F`, `?q=%40evil` and `?a=%3F%23` unchanged to `http://api:8080/api/v1/owner/…` (query data only). |
+| XSS (V1) | No Markdown or HTML rendering of content. The only `dangerouslySetInnerHTML` is JSON-LD, with `<` escaped (`seo/server.tsx`). Link `href`s come from `https://`-only CHECKs (`mig/…090300:93,276`). The contact address is CHECKed as `local@domain` (`:67`) before `mailto:`. The media picker `return` is validated on input with `safeReturnPath` (`media/media-flow.ts:54`), which closes F8's consumer side. |
+| Media sniff and ingest (V5) | Unchanged since the early review, plus F1–F3/F9/F12 resolutions: 10 MB `SizeCap`; 8,000 px and 40 MP header checks; 512 MiB decoder `max_alloc`; full re-encode; 13 refused PDF names; `OpenAction`/`AA` stripped; 32 MiB per-stream and total inflate; 50k objects; `prune_objects`; `catch_unwind` → `corrupt`. `IngestPool` permits are taken **before** the body is read (`media/routes.rs` `upload_media`/`replace_media`: throttle → permit → `read_form`). |
+| Upload rate limit (R12) | 60 per 10 min per session, reserved atomically in `auth_throttle` (`media:<session id>`) before the body is read. Only the first refusal of a window writes an event. |
+| Store paths | `media/store.rs`: paths are `objects/<uuid hyphenated>/{original.<ext>|<width>.webp}` from typed values only. Staging uses a fresh `tmp/<uuid>.<random>` directory (`create_dir` fails if it exists) and `create_new` (O_EXCL) files. `Staged::drop` removes uncommitted staging. Upload names go through `sanitize_name` and are stored, never used as paths. |
+| Serving headers (V12) | Live on 8082: `/files/{id}/{sha8}/x.pdf` → `attachment` with the résumé file name (RFC 6266/8187), `default-src 'none'; sandbox`, `nosniff`, `CORP: same-origin`, `X-Robots-Tag: noindex`, `X-Frame-Options: DENY`. The `/view/` variant → `inline`, `default-src 'none'; frame-ancestors 'none'`, the same other headers. Misses on `/media` and `/files` → `404`, `no-store` and the same security headers (indistinguishable). Owner raw bytes get `no-store` (the layer replaces `immutable`). |
+| Inline PDF view (no sandbox) | Judged **adequate** (see N9 for the residual). The bytes are only rewritten PDFs that passed the active-content refusal. The type is exact `application/pdf` with `nosniff`, so the bytes cannot render as HTML. Chromium (PDFium/OOPIF), Firefox (pdf.js in its own principal) and Safari render PDFs outside the site's script context. `frame-ancestors 'none'` and `X-Frame-Options: DENY` block framing and clickjacking. `sandbox` stays on the download route and on every miss. |
+| Deleted media | `delete_media` allows only draft or archived assets (`transition(…, Delete)`); `ON DELETE RESTRICT` → `409 usedBy`. Files go to `trash/` after the row commit; the public lookup then misses (`404`). |
+| Import CLI (`api portfolio import`) | `check_intent` (`import.rs:248-256`) runs in `cli` and again in `run`: `--fixtures` needs `APP_ENV=test` (exit 7); a non-dry-run without `--fixtures` needs `--confirm-real-import`. `real_rows` (`:260-277`) refuses fixtures when any un-keyed or non-fixture-keyed row exists, inside the run's transaction. Every key a fixture run writes is rewritten into `FIXTURE_NS` (`:383-400`). Writes are insert-only: singletons use `ON CONFLICT (id) DO NOTHING`, and 0 rows becomes a reported *conflict* (`:1095-1097,1117-1121`); keyed entries that exist are skipped. `settle` updates only the row just inserted. `--dry-run` rolls back and stages no files. Asset paths accept only `Normal` components below `content/` or `local/` (`:574-585`, unit-tested). No path found to overwrite or delete existing owner data. |
+| Migrations and grants | No `SECURITY DEFINER`. Both CHECK helpers pin `search_path = pg_catalog, pg_temp` (`mig/…090200:15`, `…090300:16`), and EXECUTE is revoked from PUBLIC and granted to `app_runtime` only (`…090500`). All 15 public views are `security_barrier` (`…090400`, and `…090600` keeps it). `app_runtime` gets DML on the new base tables plus SELECT on the views: the R2 posture, with the SELECT-only public role deferred to 010 (N8). |
+| Config and infra (V13) | The `media` volume is mounted only in `api` (`infra/compose.yaml`). The Dockerfile pre-creates `/var/lib/platform/media` as `nonroot` (65532), so a new named volume inherits that owner. `mem_limit: 2g` and `restart: unless-stopped` are set on `api`. Caddy proxies `/media/*` and `/files/*` to the API and adds no CSP or `Content-Disposition` there. Non-production `robots.txt` is `Disallow: /` (live), and `indexable()` needs `APP_ENV=production` plus `SITE_URL`. |
+| Secrets | `.gitleaksignore` has one 005 entry: `c3477d1…:Fields.tsx:linkedin-client-secret:275`. Verified a false positive: line 275 is `['linkedin', 'platformLinkedin']` in a platform list. gitleaks over the 135 commits `c4e8d9df..feat/005-cms-media`: no leaks (see N10 for why `make secrets` itself was not valid here). `.env.example` adds only `MEDIA_ROOT` and `MEDIA_INGEST_PERMITS`. |
+| Dependencies | `make audit`: cargo-deny advisories, bans, licenses and sources ok; `pnpm audit --audit-level=high`: no known vulnerabilities. |
+
+## Findings, ranked by severity (T046)
+
+### N1 (Medium, confirmed by reading): editing a published or scheduled item skips the publish checks (FR-006)
+
+- **Where**:
+  - `api/portfolio/owner/mod.rs:433-452` (`update_item`) and `api/portfolio/owner/singletons.rs:50`
+    (`save`): write and commit with no state check.
+  - `api/media/routes.rs:901-956` (`update_media`) does the same for media alt text.
+  - `api/portfolio/validation.rs` runs only from `owner/transitions.rs:236` (publish and schedule)
+    and from the scheduler.
+- **What happens**: FR-006 makes publishing refuse missing required fields for a non-omitted
+  language, an image without alt text (unless decorative), and a result claim without evidence.
+  The refusal applies only when the item *becomes* published. A `PUT` on an item that is already
+  published (or scheduled) is saved and goes live within the 30 s cache, with no validation.
+  `case_study.results[].evidence_url` lives in JSONB, so no DB CHECK catches a bad value either,
+  unlike the link columns.
+- **Failure scenario**:
+  - The owner, or anyone holding a stolen `full` session, edits a published project:
+    - clears a result's evidence link;
+    - empties the Vietnamese title;
+    - adds a screenshot that has no alt text (it is then hidden only if that medium is not public).
+  - Or they edit a published image's metadata and clear its alt text.
+  - Every save succeeds. The public site then shows an unevidenced claim, a page with missing
+    text, or an image without alt text. These are exactly the states FR-006 and the 003 "public
+    claims are evidenced" rule forbid.
+- **Limits**: no XSS. A non-https `evidence_url` is dropped on output (`public.rs:1070-1074`,
+  `result-evidence.ts`), and URL columns keep their `https://` CHECK. This is an integrity and
+  policy bypass, not a confidentiality one.
+- **Fix**:
+  - In `update_item`, singleton `save` and `update_media`, after the write and before `commit`:
+    when the row's state is `published` or `scheduled`, run `validation::validate(tx, kind, id)`.
+    If there are problems, roll back and answer `422 invalid-input` with them (the publish
+    refusal shape).
+  - Independently, validate `evidence_url` with `is_https_url` on every save, as `links[].url`
+    already is.
+  - Add `owner_portfolio.rs` cases: a published project saved without evidence → `422` and
+    unchanged; a published image whose alt text is cleared → `422`.
+- **Owner**: backend.
+
+### N2 (Low, confirmed by reading and live): unpublishing a résumé or project leaves its files public, cacheable for a year
+
+- **Where**:
+  - `mig/…090400` `public_media`: an asset's visibility is its own state, not its users'.
+  - `api/media/serve.rs:33` sets `IMMUTABLE = public, max-age=31536000, immutable` on every hit,
+    PDFs included.
+- **What happens**: `public_resumes` drops an unpublished résumé, so the link leaves the site.
+  The PDF itself stays at `/files/{id}/{sha8}/….pdf` (and `/view/…`) for as long as its medium is
+  published and public. Publishing the résumé published the medium, through
+  `alsoPublishMedia` (default `true`).
+- **Failure scenario**:
+  - The owner unpublishes the English résumé to withdraw a CV that shows a phone number and home
+    district.
+  - Anyone who copied or shared the link (recruiters, link previews, a mail archive) still
+    downloads it.
+  - Every browser or intermediary that fetched it may keep it for a year without revalidating.
+  - Live: `/files/d7c8f39a-…/92b30d3a/anything.pdf` → `200`, `Cache-Control: public,
+    max-age=31536000, immutable`.
+  - The same holds for project screenshots after their project is unpublished.
+  - FR-005 ("removed from public view within 1 minute") is met for the item but not for its
+    bytes, which the owner may not expect.
+- **Fix**:
+  - When a résumé or project is unpublished or made private, offer (in the UI) or perform (in the
+    API) the same change on media that no other public item uses. `used_by` already computes
+    this.
+  - Or require documents to be reachable through a public résumé: join `public_resumes` in the
+    `/files` lookup.
+  - Use a short cache for PDFs (for example `public, max-age=300`). Keep `immutable` for
+    hash-addressed images only.
+  - Name this behaviour in the media UI copy.
+- **Owner**: backend (and frontend copy).
+
+### N3 (Low, plausible): the web upload relays buffer the whole body before any authentication
+
+- **Where**:
+  - `web/features/media/upload-core.ts:56-69` (`readForm` → `request.formData()`), used by
+    `app/workspace/(shell)/media/upload/route.ts` and `…/[id]/replace/route.ts`.
+  - `web/proxy.ts`: the cookie gate checks only that the cookie is *present*
+    (`missingCookieRedirect`).
+  - `infra/caddy/common.caddy` has no `request_body max_size`, and the `web` service has no
+    `mem_limit`.
+- **What happens**: the API is careful: session and CSRF, then throttle, then permit, then body.
+  The Next.js relay in front of it parses the entire multipart body first:
+  - The `Content-Length` pre-check (`MAX_REQUEST_BYTES`, 11 MiB) is skipped when the header is
+    absent (chunked).
+  - Any value in a cookie named `nnk_session` / `__Host-nnk_session` (public source) passes the
+    proxy gate.
+  - The API's `401` comes only after the web has read everything.
+- **Failure scenario**: an anonymous client opens many concurrent chunked `POST
+  /workspace/media/upload` requests, each with a dummy session cookie and a 10–100 MB body. Each
+  is buffered in the `web` process: Next's proxy body clone and then `formData()`. Memory grows
+  until `web` slows or is OOM-killed, and the public site (served by the same `web` container)
+  goes down. Not reproduced: no load test was run against the shared stack.
+- **Fix**:
+  - In Caddy, set `request_body { max_size 11MB }` on `/workspace/media/*` (and a small limit on
+    other `/workspace/*` POSTs).
+  - In `readForm`, refuse when `Content-Length` is missing or too large. Before parsing, make a
+    cheap `GET /auth/session` through `forward()` and stop on non-`200`.
+  - Set `mem_limit` on `web`.
+  - Also confirm that Next 16's proxy body limit (`proxyClientMaxBodySize`, 10 MB by default)
+    does not truncate a legitimate 10 MB upload plus multipart overhead. That is functional, but
+    it shares the same fix.
+- **Owner**: frontend, devops.
+
+### N4 (Low, confirmed by running): `make secrets` reports "no leaks found" after scanning 0 commits in a worktree
+
+- **Where**: `Makefile:119-120`. The command mounts `$(CURDIR)` only. In a git worktree, `.git` is
+  a file that points to `<main>/.git/worktrees/005`, which is not mounted.
+- **Evidence**: running `make secrets` in `.worktrees/005` printed `fatal: not a git repository:
+  …/.git/worktrees/005`, `0 commits scanned`, then `INF no leaks found` (exit 0).
+- **Failure scenario**: every 005 agent works in a worktree, so the secret gate is green without
+  scanning anything. A committed credential would pass `make check`.
+- **Fix**: mount `$(git rev-parse --git-common-dir)` at its own path as well (or run gitleaks
+  from the main checkout with `--log-opts`). Fail the target when the scan reports `0 commits
+  scanned`.
+- **Owner**: devops.
+
+### N5 (Info): replace has a window where the new hash URL serves the old bytes
+
+`api/media/routes.rs:1060-1061` commits the row (new `sha256`) before `store.rs:247` renames the
+new files into place. A request for the new `/media/{id}/{newsha8}/…` URL during that window gets
+the **old** bytes with `immutable` caching for a year. The window is milliseconds and the new URL
+is not yet in any rendered page, so the likelihood is very low. A failed `commit_files` (`?` at
+`:1061`) also leaves the row on the new hash with old or missing files. Fix: store per hash
+(`objects/<id>/<sha8>/…`) and commit files before the row, or have `serve` check that the stored
+file's hash matches before answering. Owner: backend.
+
+### N6 (Info): `/files/{id}/{sha8}/{name}` ignores the name, including decoded `/` and `..`
+
+Live: `/files/…/92b30d3a/view/..%2F..%2Fx.pdf` → `200`, and any `*.pdf` name works
+(`serve.rs:209`). The name never reaches the file system or a header (module doc, verified), so
+this is not traversal. It does create unlimited URL aliases (cache keys) for one file. Optionally
+answer `404` unless the name equals the canonical one (`public_resumes.filename` or
+`document.pdf`). Owner: backend.
+
+### N7 (Info): the import's `--assets` path follows symlinks
+
+`import.rs:574-585` accepts only `Normal` components, but a symlink under `content/` or `local/`
+still resolves outside the assets directory. The operator controls the input, and the bytes still
+go through ingest (images and clean PDFs only), so the effect is limited to importing an
+unintended valid file. Optionally `canonicalize` and check the prefix. Owner: backend.
+
+### N8 (Info, carried from F4): the runtime role still has DML on every base table
+
+The views are the only public read path, and that is now enforced by the list-driven static scan.
+The database would still let a buggy public handler read `projects`. A SELECT-only role for
+public reads remains on the 010 roadmap.
+
+### N9 (Info): residual risk of the unsandboxed inline PDF view
+
+The view is acceptable for current browsers (see "What passed"). The residual risks are:
+
+- a legacy in-page PDF plugin (for example an old Acrobat NPAPI or ActiveX) would render it in
+  the site's origin;
+- `/URI` link annotations (allowed, owner-authored) give one-click navigation to any site from a
+  page on the owner's domain.
+
+If 007 or 010 ever serves visitor-supplied PDFs, move `/files/*` to a separate cookieless origin
+first.
+
+### N10 (Info): F3 follow-ups still open
+
+No peak-RSS check for a 40 MP ingest was found in `e2e/tests/cms-perf.spec.ts` or the API tests.
+The `web` service has no `mem_limit` (see also N3).
+
+## Early findings re-verified (F1–F14, against `ebd7db5`)
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F1 PDF deny-list | Resolved | `ingest.rs:240` (13 names), `:256-258` strips `OpenAction`/`AA`; refused fixtures present; unit tests pass. |
+| F2 PDF metadata | Resolved | `ingest.rs:542` `prune_objects`; `STRIPPED_KEYS`/`MARKUP_SUBTYPES`; fixtures `accepted/{incremental,rich-metadata}.pdf`. |
+| F3 ingest budget | Resolved (backend), open items in N10 | Permit before the body (`routes.rs` `upload_media`/`replace_media`); permits from config (`media/mod.rs` `from_config`, `MEDIA_INGEST_PERMITS`); PDF inflate and object limits; `mem_limit: 2g`. |
+| F4 views only | Resolved | `public_slug_redirects` view; `slug_history` in `CMS_005` forbidden list; project route reads the view (`public.rs:1116`). DB-role part → N8. |
+| F5 refusal rendering | Resolved | `admin/upload.ts:51` `refusalFromResponse`, used by `DropZone.tsx`. |
+| F6 `original_name` | Resolved | Absent from `public_media`; live public JSON has no `originalName`. |
+| F7 file names | Resolved | Upload stores `sanitize_name`; documents use `pdf_download_name`; `put_resume` normalises with `pdf_download_name`; serving builds the header only through `content_disposition` (live header verified). |
+| F8 `return` | Resolved | Consumer validates: `media-flow.ts:54` `safeReturnPath(…)`; `pickedHref` re-validates (`:103`). |
+| F9 `#xx` escapes | Resolved | Fixture `refused/hex-escaped-js.pdf`. |
+| F10 ICC | Unchanged (not security) | Profile dropped, no conversion. |
+| F11 constraint swap | Resolved | Plain `DROP CONSTRAINT` (`mig/…090100:22`). |
+| F12 panic | Resolved | `pool.rs:90` `catch_unwind`; refused uploads write `media_upload_refused` (`routes.rs` `refused`). |
+| F13 `csrf` override | Resolved | `admin/upload.ts:120` `withoutReserved`, used at `DropZone.tsx:78`. |
+| F14 profile media ids | Resolved | `public_profile` LEFT JOINs `public_media`. |
+
+## Commands run (T046)
+
+```
+cd .worktrees/005/apps/api && cargo test --lib
+  → cargo test: 149 passed (1 suite, 1.75s)
+cd .worktrees/005/apps/web && node --test src/features/workspace/forward.test.ts \
+    src/features/media/media-flow.test.ts src/features/media/upload-core.test.ts \
+    src/features/portfolio-admin/csrf.test.ts src/features/portfolio/source.test.ts
+  → tests 45, pass 45, fail 0
+node <scratch fwd.mjs: forward() with a stub fetch over 12 crafted paths>
+  → 9 refused, 3 forwarded (query-only escapes, same host); see "Web proxy" above
+make audit  (in .worktrees/005)
+  → cargo deny: advisories ok, bans ok, licenses ok, sources ok; pnpm audit: No known vulnerabilities found
+make secrets  (in .worktrees/005)
+  → "not a git repository …/.git/worktrees/005", "0 commits scanned", "no leaks found"  (invalid; N4)
+docker run … gitleaks:v8.30.1 git /repo (main checkout, ro) --gitleaks-ignore-path …/.worktrees/005/.gitleaksignore \
+    --log-opts="c4e8d9df..feat/005-cms-media"
+  → 135 commits scanned, no leaks found
+curl (GET, unauthenticated, http://localhost:8082, ~30 requests):
+  /api/v1/public/{sitemap,portfolio?locale=en,projects/<2 slugs>?locale=en|vi,projects/Sample,projects/x?locale=fr}
+  /api/v1/owner/{media,projects/<nil uuid>/preview,profile/preview}  → 401 no-store
+  POST /api/v1/owner/media (forged Origin and cookie) → 401;  POST /workspace/media/upload (no cookie) → 303 sign-in
+  /files/<id>/<sha8>/{anything.pdf,view/<name>.pdf,view/..%2F..%2Fx.pdf,view/X.PDF}; /media/<nil>/…; /robots.txt
+```
+
+Not run: `sqlx::test` integration suites (`owner_media`, `owner_portfolio`, `public_portfolio`,
+`publication_matrix`, `identity_access_matrix`, `portfolio_import`, `media_serve`). They need the
+shared database, and the lead's permission was not requested. Also not run: e2e, load tests.
+No database writes.
+
+## Owner gate
+
+T046 evidence only. The owner decides on N1 (fix before acceptance, or accept with the UI
+re-validating) and on N2 (accepted behaviour, or tie media visibility to its users), and records
+the decision here.
+
+---
+
 # Feature 005 security review: early review (before the DB-backed work)
 
 > **Agent-prepared evidence. This is not a sign-off.** An AI security-review agent wrote this file

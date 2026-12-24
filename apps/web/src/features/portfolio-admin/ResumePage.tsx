@@ -70,6 +70,7 @@ export async function ResumePage({ searchParams }: { searchParams: Promise<Param
             >
               <h2 id={`${formId}-h`}>{name}</h2>
               <form id={formId} action={resumeAction} className="pf-form">
+                <input type="hidden" name="csrf" value={session.csrfToken} />
                 <input type="hidden" name="locale" value={l} />
                 {cur && (
                   <p className="ws-hint">

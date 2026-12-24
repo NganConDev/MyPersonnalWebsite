@@ -1,4 +1,7 @@
 /**
+ * TEMPORARY (T031): hand-typed wire layer, to be replaced by aliases onto the generated client once
+ * backend-005's schema fix (camelCase, full inputs) is merged. Every use goes through this file.
+ *
  * The owner portfolio wire shapes (camelCase JSON, as the Rust structs serialize and deserialize).
  *
  * TODO(backend, 005 T027/T029): the generated `schema.d.ts` renders these entities in snake_case and

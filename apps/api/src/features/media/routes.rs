@@ -538,7 +538,56 @@ async fn commit_files(state: &AppState, staged: super::store::Staged) -> Result<
         .map_err(|e| ApiError::internal("media commit", e))
 }
 
-fn kind_of(i: &Ingested) -> MediaKind {
+/// The owner-supplied metadata of a new asset; `original_name` is already sanitised.
+pub(crate) struct NewAsset<'a> {
+    pub original_name: &'a str,
+    pub alt_en: Option<&'a str>,
+    pub alt_vi: Option<&'a str>,
+    pub decorative: bool,
+    pub caption_en: Option<&'a str>,
+    pub caption_vi: Option<&'a str>,
+    pub rights: &'a str,
+    /// Set by the portfolio import (T037) only.
+    pub import_key: Option<&'a str>,
+}
+
+/// The asset row for an ingested file (draft, private). The one insert both the upload route and
+/// the portfolio import use, so imports get no other path into `media_assets`.
+pub(crate) async fn insert_asset(
+    conn: &mut PgConnection,
+    id: Uuid,
+    ingested: &Ingested,
+    meta: &NewAsset<'_>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        r#"INSERT INTO media_assets (id, kind, content_type, bytes, width, height, sha256,
+                                     original_name, alt_en, alt_vi, decorative, caption_en,
+                                     caption_vi, rights, variants, import_key)
+           VALUES ($1, $2::text::media_kind, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                   $15, $16)"#,
+        id,
+        kind_of(ingested).as_str(),
+        ingested.content_type,
+        i64::try_from(ingested.master.len()).unwrap_or(i64::MAX),
+        dim(ingested.width),
+        dim(ingested.height),
+        &ingested.sha256[..],
+        meta.original_name,
+        meta.alt_en,
+        meta.alt_vi,
+        meta.decorative,
+        meta.caption_en,
+        meta.caption_vi,
+        meta.rights,
+        &widths(ingested),
+        meta.import_key,
+    )
+    .execute(conn)
+    .await
+    .map(|_| ())
+}
+
+pub(crate) fn kind_of(i: &Ingested) -> MediaKind {
     match i.kind {
         IngestKind::Image => MediaKind::Image,
         IngestKind::Document => MediaKind::Document,
@@ -744,29 +793,21 @@ async fn upload_media(
     let id = Uuid::new_v4();
     let staged = stage(&state, id, ingested.clone()).await?;
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    sqlx::query!(
-        r#"INSERT INTO media_assets (id, kind, content_type, bytes, width, height, sha256,
-                                     original_name, alt_en, alt_vi, decorative, caption_en,
-                                     caption_vi, rights, variants)
-           VALUES ($1, $2::text::media_kind, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                   $15)"#,
+    insert_asset(
+        &mut tx,
         id,
-        kind.as_str(),
-        ingested.content_type,
-        i64::try_from(ingested.master.len()).unwrap_or(i64::MAX),
-        dim(ingested.width),
-        dim(ingested.height),
-        &ingested.sha256[..],
-        original_name,
-        alt_en,
-        alt_vi,
-        decorative,
-        caption_en,
-        caption_vi,
-        rights,
-        &widths(&ingested),
+        &ingested,
+        &NewAsset {
+            original_name: &original_name,
+            alt_en: alt_en.as_deref(),
+            alt_vi: alt_vi.as_deref(),
+            decorative,
+            caption_en: caption_en.as_deref(),
+            caption_vi: caption_vi.as_deref(),
+            rights: &rights,
+            import_key: None,
+        },
     )
-    .execute(&mut *tx)
     .await
     .map_err(internal("media insert"))?;
     events::record(

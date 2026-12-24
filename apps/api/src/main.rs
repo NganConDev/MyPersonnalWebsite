@@ -1,4 +1,5 @@
-//! Entry point. Subcommands: `serve` (default), `migrate`, `healthcheck [--ready]`, `openapi`.
+//! Entry point. Subcommands: `serve` (default), `migrate`, `owner …`, `portfolio import …`,
+//! `healthcheck [--ready]`, `openapi`.
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -34,10 +35,11 @@ fn main() -> ExitCode {
         }
         Some("migrate") => runtime.block_on(migrate()),
         Some("owner") => runtime.block_on(api::features::identity::cli::owner(&args[1..])),
+        Some("portfolio") => runtime.block_on(api::features::portfolio::import::cli(&args[1..])),
         Some("healthcheck") => runtime.block_on(healthcheck(args.iter().any(|a| a == "--ready"))),
         Some(other) => {
             eprintln!(
-                "unknown command `{other}`; expected serve | migrate | owner | healthcheck [--ready] | openapi"
+                "unknown command `{other}`; expected serve | migrate | owner | portfolio import | healthcheck [--ready] | openapi"
             );
             ExitCode::from(2)
         }

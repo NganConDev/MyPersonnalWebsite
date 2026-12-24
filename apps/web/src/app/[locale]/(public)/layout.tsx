@@ -38,8 +38,7 @@ export default async function PublicLayout({
   const { locale: raw } = await params;
   // Unknown locales render the English 404 inside the same frame.
   const locale = validLocale(raw) ? raw : 'en';
-  const mode = await initialAppearance();
-  const s = await site(locale);
+  const [mode, s] = await Promise.all([initialAppearance(), site(locale)]);
   const { copy } = s;
   const contact = s.set.contact;
   return (

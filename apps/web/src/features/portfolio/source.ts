@@ -31,6 +31,28 @@ export function trustCache(
 }
 
 /**
+ * Reads a project with the listing and the cached project read started together (one round trip
+ * on a cold page instead of two). The cached answer is used only when the listing still trusts
+ * the slug; otherwise it is discarded and the uncached read decides (a 308 or 404 must be seen).
+ * The discarded promise is given a handler up front, so its rejection is never unhandled.
+ */
+export async function lookupProject<L extends { slug: string; hasCaseStudy?: boolean }, R>(
+  slug: string,
+  reads: {
+    listing: () => Promise<readonly L[]>;
+    cached: () => Promise<R>;
+    fresh: () => Promise<R>;
+  },
+): Promise<R> {
+  const listing = reads.listing();
+  const cached = reads.cached();
+  cached.catch(() => undefined);
+  listing.catch(() => undefined);
+  if (trustCache(await listing, slug)) return cached;
+  return reads.fresh();
+}
+
+/**
  * The slug to redirect to when the record answered for another slug than the one asked for: the
  * API's 308 was followed or replaced by a cached 200 (local repro: `redirect: 'manual'` does surface the
  * 308; the culprit is the data cache keeping an earlier 200, see `trustCache`), so the body is the current

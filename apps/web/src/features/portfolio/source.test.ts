@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { movedTo, publicPath, slugFromLocation, trustCache } from './source.ts';
+import { lookupProject, movedTo, publicPath, slugFromLocation, trustCache } from './source.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.resolve(here, '../..');
@@ -41,7 +41,8 @@ test('the fetch layer calls only public GET endpoints, with the 30 s cache and n
   // outlive a rename); never force-dynamic.
   assert.doesNotMatch(api, /force-dynamic/);
   assert.equal(api.match(/no-store/g)?.length, 1);
-  assert.match(api, /fresh: !trustCache\(/);
+  assert.match(api, /fresh: \(\) => read\(path, \{ manual: true, fresh: true \}\)/);
+  assert.match(api, /lookupProject\(/);
   // Paths come from source.ts only.
   assert.doesNotMatch(api, /['"`]\/api\/v1/);
 });
@@ -93,4 +94,65 @@ test('the data cache may answer only for slugs the listing still shows with a ca
   assert.equal(trustCache(listed, 'old-name'), false);
   assert.equal(trustCache(listed, 'b'), false);
   assert.equal(trustCache([], 'a'), false);
+});
+
+test('the listing and the cached project read start before either resolves', async () => {
+  const log: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const run = lookupProject('a', {
+    listing: async () => {
+      log.push('listing');
+      await gate;
+      return [{ slug: 'a', hasCaseStudy: true }];
+    },
+    cached: async () => {
+      log.push('cached');
+      await gate;
+      return 'cached';
+    },
+    fresh: async () => 'fresh',
+  });
+  assert.deepEqual(log, ['listing', 'cached']);
+  release();
+  assert.equal(await run, 'cached');
+});
+
+test('an unlisted slug discards the cached read and uses the uncached one', async () => {
+  let freshCalls = 0;
+  const out = await lookupProject('old', {
+    listing: async () => [{ slug: 'new', hasCaseStudy: true }],
+    cached: async () => 'stale 200',
+    fresh: async () => {
+      freshCalls += 1;
+      return '308';
+    },
+  });
+  assert.deepEqual([out, freshCalls], ['308', 1]);
+  // The uncached read is never started for a trusted slug.
+  let fresh = 0;
+  await lookupProject('new', {
+    listing: async () => [{ slug: 'new', hasCaseStudy: true }],
+    cached: async () => 'ok',
+    fresh: async () => {
+      fresh += 1;
+      return 'fresh';
+    },
+  });
+  assert.equal(fresh, 0);
+});
+
+test('a discarded cached read that rejects is not an unhandled rejection', async () => {
+  const seen: unknown[] = [];
+  const onUnhandled = (e: unknown) => seen.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  const out = await lookupProject('old', {
+    listing: async () => [],
+    cached: () => Promise.reject(new Error('api down')),
+    fresh: async () => 'fresh',
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  process.off('unhandledRejection', onUnhandled);
+  assert.equal(out, 'fresh');
+  assert.deepEqual(seen, []);
 });

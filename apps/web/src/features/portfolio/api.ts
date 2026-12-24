@@ -12,7 +12,7 @@ import {
   publicPath,
   REVALIDATE_SECONDS,
   slugFromLocation,
-  trustCache,
+  lookupProject,
 } from './source.ts';
 
 /**
@@ -63,10 +63,11 @@ export type ProjectResult =
 export const getProject = cache(async (locale: Locale, slug: string): Promise<ProjectResult> => {
   // The listing (cached, always refreshed by a 200) says whether the slug is still a public
   // project with a case study. Only then may the cached record be used.
-  const listing = await getPortfolio(locale);
-  const res = await read(publicPath.project(locale, slug), {
-    manual: true,
-    fresh: !trustCache(listing.projects, slug),
+  const path = publicPath.project(locale, slug);
+  const res = await lookupProject(slug, {
+    listing: async () => (await getPortfolio(locale)).projects,
+    cached: () => read(path, { manual: true }),
+    fresh: () => read(path, { manual: true, fresh: true }),
   });
   if (res.status === 308 || res.status === 301) {
     const to = slugFromLocation(res.headers.get('location'));

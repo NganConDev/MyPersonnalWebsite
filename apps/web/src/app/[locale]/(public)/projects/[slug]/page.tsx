@@ -23,12 +23,14 @@ async function find(locale: Locale, slug: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!validLocale(locale)) return {};
+  // The other language only when the API serves the project there too; asked in parallel.
+  const other: Locale = locale === 'en' ? 'vi' : 'en';
+  const otherRead = getProject(other, slug);
+  otherRead.catch(() => undefined);
   const found = await find(locale, slug);
   if (!found) return {};
   const project = toProject(found);
-  // The other language only when the API serves the project there too.
-  const other: Locale = locale === 'en' ? 'vi' : 'en';
-  const alsoOther = (await getProject(other, slug)).kind === 'ok';
+  const alsoOther = (await otherRead).kind === 'ok';
   return meta(locale, `/projects/${slug}`, {
     title: localize(project.title, locale).text,
     description: localize(project.summary, locale).text,

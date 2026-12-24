@@ -130,7 +130,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media · (a `nav.test.ts` case documents C2: whichever of 006 New post / 008 Log activity lands takes a
   slot and pushes Media, then Portfolio, into More) ·
   More (C1, C2); Overview "Content" panel (C13).
-- [ ] T034 [US2] [QA] Playwright `e2e/tests/workspace-portfolio.spec.ts`: create bilingual
+- [x] T034 [US2] [QA] Playwright `e2e/tests/workspace-portfolio.spec.ts`: create bilingual
   project, publish refused with problem list, preview, publish, conflict in two tabs, slug
   redirect, unsaved guard, scheduled publish appears; a published item set private is gone from
   its public page within 60 s (FR-005).

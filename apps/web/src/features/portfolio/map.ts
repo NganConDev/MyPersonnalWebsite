@@ -86,6 +86,7 @@ function caseStudy(cs: PublicProject['caseStudy']): CaseStudy | undefined {
     results: cs.results.map((r) => ({
       text: text(r.text) ?? {},
       verified: true as const,
+      // The public shape carries the link only; the private note never reaches the page.
       evidence: r.evidenceUrl ?? '',
     })),
   };

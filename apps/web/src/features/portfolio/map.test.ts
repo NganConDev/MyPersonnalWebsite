@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { resultEvidenceHref } from './result-evidence.ts';
 import { available } from './pages.ts';
 import {
   hasCaseStudy,
@@ -201,4 +202,39 @@ test('an empty case study is not a case study', () => {
   assert.equal(hasCaseStudy(empty), false);
   assert.equal(hasCaseStudy({ ...empty, team: 'Two' }), true);
   assert.equal(toProject(detail({ caseStudy: empty })).caseStudy, undefined);
+});
+
+test('every case-study section of the detail response maps onto the page model', () => {
+  const full = detail({
+    caseStudy: {
+      team: 'Two engineers',
+      context: ['Why', 'Where'],
+      architecture: ['Browser to API'],
+      diagrams: [media],
+      challenges: [{ challenge: 'Hard', solution: 'Solved' }],
+      screenshots: [media, { ...media, id: 'm2' }],
+      results: [{ text: 'Faster', evidenceUrl: 'https://e.example/r' }],
+    },
+  });
+  const cs = toProject(full).caseStudy!;
+  assert.equal(cs.overview?.team?.vi, 'Two engineers');
+  assert.equal(cs.context?.length, 2);
+  assert.equal(cs.architecture?.text.length, 1);
+  assert.equal(cs.architecture?.diagrams.length, 1);
+  assert.equal(cs.challenges?.[0]?.solution.vi, 'Solved');
+  assert.equal(cs.screenshots?.length, 2);
+  assert.equal(cs.results?.[0]?.evidence, 'https://e.example/r');
+});
+
+test('a public result links its evidence only when there is an https link; the note never appears', () => {
+  assert.equal(resultEvidenceHref('https://e.example/r'), 'https://e.example/r');
+  for (const bad of ['', undefined, 'http://e.example', 'javascript:alert(1)', 'a note about it'])
+    assert.equal(resultEvidenceHref(bad), undefined);
+  // The public result shape has no note field, so the mapping cannot carry one.
+  const withNote = { text: 'Faster', evidenceUrl: null, evidenceNote: 'private' } as never;
+  const cs = toProject(
+    detail({ caseStudy: { ...detail().caseStudy, results: [withNote] } }),
+  ).caseStudy!;
+  assert.equal(JSON.stringify(cs).includes('private'), false);
+  assert.equal(cs.results?.[0]?.evidence, '');
 });

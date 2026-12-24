@@ -134,7 +134,12 @@ export const en = {
   fResults: 'Results',
   fResultText: 'Result',
   fEvidence: 'Evidence link',
-  fEvidenceHint: 'Required to publish.',
+  fEvidenceHint: 'Shown to visitors. Publishing needs this https link or an evidence note.',
+  fEvidenceNote: 'Evidence note',
+  fEvidenceNoteHint: 'Private — not shown publicly. Say where the figure comes from.',
+  pcEvidence: 'Result {n} needs an https evidence link or a private evidence note',
+  pcEvidenceHttps:
+    'Result {n}: the evidence link must start with https://, or use an evidence note instead',
   fLinks: 'Project links',
   fLinkUrl: 'Address',
   fLinkLabel: 'Label',
@@ -394,7 +399,13 @@ const vi: PortfolioCopy = {
   fResults: 'Kết quả',
   fResultText: 'Kết quả',
   fEvidence: 'Liên kết bằng chứng',
-  fEvidenceHint: 'Bắt buộc để xuất bản.',
+  fEvidenceHint:
+    'Hiển thị cho khách. Để xuất bản cần liên kết https này hoặc một ghi chú bằng chứng.',
+  fEvidenceNote: 'Ghi chú bằng chứng',
+  fEvidenceNoteHint: 'Riêng tư — không hiển thị công khai. Cho biết số liệu đến từ đâu.',
+  pcEvidence: 'Kết quả {n} cần liên kết bằng chứng https hoặc một ghi chú bằng chứng riêng tư',
+  pcEvidenceHttps:
+    'Kết quả {n}: liên kết bằng chứng phải bắt đầu bằng https://, hoặc dùng ghi chú bằng chứng',
   fLinks: 'Liên kết dự án',
   fLinkUrl: 'Địa chỉ',
   fLinkLabel: 'Nhãn',

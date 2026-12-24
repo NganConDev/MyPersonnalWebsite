@@ -627,6 +627,15 @@ export function KindFields(c: Ctx) {
                     err={err[`pf-caseStudy-results-${i}-evidenceUrl`]}
                     t={t}
                   />
+                  <Txt
+                    id={`pf-caseStudy-results-${i}-evidenceNote`}
+                    name={`res.${i}.note`}
+                    label={p.fEvidenceNote}
+                    hint={p.fEvidenceNoteHint}
+                    value={v[`res.${i}.note`] ?? ''}
+                    err={err[`pf-caseStudy-results-${i}-evidenceNote`]}
+                    t={t}
+                  />
                 </>
               )}
             </Rows>

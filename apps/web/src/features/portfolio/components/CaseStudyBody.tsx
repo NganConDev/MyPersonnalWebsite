@@ -3,6 +3,7 @@ import { Heading, ReadingColumn, Section, TextLink } from '@/features/design-sys
 import { Icon } from '@/features/design-system/icons';
 
 import { period, portfolioCopy } from '../copy';
+import { resultEvidenceHref } from '../result-evidence';
 import { T } from '../text';
 import { Figure } from './Figure';
 
@@ -134,9 +135,17 @@ export function CaseStudyBody({
       {study.results && study.results.length > 0 && (
         <Section id="results" title={copy.results}>
           <ul className="contributions">
-            {study.results.map((r, i) => (
-              <T key={i} value={r.text} locale={locale} as="li" />
-            ))}
+            {study.results.map((r, i) => {
+              const href = resultEvidenceHref(r.evidence);
+              return href ? (
+                <li key={i}>
+                  <T value={r.text} locale={locale} />{' '}
+                  <TextLink href={href}>{copy.evidenceLink}</TextLink>
+                </li>
+              ) : (
+                <T key={i} value={r.text} locale={locale} as="li" />
+              );
+            })}
           </ul>
         </Section>
       )}

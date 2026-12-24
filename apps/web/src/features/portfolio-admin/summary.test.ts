@@ -23,7 +23,10 @@ test('a refused publish reads as sentences with a link target per problem', () =
     out.map((x) => [x.message, x.fieldId]),
     [
       ['Vietnamese summary is empty', 'pf-summary-vi'],
-      ['The Result 2 evidence link is required', 'pf-caseStudy-results-1-evidenceUrl'],
+      [
+        'Result 2 needs an https evidence link or a private evidence note',
+        'pf-caseStudy-results-1-evidenceUrl',
+      ],
       ['English Context paragraph 1 is empty', 'pf-caseStudy-context-en'],
       ['Server words', 'pf-something'],
     ],
@@ -84,4 +87,27 @@ test('D6 missing-locale problems name the field and language and link to the con
       ['Vietnamese Link label 1 is empty', 'pf-links-0-label-vi'],
     ],
   );
+});
+
+test('result evidence problems mention either option, in both languages', () => {
+  const probs = [
+    { field: 'caseStudy.results[1].evidenceUrl', code: 'evidence-required', message: 'x' },
+    { field: 'caseStudy.results[0].evidenceUrl', code: 'url-not-https', message: 'x' },
+  ];
+  assert.deepEqual(
+    summaryProblems(probs, t, p).map((x) => [x.message, x.fieldId]),
+    [
+      [
+        'Result 2 needs an https evidence link or a private evidence note',
+        'pf-caseStudy-results-1-evidenceUrl',
+      ],
+      [
+        'Result 1: the evidence link must start with https://, or use an evidence note instead',
+        'pf-caseStudy-results-0-evidenceUrl',
+      ],
+    ],
+  );
+  const vi = summaryProblems(probs, adminCopy('vi'), portfolioCopy('vi'));
+  assert.match(vi[0]!.message, /https.*ghi chú/);
+  assert.match(vi[1]!.message, /https:\/\/.*ghi chú/);
 });

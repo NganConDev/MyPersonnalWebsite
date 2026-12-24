@@ -122,6 +122,7 @@ function caseValues(c: CaseStudy | null | undefined): Values {
     v[`res.${i}.en`] = text(r.text.en);
     v[`res.${i}.vi`] = text(r.text.vi);
     v[`res.${i}.url`] = text(r.evidenceUrl);
+    v[`res.${i}.note`] = text(r.evidenceNote);
   });
   return v;
 }
@@ -273,9 +274,10 @@ export function caseStudyOf(v: Values): CaseStudy | null {
     challenge: loc(v[`ch.${i}.challengeEn`] ?? '', v[`ch.${i}.challengeVi`] ?? ''),
     solution: loc(v[`ch.${i}.solutionEn`] ?? '', v[`ch.${i}.solutionVi`] ?? ''),
   }));
-  const results = rowIndexes(v, 'res', ['en', 'vi', 'url']).map((i) => ({
+  const results = rowIndexes(v, 'res', ['en', 'vi', 'url', 'note']).map((i) => ({
     text: loc(v[`res.${i}.en`] ?? '', v[`res.${i}.vi`] ?? ''),
     evidenceUrl: nz(v[`res.${i}.url`] ?? ''),
+    evidenceNote: nz(v[`res.${i}.note`] ?? ''),
   }));
   const empty =
     !Object.keys(team).length &&

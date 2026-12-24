@@ -45,7 +45,9 @@ const project: Project = {
     architecture: { text: [{ en: 'Arch' }], diagrams: ['d1'] },
     challenges: [{ challenge: { en: 'C' }, solution: { en: 'S' } }],
     screenshots: ['i1', 'i2'],
-    results: [{ text: { en: 'Faster' }, evidenceUrl: 'https://e.example' }],
+    results: [
+      { text: { en: 'Faster' }, evidenceUrl: 'https://e.example', evidenceNote: 'Audit 2026' },
+    ],
   },
 };
 
@@ -71,6 +73,7 @@ test('a project round-trips through the form unchanged', () => {
   assert.deepEqual(cs?.screenshots, ['i1', 'i2']);
   assert.deepEqual(cs?.architecture?.diagrams, ['d1']);
   assert.equal(cs?.results?.[0]?.evidenceUrl, 'https://e.example');
+  assert.equal(cs?.results?.[0]?.evidenceNote, 'Audit 2026');
   assert.deepEqual(cs?.overview, { team: { en: 'Solo' } });
 });
 

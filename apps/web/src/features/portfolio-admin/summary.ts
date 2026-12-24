@@ -60,11 +60,20 @@ export function problemMessage(pr: FieldProblem, t: AdminCopy, p: PortfolioCopy)
   switch (pr.code) {
     case 'missing-locale':
       return capital(fill(p.pcMissing, { field, language }));
-    case 'required':
     case 'evidence-required':
+    case 'url-not-https': {
+      // Result evidence accepts either an https link or a private note (003 rule).
+      const n = /^caseStudy\.results\[(\d+)\]\.evidence(Url|Note)$/.exec(pr.field);
+      if (n)
+        return fill(pr.code === 'evidence-required' ? p.pcEvidence : p.pcEvidenceHttps, {
+          n: Number(n[1]) + 1,
+        });
+      return pr.code === 'url-not-https'
+        ? capital(fill(p.pcUrlHttps, { field }))
+        : capital(fill(p.pcRequired, { field }));
+    }
+    case 'required':
       return capital(fill(p.pcRequired, { field }));
-    case 'url-not-https':
-      return capital(fill(p.pcUrlHttps, { field }));
     case 'contributions-count':
       return p.pcContributions;
     case 'alt-required':

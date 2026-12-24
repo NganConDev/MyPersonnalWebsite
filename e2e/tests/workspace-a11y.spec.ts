@@ -1,5 +1,8 @@
 // T086 [V:H] (Feature 004, SC-009, SC-010): axe (WCAG 2.2 AA) and reflow on every workspace page
-// and state, in EN and VI, Light and Dark, at 320, 768 and 1,280 px.
+// and state, in EN and VI, Light and Dark, at 320, 768 and 1,280 px. T041 (Feature 005, SC-006)
+// adds the content pages and states.
+import { readFileSync } from 'node:fs';
+
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
@@ -122,8 +125,136 @@ for (const lang of LANGS) {
     await checkAxe(page);
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('/workspace');
-    await page.locator('.ws-sheet > summary').click();
+    // 005 (T033, C2): with the bottom bar, the header Menu is hidden; the bar's More is the sheet.
+    await page.locator('.ws-bottombar .ws-more > summary').click();
     await checkAxe(page);
+    await ctx.close();
+  });
+
+  // T041 (Feature 005, SC-006): every new content page and state, same sweep. Reads the seeded
+  // fixtures (E2E_SEED_FIXTURES=1 or a prior seed) for item and media ids.
+  test(`${lang}: content pages (005)`, async ({ browser, baseURL }) => {
+    test.setTimeout(1_200_000);
+    resetThrottles();
+    const ctx = await browser.newContext();
+    await language(ctx, baseURL!, lang);
+    const page = await ctx.newPage();
+    await page.goto('/workspace/sign-in');
+    await signInPassword(page);
+    await page.locator('#code').fill(await freshCode(key));
+    await page.locator('main form button[type=submit]').click();
+    await expect(page).toHaveURL(/\/workspace$/);
+
+    const first = async (api: string) => {
+      const r = await page.request.get(`/api/v1/owner/${api}`);
+      expect(r.status(), api).toBe(200);
+      const body = (await r.json()) as
+        { id: string }[] | { items: { id: string; kind?: string }[] };
+      const list = Array.isArray(body) ? body : body.items;
+      expect(list.length, `${api} has items (seed the fixtures first)`).toBeGreaterThan(0);
+      return list;
+    };
+    const project = (await first('projects'))[0]!.id;
+    const ids = {
+      experience: (await first('experiences'))[0]!.id,
+      education: (await first('education'))[0]!.id,
+      skills: (await first('skill-groups'))[0]!.id,
+      social: (await first('social-profiles'))[0]!.id,
+    };
+    const media = (await first('media')) as { id: string; kind?: string }[];
+    const image = media.find((m) => m.kind === 'image')!.id;
+    const pdf = media.find((m) => m.kind === 'document')!.id;
+
+    for (const path of [
+      '/workspace/portfolio',
+      '/workspace/portfolio/projects',
+      '/workspace/portfolio/projects/new',
+      `/workspace/portfolio/projects/${project}`,
+      `/workspace/portfolio/projects/${project}?m=published`,
+      '/workspace/portfolio/experience',
+      `/workspace/portfolio/experience/${ids.experience}`,
+      '/workspace/portfolio/education',
+      `/workspace/portfolio/education/${ids.education}`,
+      '/workspace/portfolio/skills',
+      `/workspace/portfolio/skills/${ids.skills}`,
+      '/workspace/portfolio/social',
+      `/workspace/portfolio/social/${ids.social}`,
+      '/workspace/portfolio/profile',
+      '/workspace/portfolio/contact',
+      '/workspace/portfolio/resume',
+      `/workspace/preview/projects/${project}`,
+      '/workspace/preview/profile',
+      '/workspace/media',
+      '/workspace/media?m=deleted',
+      '/workspace/media?pick=portraitId&return=%2Fworkspace%2Fportfolio%2Fprofile',
+      `/workspace/media/${image}`,
+      `/workspace/media/${image}?m=in-use#delete`,
+      `/workspace/media/${pdf}`,
+      '/workspace/settings/security?group=content',
+    ]) {
+      await visit(page, path);
+    }
+
+    // Open states: the picker dialog, a refused publish with its problem list, the delete confirm.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.goto('/workspace/portfolio/profile');
+    const choose = page.locator('a[href*="pick=portraitId"]').first();
+    await choose.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await sweep(page, 'picker dialog');
+    await page.keyboard.press('Escape');
+
+    // A draft missing its Vietnamese summary, made through the API (same in either UI language).
+    const csrf = (
+      (await (await page.request.get('/api/v1/auth/session')).json()) as {
+        csrfToken: string;
+      }
+    ).csrfToken;
+    const headers = { Origin: new URL(page.url()).origin, 'X-CSRF-Token': csrf };
+    const made = await page.request.post('/api/v1/owner/projects', {
+      headers,
+      data: {
+        version: 0,
+        slug: `a11y-${lang}-${Date.now().toString(36)}`,
+        titleEn: 'A11y draft',
+        titleVi: 'Bản nháp a11y',
+        summaryEn: 'Incomplete on purpose.',
+        roleEn: 'Tester',
+        roleVi: 'Kiểm thử',
+        startMonth: '2025-01',
+        omittedLocales: [],
+        links: [],
+        skillIds: [],
+      },
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    const draft = ((await made.json()) as { id: string }).id;
+    await page.goto(`/workspace/portfolio/projects/${draft}`);
+    await page.locator('input[type=radio][name="visibility"][value="public"]').check();
+    await page.locator('.adm-publish-primary').click();
+    await expect(page.locator('.adm-summary[role=alert]')).toBeVisible();
+    await sweep(page, 'publish refused');
+
+    // The delete confirm needs a file nothing uses; the fixtures are all in use, so one is uploaded.
+    const upload = await page.request.post('/api/v1/owner/media', {
+      headers,
+      multipart: {
+        rights: 'E2E fixture (synthetic)',
+        file: {
+          name: `a11y-${lang}.webp`,
+          mimeType: 'image/webp',
+          buffer: readFileSync(
+            new URL('../../apps/api/tests/fixtures/media/accepted/pixel.webp', import.meta.url),
+          ),
+        },
+      },
+    });
+    expect(upload.status(), await upload.text()).toBe(201);
+    const unused = ((await upload.json()) as { id: string }).id;
+    await page.goto(`/workspace/media/${unused}`);
+    await page.locator('details.ws-confirm > summary').last().click();
+    await sweep(page, 'delete confirm');
     await ctx.close();
   });
 }

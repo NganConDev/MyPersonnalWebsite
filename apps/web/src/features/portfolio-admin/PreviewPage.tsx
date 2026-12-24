@@ -20,8 +20,7 @@ type Params = Record<string, string | string[] | undefined>;
  * Preview — not public (design §5.5, C12): the public page body from the saved draft under a bar.
  * noindex and no-store come from the workspace root layout and proxy; `frame-ancestors 'none'`
  * from the proxy CSP.
- * TODO(T027 preview endpoint): `GET /owner/projects/{id}/preview?locale=` is served by backend-005;
- * until it is merged the page tells the owner the preview is not ready.
+ * The preview is `GET /owner/projects/{id}/preview?locale=` (PublicProject shape).
  */
 export async function PreviewPage({
   type,
@@ -90,11 +89,7 @@ export async function PreviewPage({
   );
   if (out.kind !== 'ok') {
     const msg =
-      out.kind === 'omitted'
-        ? fill(p.pvOmitted, { language, code: lang })
-        : out.kind === 'notReady'
-          ? p.pvNotReady
-          : p.pvLoadFailed;
+      out.kind === 'omitted' ? fill(p.pvOmitted, { language, code: lang }) : p.pvLoadFailed;
     return (
       <>
         {bar}

@@ -48,14 +48,13 @@ export type PreviewOutcome =
   | { kind: 'ok'; project: PreviewProject }
   | { kind: 'omitted' }
   | { kind: 'gone' }
-  | { kind: 'notReady' }
   | { kind: 'unavailable' }
   | { kind: 'failed' };
 
 /**
  * Decides what the page shows. A 404 from the preview is told apart by looking at the item itself:
- * if the item exists and omits this language the page "does not exist" in it; if the preview route
- * is simply not served yet (older API) the owner is told so rather than shown a 404.
+ * if the item exists and omits this language the page "does not exist" in it; if it exists and shows this
+ * language, the failure is reported as a failure.
  */
 export function previewOutcome(
   preview: { status: number; unavailable: boolean; body: unknown },
@@ -74,7 +73,7 @@ export function previewOutcome(
       isObj(item.body) &&
       Array.isArray(item.body.omittedLocales) &&
       item.body.omittedLocales.includes(lang);
-    return omitted ? { kind: 'omitted' } : { kind: 'notReady' };
+    return omitted ? { kind: 'omitted' } : { kind: 'failed' };
   }
   return { kind: 'failed' };
 }

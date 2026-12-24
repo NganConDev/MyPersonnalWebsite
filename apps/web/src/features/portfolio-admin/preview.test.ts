@@ -42,13 +42,13 @@ test('a malformed preview body is never rendered', () => {
   assert.equal(isPreviewProject(null), false);
 });
 
-test('outcomes: ok, omitted language, missing item, endpoint not served yet, API down', () => {
+test('outcomes: ok, omitted language, missing item, shown but failing, API down', () => {
   const ok = previewOutcome({ status: 200, unavailable: false, body: project }, null, 'en');
   assert.equal(ok.kind, 'ok');
   const item = (omitted: string[]) => ({ status: 200, body: { omittedLocales: omitted } });
   const nf = { status: 404, unavailable: false, body: null };
   assert.equal(previewOutcome(nf, item(['vi']), 'vi').kind, 'omitted');
-  assert.equal(previewOutcome(nf, item(['vi']), 'en').kind, 'notReady');
+  assert.equal(previewOutcome(nf, item(['vi']), 'en').kind, 'failed');
   assert.equal(previewOutcome(nf, { status: 404, body: null }, 'en').kind, 'gone');
   assert.equal(previewOutcome(nf, null, 'en').kind, 'gone');
   assert.equal(

@@ -1,14 +1,13 @@
 import { notFound } from 'next/navigation';
 
-import { Icon } from '@/features/design-system/icons';
 import { CaseStudyBody } from '@/features/portfolio/components/CaseStudyBody';
 import { toProject } from '@/features/portfolio/map';
 import { adminCopy, fill } from '../admin/copy';
 import { ErrorState } from '../admin/components/States';
 import { forward } from '../workspace/forward';
-import { ZonedTime } from '../workspace/components/ZonedTime';
 import { apiBase, currentSession, incomingNow, workspaceCopy } from '../workspace/server';
 import { portfolioCopy } from './copy';
+import { PreviewBar } from './PreviewBar';
 import { editorHref, itemId, kindOfApi } from './types';
 import { previewHref, previewLang, previewOutcome, previewPath, previewType } from './preview';
 import '../admin/admin.css';
@@ -55,37 +54,15 @@ export async function PreviewPage({
       : null;
   const language = lang === 'en' ? t.languageEn : t.languageVi;
   const bar = (
-    <div className="pf-previewbar">
-      <span className="ws-pill warn">
-        <Icon name="Preview" />
-        {p.pvBar}
-      </span>
-      <span className="pf-grow ws-hint">
-        {out.kind === 'ok' && updated ? (
-          <>
-            {fill(p.pvSaved, { time: '' }).trim()}{' '}
-            <ZonedTime value={updated} zone={zone} lang={ws} />
-          </>
-        ) : null}
-      </span>
-      <nav className="pf-langswitch" aria-label={p.pvLang}>
-        {(['en', 'vi'] as const).map((l) => (
-          <a
-            key={l}
-            className="ws-btn secondary"
-            href={previewHref(type, id, l)}
-            lang={l}
-            aria-current={l === lang ? 'true' : undefined}
-          >
-            {l.toUpperCase()}
-          </a>
-        ))}
-      </nav>
-      <a className="ws-btn secondary" href={back}>
-        <Icon name="Back" />
-        {p.pvBack}
-      </a>
-    </div>
+    <PreviewBar
+      p={p}
+      lang={lang}
+      wsLang={ws}
+      zone={zone}
+      langHref={(l) => previewHref(type, id, l)}
+      back={back}
+      saved={out.kind === 'ok' ? updated : null}
+    />
   );
   if (out.kind !== 'ok') {
     const msg =

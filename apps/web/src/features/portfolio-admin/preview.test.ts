@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  isPreviewPortfolio,
   isPreviewProject,
+  profilePreviewHref,
+  profilePreviewOutcome,
+  profilePreviewPath,
   previewHref,
   previewLang,
   previewOutcome,
@@ -63,4 +67,37 @@ test('outcomes: ok, omitted language, missing item, shown but failing, API down'
     previewOutcome({ status: 200, unavailable: false, body: {} }, null, 'en').kind,
     'failed',
   );
+});
+
+test('profile preview: paths, and only a portfolio-shaped 200 renders', () => {
+  assert.equal(profilePreviewPath('vi'), '/owner/profile/preview?locale=vi');
+  assert.equal(profilePreviewHref('en'), '/workspace/preview/profile?lang=en');
+  const lists = {
+    experience: [],
+    education: [],
+    skills: [],
+    projects: [],
+    resumes: [],
+    social: [],
+  };
+  const ok = (profile: unknown) => ({
+    status: 200,
+    unavailable: false,
+    body: { ...lists, profile },
+  });
+  assert.equal(profilePreviewOutcome(ok({ name: 'x' })).kind, 'ok');
+  assert.equal(profilePreviewOutcome(ok(null)).kind, 'empty');
+  assert.equal(
+    profilePreviewOutcome({ status: 200, unavailable: false, body: { profile: {} } }).kind,
+    'failed',
+  );
+  assert.equal(
+    profilePreviewOutcome({ status: 404, unavailable: false, body: null }).kind,
+    'failed',
+  );
+  assert.equal(
+    profilePreviewOutcome({ status: 0, unavailable: true, body: null }).kind,
+    'unavailable',
+  );
+  assert.equal(isPreviewPortfolio('<html>'), false);
 });

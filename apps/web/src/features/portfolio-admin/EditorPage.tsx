@@ -16,6 +16,7 @@ import { titleOf, valuesOf } from './forms';
 import { loadImage, loadImages, loadItem, loadRelated, loadSingleton } from './data';
 import { attentionProblems } from './problems';
 import { defaultSchedule, utcToLocal } from './schedule';
+import { profilePreviewHref } from './preview';
 import { LIST_TYPES, PORTFOLIO, editorHref, listPageHref, type Kind } from './types';
 import type { Item, Meta } from './wire';
 import '../admin/admin.css';
@@ -168,7 +169,11 @@ export async function EditorPage({
     slugPrefix: kind === 'projects' ? `/${lang}${LIST_TYPES.projects.publicPrefix}` : undefined,
     earlierSlugs: (item as { earlierSlugs?: string[] } | null)?.earlierSlugs,
     publicHref: published && project && slug ? `/${lang}/projects/${slug}` : undefined,
-    previewHref: project ? `/workspace/preview/projects/${id}?lang=${lang}` : undefined,
+    previewHref: project
+      ? `/workspace/preview/projects/${id}?lang=${lang}`
+      : kind === 'profile'
+        ? profilePreviewHref(lang)
+        : undefined,
     attention: attentionProblems((meta as { attention?: unknown }).attention),
     related,
     pickers: {

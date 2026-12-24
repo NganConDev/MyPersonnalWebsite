@@ -77,3 +77,36 @@ export function previewOutcome(
   }
   return { kind: 'failed' };
 }
+
+// ── The profile (home page) preview: `GET /owner/profile/preview?locale=` ───────────────────────
+export type PreviewPortfolio = components['schemas']['PublicPortfolio'];
+
+export const profilePreviewPath = (lang: 'en' | 'vi') => `/owner/profile/preview?locale=${lang}`;
+export const profilePreviewHref = (lang: 'en' | 'vi') => `/workspace/preview/profile?lang=${lang}`;
+
+/** A response is renderable only if it has the lists the home body reads. */
+export function isPreviewPortfolio(v: unknown): v is PreviewPortfolio {
+  return (
+    isObj(v) &&
+    ['experience', 'education', 'skills', 'projects', 'resumes', 'social'].every((k) =>
+      Array.isArray(v[k]),
+    )
+  );
+}
+
+export type ProfilePreviewOutcome =
+  | { kind: 'ok'; portfolio: PreviewPortfolio }
+  /** Nothing saved yet (no profile), or the profile omits this language. */
+  | { kind: 'empty' }
+  | { kind: 'unavailable' }
+  | { kind: 'failed' };
+
+export function profilePreviewOutcome(preview: {
+  status: number;
+  unavailable: boolean;
+  body: unknown;
+}): ProfilePreviewOutcome {
+  if (preview.unavailable) return { kind: 'unavailable' };
+  if (preview.status !== 200 || !isPreviewPortfolio(preview.body)) return { kind: 'failed' };
+  return preview.body.profile ? { kind: 'ok', portfolio: preview.body } : { kind: 'empty' };
+}

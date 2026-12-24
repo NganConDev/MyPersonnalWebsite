@@ -257,6 +257,10 @@ export const en = {
   pvLang: 'Language',
   pvOmitted: 'Omitted in {language}. This page does not exist on /{code}.',
   pvLoadFailed: 'The preview couldn’t be loaded.',
+  pvProfileEmpty:
+    'There is no profile to preview in this language yet. Save the profile, and keep this language, first.',
+  pvProfileLinks:
+    'Links on this preview lead to the public pages, which show only what is published.',
   pvUnsupported: 'Preview is available for projects.',
   pvExternal: 'Opens the live site in a new tab',
 } as const;
@@ -509,6 +513,10 @@ const vi: PortfolioCopy = {
   pvLang: 'Ngôn ngữ',
   pvOmitted: 'Đã bỏ bản {language}. Trang này không tồn tại ở /{code}.',
   pvLoadFailed: 'Không tải được bản xem trước.',
+  pvProfileEmpty:
+    'Chưa có hồ sơ để xem trước ở ngôn ngữ này. Hãy lưu hồ sơ, và giữ ngôn ngữ này, trước.',
+  pvProfileLinks:
+    'Các liên kết trong bản xem trước dẫn đến trang công khai, nơi chỉ hiện nội dung đã xuất bản.',
   pvUnsupported: 'Chỉ xem trước được dự án.',
   pvExternal: 'Mở trang web thật trong thẻ mới',
 };

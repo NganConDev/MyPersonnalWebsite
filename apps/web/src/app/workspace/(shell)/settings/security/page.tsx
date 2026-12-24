@@ -17,7 +17,6 @@ import {
   eventPage,
   eventsQuery,
   groupOf,
-  inGroup,
   pageHref,
   relative,
 } from '@/features/workspace/settings/events-view';
@@ -49,8 +48,7 @@ export default async function SecurityPage({
   );
   if (r.status === 401) redirect('/workspace/sign-in?m=expired');
   const group = groupOf(sp);
-  const parsed = r.status === 200 ? eventPage(r.body) : null;
-  const page = parsed && { ...parsed, items: inGroup(parsed.items, group) };
+  const page = r.status === 200 ? eventPage(r.body) : null;
   const kinds = kindNames[lang];
   const names = eventNames[lang];
   const now = requestNow();

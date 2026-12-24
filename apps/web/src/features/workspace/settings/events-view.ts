@@ -3,7 +3,6 @@
  */
 import {
   CONTENT_KINDS,
-  CONTENT_TYPES,
   EVENT_TYPES,
   type ContentKindName,
   type EventType,
@@ -95,7 +94,7 @@ export const groupOf = (sp: Record<string, string | string[] | undefined>): Grou
 
 /**
  * The query forwarded to the API: only a well-formed `before` or `after`, and the `group` filter.
- * Backend contract (T040): `group=content` limits the page, and its cursors, to content events.
+ * `group=content` limits the page, and its cursors, to content events (API).
  */
 export function eventsQuery(sp: Record<string, string | string[] | undefined>): string {
   const before = typeof sp.before === 'string' && CURSOR.test(sp.before) ? sp.before : null;
@@ -105,10 +104,6 @@ export function eventsQuery(sp: Record<string, string | string[] | undefined>): 
   if (after) return `?limit=25&after=${after}${group}`;
   return `?limit=25${group}`;
 }
-
-/** The page as the filter shows it: also guards against an API that has not learned `group` yet. */
-export const inGroup = (items: EventItem[], group: Group): EventItem[] =>
-  group === 'content' ? items.filter((e) => CONTENT_TYPES.includes(e.type)) : items;
 
 /** Pager and filter links keep the group. */
 export const pageHref = (

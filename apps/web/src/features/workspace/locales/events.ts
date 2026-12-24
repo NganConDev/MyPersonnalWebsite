@@ -1,3 +1,5 @@
+import type { components } from '@platform/api-client';
+
 /** Plain-language names for data-model.md `security_events.event_type` (US7, §5.5). */
 export const EVENT_TYPES = [
   'sign_in_succeeded',
@@ -42,13 +44,12 @@ export const EVENT_TYPES = [
   'media_upload_refused',
   'content_imported',
 ] as const;
-export type EventType = (typeof EVENT_TYPES)[number];
-
-/** The events the "Content" filter shows. */
-export const CONTENT_TYPES: readonly EventType[] = EVENT_TYPES.slice(
-  EVENT_TYPES.indexOf('content_published'),
-);
-export const isContentEvent = (t: EventType) => CONTENT_TYPES.includes(t);
+export type EventType = components['schemas']['EventType'];
+// The list above must be exactly the generated enum: a type error here means they drifted.
+type Missing = Exclude<EventType, (typeof EVENT_TYPES)[number]>;
+type Extra = Exclude<(typeof EVENT_TYPES)[number], EventType>;
+const _inSync: [Missing, Extra] extends [never, never] ? true : never = true;
+void _inSync;
 
 /** `publishing::registry::ContentKind::as_str()`; what an audit row can be about. */
 export const CONTENT_KINDS = [
@@ -62,7 +63,11 @@ export const CONTENT_KINDS = [
   'resume',
   'media',
 ] as const;
-export type ContentKindName = (typeof CONTENT_KINDS)[number];
+export type ContentKindName = components['schemas']['ContentKind'];
+const _kindsInSync: Exclude<ContentKindName, (typeof CONTENT_KINDS)[number]> extends never
+  ? true
+  : never = true;
+void _kindsInSync;
 
 export const kindNames: Record<'en' | 'vi', Record<ContentKindName, string>> = {
   en: {

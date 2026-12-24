@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { eventPage, eventsQuery, groupOf, inGroup, pageHref, relative } from './events-view.ts';
+import { eventPage, eventsQuery, groupOf, pageHref, relative } from './events-view.ts';
 
 const item = {
   id: '7',
@@ -68,7 +68,7 @@ test('content events are accepted; the item title comes from the subject, else "
     assert.equal(eventPage({ items: [bad] }), null);
 });
 
-test('the Content filter is forwarded, kept by the pager, and enforced on the page', () => {
+test('the Content filter is forwarded, kept by the pager', () => {
   assert.equal(groupOf({ group: 'content' }), 'content');
   assert.equal(groupOf({ group: 'x' }), 'all');
   assert.equal(eventsQuery({ group: 'content' }), '?limit=25&group=content');
@@ -79,7 +79,4 @@ test('the Content filter is forwarded, kept by the pager, and enforced on the pa
   assert.equal(eventsQuery({ group: 'evil&x=1' }), '?limit=25');
   assert.equal(pageHref('/b', { before: '1.2' }, 'content'), '/b?before=1.2&group=content');
   assert.equal(pageHref('/b', {}, 'all'), '/b');
-  const items = eventPage({ items: [content, item] })!.items;
-  assert.equal(inGroup(items, 'content').length, 1);
-  assert.equal(inGroup(items, 'all').length, 2);
 });

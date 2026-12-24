@@ -242,6 +242,5 @@ The warm-up pass (information only) had every route within 10%.
 
 **Status:** SC-007 is **not met** in this measurement, and the result is final under the protocol.
 It is listed for the owner's G-gate review. The recommendation is to re-measure on the production
-host (Feature 010), where the dedicated environment removes host-load noise. No product cause was
-found: the route's code path is unchanged since 003 apart from reading from the API, and its
-median is equal.
+host (Feature 010), where the dedicated environment removes host-load noise. No product cause has been identified: the medians
+are equal and only one run is slow. The route was not investigated further.

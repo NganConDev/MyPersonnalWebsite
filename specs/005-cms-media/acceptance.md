@@ -173,3 +173,75 @@ parallel). Nothing else in the protocol changed.
    - start and end times of every pass;
    - the per-route p50 and p95 table;
    - the raw JSON.
+
+### SC-007 re-measure result (448c1a8): not met
+
+Run by qa-004 under the protocol above, on 2026-12-24 from 10:31:54 to 11:34:37 UTC.
+
+- **Stack:** api and web 448c1a8 on 8082, the pre-005 baseline 1643a53 on 8080, both on the same
+  host.
+- **Passes:** one warm-up pass per side, then cms → base ×5, all exiting 0. The timeline is in
+  `evidence/sc007-remeasure/times.txt`.
+- **Analysis:** qa-004 hit its usage limit as the last pass ended, so the orchestrator ran its
+  `analyse.py` unchanged over the raw results. Those are copied into
+  `evidence/sc007-remeasure/`.
+
+**Result: 13 of 14 routes within 10% at LCP p95 (nearest rank of 15); `/en/experience` is over,
+so SC-007 is not met.**
+
+| Route | base p50 | cms p50 | Δ p50 | base p95 | cms p95 | Δ p95 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/en/experience` (worst) | 949 | 951 | +0.2% | 984 | 1,119 | **+13.7%** |
+| `/en` | 946 | 951 | +0.5% | 988 | 1,036 | +4.9% |
+| `/en/about` | 944 | 964 | +2.1% | 955 | 1,012 | +6.0% |
+| `/en/projects` | 943 | 958 | +1.6% | 966 | 1,036 | +7.2% |
+| `/en/projects/sample-platform` | 949 | 966 | +1.8% | 1,221 | 1,180 | −3.4% |
+| `/en/resume` | 942 | 950 | +0.8% | 1,082 | 995 | −8.0% |
+| `/en/contact` | 954 | 953 | −0.1% | 977 | 984 | +0.7% |
+| `/vi` | 947 | 952 | +0.5% | 992 | 992 | 0.0% |
+| `/vi/about` | 944 | 951 | +0.7% | 966 | 965 | −0.1% |
+| `/vi/experience` | 944 | 950 | +0.6% | 964 | 994 | +3.1% |
+| `/vi/projects` | 941 | 953 | +1.3% | 963 | 981 | +1.9% |
+| `/vi/projects/sample-platform` | 951 | 951 | 0.0% | 1,071 | 989 | −7.7% |
+| `/vi/resume` | 940 | 950 | +1.1% | 992 | 987 | −0.5% |
+| `/vi/contact` | 944 | 951 | +0.7% | 966 | 973 | +0.7% |
+
+The three routes over the limit in the first measurement (dd0b718) are now within it:
+
+| Route | First measurement | Re-measure |
+| --- | --- | --- |
+| `/vi` | +10.5% | 0.0% |
+| `/vi/contact` | +12.3% | +0.7% |
+| `/vi/projects/sample-platform` | +30.3% | −7.7% |
+
+The warm-up pass (information only) had every route within 10%.
+
+**About the failing route.** `/en/experience` runs on the cms side, in ms:
+
+| Pass | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| cms1 | 940 | 942 | 951 |
+| cms2 | 951 | 1,009 | 942 |
+| cms3 | 985 | 948 | 952 |
+| cms4 | 940 | **1,119** | 963 |
+| cms5 | 987 | 948 | 959 |
+
+- **Where the excess is:** one run in pass cms4. Every other run of that route is 940–1,009 ms,
+  and the medians match (+0.2%).
+- **cms4 was slower overall:** it took 6 min 22 s against about 5 min for every other pass, which
+  points to load on the host during that pass. That is an indication, not proof; the protocol
+  allows no exclusions, so the run counts.
+
+**Departures from the quiet window, disclosed:**
+
+- The orchestrator ran two short gitleaks scans at about 11:23 UTC, during base4 (11:18–11:24).
+  That could only have slowed the **baseline**, which would favour a pass.
+- It pushed two branches and opened two pull requests at 11:24–11:30, during cms5 and base5.
+  These were network calls; GitHub CI runs remotely.
+- No build or test suite ran locally.
+
+**Status:** SC-007 is **not met** in this measurement, and the result is final under the protocol.
+It is listed for the owner's G-gate review. The recommendation is to re-measure on the production
+host (Feature 010), where the dedicated environment removes host-load noise. No product cause was
+found: the route's code path is unchanged since 003 apart from reading from the API, and its
+median is equal.

@@ -15,6 +15,7 @@ import {
   type Step,
   backTo,
   collectionPath,
+  encodeProblems,
   encodeUsedBy,
   intentOf,
   isSingleton,
@@ -362,6 +363,8 @@ export async function resumeAction(form: FormData): Promise<void> {
       }),
     );
     guard(out, here);
+    if (out.kind === 'publishInvalid' || out.kind === 'invalidInput')
+      redirect(backTo(here, 'refused', { p: encodeProblems(out.problems) }));
     if (out.kind !== 'ok') redirect(backTo(here, noticeFor(out)));
     resume = out.body as Resume;
     version = resume.version;
@@ -393,6 +396,8 @@ export async function resumeAction(form: FormData): Promise<void> {
         await api('POST', opPath('resumes', rid, step.op), csrf, stepBody(step, version)),
       );
       guard(o, here);
+      if (o.kind === 'publishInvalid' || o.kind === 'invalidInput')
+        redirect(backTo(here, 'refused', { p: encodeProblems(o.problems) }));
       if (o.kind !== 'ok') redirect(backTo(here, noticeFor(o)));
       version = (o.body as { version?: number } | null)?.version ?? version + 1;
     }

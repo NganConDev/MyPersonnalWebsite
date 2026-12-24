@@ -3,7 +3,8 @@ import { fill } from '../../admin/copy';
 import { RefusedState } from '../../admin/components/States';
 import { Alert } from '../../workspace/components/Alert';
 import type { PortfolioCopy } from '../copy';
-import { type Notice, decodeUsedBy } from '../flow';
+import { type Notice, decodeProblems, decodeUsedBy } from '../flow';
+import { problemMessage } from '../summary';
 import { kindLabel } from '../../media/media-flow';
 
 /** The redirect notice above a page (`?m=`), in the owner's language. */
@@ -53,6 +54,16 @@ export function NoticeView({
         />
         <p className="ws-hint">{p.nInUseHelp}</p>
       </>
+    );
+  }
+  if (m === 'refused') {
+    const problems = decodeProblems(sp.p);
+    return (
+      <RefusedState
+        t={t}
+        title={p.rRefused}
+        items={problems.map((x) => ({ label: problemMessage(x, t, p) }))}
+      />
     );
   }
   if (m === 'conflict') {

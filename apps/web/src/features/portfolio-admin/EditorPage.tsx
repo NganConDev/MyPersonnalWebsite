@@ -6,6 +6,7 @@ import { ErrorState } from '../admin/components/States';
 import { adminCopy } from '../admin/copy';
 import { Icon } from '@/features/design-system/icons';
 import { parsePicked } from '../media/media-flow';
+import { ADD_FIELDS, PICKABLE, addId, parseIds, toCsv } from './image-list';
 import { currentSession, requestNow, workspaceCopy } from '../workspace/server';
 import { NoticeView } from './components/Notices';
 import { ItemEditor, type EditorModel } from './components/ItemEditor';
@@ -103,12 +104,33 @@ export async function EditorPage({
 
   // Images (profile): the stored ones, replaced by one just picked in the library (no-JS path).
   const imageFields = kind === 'profile' ? (['portraitId', 'shareImageId'] as const) : [];
-  const picked = imageFields.length ? parsePicked(sp, imageFields) : null;
-  if (picked) values[picked.field] = picked.id;
+  const allowed = PICKABLE.filter((f) =>
+    kind === 'profile'
+      ? f === 'portraitId' || f === 'shareImageId'
+      : kind === 'projects' && f.startsWith('add'),
+  );
+  const picked = allowed.length ? parsePicked(sp, allowed) : null;
+  // Only an image the API confirms (images only: a document answers null) is ever used.
+  const pickedImage = picked ? await loadImage(picked.id) : null;
+  if (picked && pickedImage) {
+    if (picked.field === ADD_FIELDS.screenshots)
+      values.keepScreenshots = toCsv(addId(parseIds(values.keepScreenshots), picked.id));
+    else if (picked.field === ADD_FIELDS.diagrams)
+      values.keepDiagrams = toCsv(addId(parseIds(values.keepDiagrams), picked.id));
+    else values[picked.field] = picked.id;
+  }
+  const many = (csv: string | undefined) =>
+    Promise.all(
+      parseIds(csv).map(
+        async (i) => (await loadImage(i)) ?? { id: i, name: i, thumbUrl: '', hasAlt: false },
+      ),
+    );
+  const shots = kind === 'projects' ? await many(values.keepScreenshots) : [];
+  const diagrams = kind === 'projects' ? await many(values.keepDiagrams) : [];
   const chosen: Record<string, Awaited<ReturnType<typeof loadImage>>> = {};
   for (const f of imageFields) chosen[f] = values[f] ? await loadImage(values[f] as string) : null;
   for (const f of imageFields) if (values[f] && !chosen[f]) values[f] = '';
-  const images = kind === 'profile' ? await loadImages() : [];
+  const images = kind === 'profile' || kind === 'projects' ? await loadImages() : [];
   const related = await loadRelated(
     { skills: kind === 'experience' || kind === 'projects', projects: kind === 'experience' },
     lang,
@@ -152,6 +174,8 @@ export async function EditorPage({
     pickers: {
       images,
       chosen,
+      shots,
+      diagrams,
       returnTo: here,
       uploadAction: '/workspace/media/upload',
     },

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 
 import {
   backTo,
+  decodeProblems,
   decodeUsedBy,
+  encodeProblems,
   encodeUsedBy,
   itemPath,
   notice,
@@ -146,4 +148,14 @@ test('refused-delete references survive a redirect and are re-validated', () => 
   assert.deepEqual(decodeUsedBy(enc), [{ id: 'p', kind: 'experience', title: 'Role' }]);
   assert.deepEqual(decodeUsedBy('not json'), []);
   assert.deepEqual(decodeUsedBy(undefined), []);
+});
+
+test('a refused publish survives a redirect and is re-validated', () => {
+  const p = [
+    { field: 'mediaId', code: 'not-a-document', message: 'Pick a PDF document.', locale: null },
+  ];
+  assert.deepEqual(decodeProblems(encodeProblems(p)), p);
+  assert.deepEqual(decodeProblems('[{"field":1}]'), []);
+  assert.deepEqual(decodeProblems(undefined), []);
+  assert.equal(notice('refused'), 'refused');
 });

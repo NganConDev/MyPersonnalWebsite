@@ -15,6 +15,7 @@ import type { EditState } from '../flow';
 import type { Values } from '../forms';
 import { inlineErrors, summaryProblems } from '../summary';
 import { isSingleton } from '../flow';
+import { toggle, type Locale } from '../omit';
 import type { Kind } from '../types';
 import type { FieldProblem } from '../wire';
 import { KindFields, type Pickers, type Related } from './Fields';
@@ -80,6 +81,20 @@ export function ItemEditor({
   const v = state.values ?? m.initial;
   const version = Math.max(state.version ?? 0, m.version);
   const [omit, setOmit] = useState({ en: v.omitEn === '1', vi: v.omitVi === '1' });
+  const [kept, setKept] = useState<Record<string, string>>({});
+  // Hiding a language keeps its text (it is still saved); showing it again restores it.
+  const flip = (locale: Locale, on: boolean) => {
+    if (on) {
+      const form = document.getElementById(FORM_ID) as HTMLFormElement | null;
+      const entries = form
+        ? [...new FormData(form).entries()].filter(
+            (e): e is [string, string] => typeof e[1] === 'string',
+          )
+        : [];
+      setKept((k) => toggle(k, entries, locale, true));
+    }
+    setOmit((o) => ({ ...o, [locale]: on }));
+  };
 
   // React resets the form after an action and the guard then reads "clean"; a refused save keeps
   // the owner's text, so mark the form unsaved again once the reset has passed.
@@ -117,7 +132,7 @@ export function ItemEditor({
           value="1"
           defaultChecked={omit.en}
           disabled={omit.vi}
-          onChange={(e) => setOmit((o) => ({ ...o, en: e.target.checked }))}
+          onChange={(e) => flip('en', e.target.checked)}
         />
         <span>{p.omitEn}</span>
       </label>
@@ -128,7 +143,7 @@ export function ItemEditor({
           value="1"
           defaultChecked={omit.vi}
           disabled={omit.en}
-          onChange={(e) => setOmit((o) => ({ ...o, vi: e.target.checked }))}
+          onChange={(e) => flip('vi', e.target.checked)}
         />
         <span>{p.omitVi}</span>
       </label>
@@ -175,6 +190,7 @@ export function ItemEditor({
               v={v}
               err={inline}
               omit={omit}
+              kept={kept}
               t={t}
               p={p}
               csrf={m.csrf}

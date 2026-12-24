@@ -4,10 +4,13 @@ import type { ReactNode } from 'react';
 
 import { BilingualField } from '../../admin/components/BilingualField';
 import { MediaPicker, type PickerImage } from '../../admin/components/MediaPicker';
+import { ImageList } from './ImageList';
+import { ADD_FIELDS } from '../image-list';
 import type { AdminCopy } from '../../admin/copy';
 import { fill } from '../../admin/copy';
 import type { PortfolioCopy } from '../copy';
 import { LIMITS, ROW_MAX, rowCount, type Values } from '../forms';
+import { valueOf } from '../omit';
 import type { Kind } from '../types';
 
 export type Related = {
@@ -17,6 +20,9 @@ export type Related = {
 export type Pickers = {
   images: PickerImage[];
   chosen: Record<string, PickerImage | null>;
+  /** Case-study lists, in saved order. */
+  shots: PickerImage[];
+  diagrams: PickerImage[];
   returnTo: string;
   uploadAction: string;
 };
@@ -26,6 +32,8 @@ export type Ctx = {
   v: Values;
   err: Record<string, string>;
   omit: { en: boolean; vi: boolean };
+  /** Text of omitted languages, kept so toggling the checkbox never loses it. */
+  kept: Record<string, string>;
   t: AdminCopy;
   p: PortfolioCopy;
   csrf: string;
@@ -117,6 +125,16 @@ const omittedOf = (c: Ctx) => ({
   ...(c.omit.vi ? { vi: noteFor(c, 'vi') } : {}),
 });
 
+/** Omitted columns keep their text in hidden inputs, so it is still saved and comes back on toggle. */
+function Kept({ c, names }: { c: Ctx; names: { en: string; vi: string } }) {
+  return (
+    <>
+      {c.omit.en && <input type="hidden" name={names.en} value={valueOf(c.kept, c.v, names.en)} />}
+      {c.omit.vi && <input type="hidden" name={names.vi} value={valueOf(c.kept, c.v, names.vi)} />}
+    </>
+  );
+}
+
 function Bi({
   c,
   base,
@@ -139,18 +157,29 @@ function Bi({
 }) {
   const id = idBase ?? `pf-${base}`;
   return (
-    <BilingualField
-      idBase={id}
-      label={label}
-      limit={limit}
-      multiline={multiline}
-      hint={hint}
-      required={required}
-      t={c.t}
-      en={{ name: `${base}En`, value: c.v[`${base}En`] ?? '', error: c.err[`${id}-en`] }}
-      vi={{ name: `${base}Vi`, value: c.v[`${base}Vi`] ?? '', error: c.err[`${id}-vi`] }}
-      omitted={omittedOf(c)}
-    />
+    <>
+      <BilingualField
+        idBase={id}
+        label={label}
+        limit={limit}
+        multiline={multiline}
+        hint={hint}
+        required={required}
+        t={c.t}
+        en={{
+          name: `${base}En`,
+          value: valueOf(c.kept, c.v, `${base}En`),
+          error: c.err[`${id}-en`],
+        }}
+        vi={{
+          name: `${base}Vi`,
+          value: valueOf(c.kept, c.v, `${base}Vi`),
+          error: c.err[`${id}-vi`],
+        }}
+        omitted={omittedOf(c)}
+      />
+      <Kept c={c} names={{ en: `${base}En`, vi: `${base}Vi` }} />
+    </>
   );
 }
 
@@ -310,16 +339,27 @@ const ids = (s: string | undefined) => (s ? s.split(',').filter(Boolean) : []);
 function ResultText({ c, i }: { c: Ctx; i: number }) {
   const id = `pf-caseStudy-results-${i}-text`;
   return (
-    <BilingualField
-      idBase={id}
-      label={c.p.fResultText}
-      limit={LIMITS.case}
-      multiline
-      t={c.t}
-      en={{ name: `res.${i}.en`, value: c.v[`res.${i}.en`] ?? '', error: c.err[`${id}-en`] }}
-      vi={{ name: `res.${i}.vi`, value: c.v[`res.${i}.vi`] ?? '', error: c.err[`${id}-vi`] }}
-      omitted={omittedOf(c)}
-    />
+    <>
+      <BilingualField
+        idBase={id}
+        label={c.p.fResultText}
+        limit={LIMITS.case}
+        multiline
+        t={c.t}
+        en={{
+          name: `res.${i}.en`,
+          value: valueOf(c.kept, c.v, `res.${i}.en`),
+          error: c.err[`${id}-en`],
+        }}
+        vi={{
+          name: `res.${i}.vi`,
+          value: valueOf(c.kept, c.v, `res.${i}.vi`),
+          error: c.err[`${id}-vi`],
+        }}
+        omitted={omittedOf(c)}
+      />
+      <Kept c={c} names={{ en: `res.${i}.en`, vi: `res.${i}.vi` }} />
+    </>
   );
 }
 
@@ -341,16 +381,27 @@ function ChallengeRow({ c, i }: { c: Ctx; i: number }) {
     const id = `pf-caseStudy-challenges-${i}-${part}`;
     const base = `ch.${i}.${part}`;
     return (
-      <BilingualField
-        idBase={id}
-        label={label}
-        limit={LIMITS.case}
-        multiline
-        t={c.t}
-        en={{ name: `${base}En`, value: c.v[`${base}En`] ?? '', error: c.err[`${id}-en`] }}
-        vi={{ name: `${base}Vi`, value: c.v[`${base}Vi`] ?? '', error: c.err[`${id}-vi`] }}
-        omitted={omittedOf(c)}
-      />
+      <>
+        <BilingualField
+          idBase={id}
+          label={label}
+          limit={LIMITS.case}
+          multiline
+          t={c.t}
+          en={{
+            name: `${base}En`,
+            value: valueOf(c.kept, c.v, `${base}En`),
+            error: c.err[`${id}-en`],
+          }}
+          vi={{
+            name: `${base}Vi`,
+            value: valueOf(c.kept, c.v, `${base}Vi`),
+            error: c.err[`${id}-vi`],
+          }}
+          omitted={omittedOf(c)}
+        />
+        <Kept c={c} names={{ en: `${base}En`, vi: `${base}Vi` }} />
+      </>
     );
   };
   return (
@@ -512,8 +563,6 @@ export function KindFields(c: Ctx) {
               none={p.fRelatedNone}
             />
             <input type="hidden" name="featured" value={v.featured ?? ''} />
-            <input type="hidden" name="keepDiagrams" value={v.keepDiagrams ?? ''} />
-            <input type="hidden" name="keepScreenshots" value={v.keepScreenshots ?? ''} />
           </Section>
           <Section id="case-study" title={p.secCaseStudy}>
             <p className="ws-hint">{p.paragraphsHint}</p>
@@ -541,13 +590,20 @@ export function KindFields(c: Ctx) {
               limit={LIMITS.case * 4}
               multiline
             />
-            {ids(v.keepDiagrams).length + ids(v.keepScreenshots).length > 0 && (
-              <p className="ws-hint">
-                {fill(p.fKeptImages, {
-                  n: ids(v.keepDiagrams).length + ids(v.keepScreenshots).length,
-                })}
-              </p>
-            )}
+            <ImageList
+              key={`d-${c.pickers.diagrams.map((i) => i.id).join()}`}
+              name="keepDiagrams"
+              addName={ADD_FIELDS.diagrams}
+              label={p.imgDiagrams}
+              initial={c.pickers.diagrams}
+              pool={c.pickers.images}
+              returnTo={c.pickers.returnTo}
+              uploadAction={c.pickers.uploadAction}
+              csrf={c.csrf}
+              t={t}
+              emptyText={p.imgNone}
+              editAlt={p.imgEditAlt}
+            />
             <Rows
               c={c}
               prefix="ch"
@@ -574,6 +630,20 @@ export function KindFields(c: Ctx) {
                 </>
               )}
             </Rows>
+            <ImageList
+              key={`s-${c.pickers.shots.map((i) => i.id).join()}`}
+              name="keepScreenshots"
+              addName={ADD_FIELDS.screenshots}
+              label={p.imgShots}
+              initial={c.pickers.shots}
+              pool={c.pickers.images}
+              returnTo={c.pickers.returnTo}
+              uploadAction={c.pickers.uploadAction}
+              csrf={c.csrf}
+              t={t}
+              emptyText={p.imgNone}
+              editAlt={p.imgEditAlt}
+            />
           </Section>
           <Section id="links" title={p.secLinks}>
             <Rows c={c} prefix="link" legend={p.fLinks} hint={p.rowBlankHint} what={p.fLinkUrl}>

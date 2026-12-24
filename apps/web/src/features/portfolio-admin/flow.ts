@@ -6,7 +6,7 @@
 import { resolveIntent } from '../admin/publish.ts';
 import type { ItemState, Visibility } from '../admin/status.ts';
 import { safeReturnPath } from '../admin/table.ts';
-import { parseUsedBy } from './problems.ts';
+import { parseProblems, parseUsedBy } from './problems.ts';
 import { LIST_TYPES, PORTFOLIO, type Kind, type ListKind, type SingletonKind } from './types.ts';
 import type { FieldProblem, UsedBy } from './wire.ts';
 import type { Values } from './forms.ts';
@@ -165,6 +165,7 @@ const NOTICES = [
   'unavailable',
   'gone',
   'resume-saved',
+  'refused',
   'featured-saved',
   'featured-stale',
   'featured-invalid',
@@ -179,6 +180,21 @@ export function encodeUsedBy(u: UsedBy[]): string {
   while (list.length > 1 && JSON.stringify(list).length > 1200) list = list.slice(0, -1);
   return JSON.stringify(list);
 }
+/** `?p=` carries the problems of a refused publish through a redirect (bounded, re-validated). */
+export function encodeProblems(p: FieldProblem[]): string {
+  let list = p.slice(0, 10);
+  while (list.length > 1 && JSON.stringify(list).length > 1500) list = list.slice(0, -1);
+  return JSON.stringify(list);
+}
+export function decodeProblems(raw: string | string[] | undefined): FieldProblem[] {
+  if (typeof raw !== 'string' || raw.length > 2000) return [];
+  try {
+    return parseProblems(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
 export function decodeUsedBy(raw: string | string[] | undefined): UsedBy[] {
   if (typeof raw !== 'string' || raw.length > 2000) return [];
   try {

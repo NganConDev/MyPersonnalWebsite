@@ -195,3 +195,11 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
 - (from 010 planning) Media deletion is deferred: T020's delete moves the object directory to
   `trash/<uuid>.<ts>/` after the row commits, and the hourly sweep removes trash older than 48 h, so a
   backup taken during a delete never references a missing file (010 backup-set contract).
+- (orchestrator, T038 review) T039 expectations: SVG diagram fixtures become raster (the API refuses
+  SVG by design), so the 003 project-page visual references that show a diagram are regenerated with
+  review — every other 003 reference must pass unchanged. Assertions that change and why (from
+  frontend-005c): portfolio-projects.spec.ts L46 (diagram src → /media/{id}/{sha8}/…webp), L97 (SVG
+  request check removed), L103–107 (file-route 404s → unknown/non-public /media and /files ids 404);
+  portfolio-resume.spec.ts L12 (/en/resume/file → viewUrl), L23 (?download=1 → /files URL), L28 (VI);
+  grep portfolio-seo/home/a11y specs for /media/ and resume/file. Plain srcset replaces the R9
+  next/image loader (deviation; Lighthouse in T039 decides).

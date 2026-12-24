@@ -2,7 +2,7 @@
 mod common;
 
 use api::features::identity::jobs::{self, LOCK_KEY, Run};
-use common::roles::retention_user;
+use common::roles::{require_matching_logins, retention_user};
 use common::*;
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -109,6 +109,7 @@ async fn purge_runs_through_the_retention_login_and_is_recorded(admin: PgPool) {
     .await
     .unwrap();
 
+    require_matching_logins(&admin, &[(retention_user(), "RETENTION_DB_PASSWORD")]).await;
     let options = retention_options(&admin, &retention_password());
     let run = jobs::run_once(&pool, Some(&options)).await.unwrap();
     assert_eq!(

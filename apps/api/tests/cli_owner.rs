@@ -1,25 +1,32 @@
 //! Feature 004 T076: `owner create` and `owner reset`. Runs the real binary against a test
-//! database with the runtime login, as compose does.
+//! database acting as the runtime role, as compose does.
+//!
+//! The binary connects with the bootstrap credentials the test harness already authenticated with
+//! and becomes the runtime login user at connection start (`options=-c role=…`), so it has exactly
+//! that user's privileges. It never uses the runtime user's password: login passwords are
+//! cluster-wide and belong to whichever stack's `.env` set them last, so a test that depends on
+//! them fails whenever another checkout's run (or `make db-roles`) has set different ones.
 mod common;
 
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Output, Stdio};
 
-use common::roles::{login, runtime_user};
-use sqlx::PgPool;
+use common::roles::{refused, runtime_user};
+use sqlx::{Connection, PgPool};
 
 const GOOD: &str = "tide-lantern-orbit-42";
 
 fn runtime_url(admin: &PgPool) -> String {
-    let o = admin.connect_options();
+    // The harness's own URL (loaded by sqlx::test, `.env` included), pointed at this test's
+    // database, with the session role set to the runtime login user at startup.
+    let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let base = base.split('?').next().unwrap();
+    let server = &base[..base.rfind('/').expect("DATABASE_URL has a database")];
     format!(
-        "postgres://{}:{}@{}:{}/{}",
-        runtime_user(),
-        login("APP_DB_PASSWORD", ""),
-        o.get_host(),
-        o.get_port(),
-        o.get_database().unwrap()
+        "{server}/{}?options=-c%20role%3D{}",
+        admin.connect_options().get_database().unwrap(),
+        runtime_user()
     )
 }
 
@@ -60,6 +67,71 @@ async fn owners(admin: &PgPool) -> i64 {
         .fetch_one(admin)
         .await
         .unwrap()
+}
+
+/// The binary itself runs as the runtime role: take away one runtime grant it needs (in this
+/// test's database only) and the same command fails and changes nothing; a superuser session
+/// would not have noticed. Granted back, it succeeds.
+#[sqlx::test(migrations = false)]
+async fn the_spawned_cli_is_bound_by_the_runtime_grants(admin: PgPool) {
+    common::roles::migrated(&admin).await;
+    seeded(&admin).await;
+    let before = state(&admin).await;
+    let grant = |verb: &str| {
+        format!(
+            r#"{verb} INSERT ON security_events {} app_runtime, "{}""#,
+            if verb == "GRANT" { "TO" } else { "FROM" },
+            runtime_user()
+        )
+    };
+    sqlx::raw_sql(sqlx::AssertSqlSafe(grant("REVOKE")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let o = run(&admin, &["reset", "--throttle"], None);
+    assert_ne!(code(&o), 0, "ran without the runtime grant: {}", text(&o));
+    assert_eq!(state(&admin).await.failed, before.failed, "rolled back");
+    assert_eq!(events(&admin, "throttle_cleared").await, 0);
+
+    sqlx::raw_sql(sqlx::AssertSqlSafe(grant("GRANT")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let o = run(&admin, &["reset", "--throttle"], None);
+    assert_eq!(code(&o), 0, "{}", text(&o));
+    assert_eq!(state(&admin).await.failed, 0);
+    assert_eq!(events(&admin, "throttle_cleared").await, 1);
+}
+
+/// The URL the CLI gets drops to the runtime login user at connection start: the session has that
+/// user's privileges and none of the bootstrap superuser's. (Only `RESET ROLE` would undo it; the
+/// binary never issues one.)
+#[sqlx::test(migrations = false)]
+async fn the_cli_connection_has_only_the_runtime_users_privileges(admin: PgPool) {
+    common::roles::migrated(&admin).await;
+    let mut conn = sqlx::PgConnection::connect(&runtime_url(&admin))
+        .await
+        .unwrap();
+    let (user, superuser): (String, bool) = sqlx::query_as(
+        "SELECT current_user::text, rolsuper FROM pg_roles WHERE rolname = current_user",
+    )
+    .fetch_one(&mut conn)
+    .await
+    .unwrap();
+    assert_eq!(user, runtime_user());
+    assert!(!superuser);
+    // What only the bootstrap user (or the migrator) may do is refused with 42501.
+    for sql in [
+        "CREATE ROLE nnk_cli_probe",
+        "DELETE FROM security_events",
+        "TRUNCATE owner",
+        "CREATE TABLE public.cli_probe (id int)",
+        "ALTER TABLE owner ADD COLUMN probe int",
+    ] {
+        assert!(refused(&mut conn, sql).await, "allowed: {sql}");
+    }
+    // …while the runtime grants the CLI needs still work.
+    assert!(!refused(&mut conn, "SELECT count(*) FROM owner").await);
 }
 
 #[sqlx::test(migrations = false)]

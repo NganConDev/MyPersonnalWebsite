@@ -84,6 +84,18 @@ async fn pre_004_volume_upgrades_without_data_change_and_idempotently(pool: PgPo
         .await
         .unwrap();
 
+    // The scripts set the three login users' passwords: only run them when doing so changes
+    // nothing (see `require_matching_logins`).
+    require_matching_logins(
+        &pool,
+        &[
+            (runtime_user(), "APP_DB_PASSWORD"),
+            (migrator_user(), "MIGRATION_DB_PASSWORD"),
+            (retention_user(), "RETENTION_DB_PASSWORD"),
+        ],
+    )
+    .await;
+
     // 1. A volume as `main` left it: the app user owns the database and its objects, and the old
     //    in-process migrator has created its history table.
     run_script(

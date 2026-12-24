@@ -8,6 +8,11 @@ use common::identity::*;
 use common::*;
 use sqlx::PgPool;
 
+/// `password::VERIFICATIONS` is process-wide, and the tests in this binary run in parallel. The
+/// tests that measure it take this lock for writing; every other test takes it for reading, so no
+/// sign-in of another test can land between their two readings.
+static HASHING: tokio::sync::RwLock<()> = tokio::sync::RwLock::const_new(());
+
 async fn count_events(admin: &PgPool, kind: &str) -> i64 {
     sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM security_events WHERE event_type::text = $1"#,
@@ -21,6 +26,7 @@ async fn count_events(admin: &PgPool, kind: &str) -> i64 {
 // T043: 50 parallel sign-ins from one source: at most 10 are evaluated.
 #[sqlx::test(migrations = false)]
 async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
+    let _hashing = HASHING.write().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     let before =
@@ -52,9 +58,9 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
     assert_eq!(attempts, 50, "every attempt was reserved first");
     let after =
         api::features::identity::password::VERIFICATIONS.load(std::sync::atomic::Ordering::Relaxed);
-    // Other tests in this binary may hash concurrently, so this is an upper bound only.
+    // HASHING keeps every other test of this binary out, so this counts this test alone.
     assert!(
-        after - before <= 10 + 8,
+        after - before <= 10,
         "at most 10 evaluated here: {}",
         after - before
     );
@@ -87,6 +93,7 @@ async fn one_source_gets_at_most_ten_evaluations_per_window(admin: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn the_account_gap_is_reserved_atomically_and_returns_retry_after(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     sqlx::query!("UPDATE owner SET failed_attempts = 8")
@@ -132,6 +139,7 @@ async fn the_account_gap_is_reserved_atomically_and_returns_retry_after(admin: P
 
 #[sqlx::test(migrations = false)]
 async fn the_ceiling_triggers_at_100_failures_and_is_recorded(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     sqlx::query!("UPDATE owner SET failed_attempts = 99")
@@ -166,6 +174,7 @@ async fn the_ceiling_triggers_at_100_failures_and_is_recorded(admin: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn a_completed_sign_in_clears_its_source(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     let mut b = Browser::new(pool.clone(), "198.51.100.40:5000");
@@ -180,6 +189,7 @@ async fn a_completed_sign_in_clears_its_source(admin: PgPool) {
 // T044: resource exhaustion.
 #[sqlx::test(migrations = false)]
 async fn hashing_never_holds_a_connection(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     roles::migrated(&admin).await;
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -208,6 +218,7 @@ async fn hashing_never_holds_a_connection(admin: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn a_saturated_hasher_returns_503_with_retry_after(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     let mut settings = identity();
@@ -242,6 +253,7 @@ async fn a_saturated_hasher_returns_503_with_retry_after(admin: PgPool) {
 
 #[sqlx::test(migrations = false)]
 async fn oversized_bodies_are_413_and_long_passwords_are_not_hashed(admin: PgPool) {
+    let _hashing = HASHING.write().await;
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;
     let mut b = Browser::new(pool.clone(), "198.51.100.70:5000");
@@ -268,6 +280,7 @@ async fn oversized_bodies_are_413_and_long_passwords_are_not_hashed(admin: PgPoo
 /// comparing against `now()` (its own, earlier, transaction start) refused correct passwords.
 #[sqlx::test(migrations = false)]
 async fn concurrent_reservations_with_no_gap_owed_all_go_ahead(admin: PgPool) {
+    let _hashing = HASHING.read().await;
     use api::features::identity::owner::{self, Reservation};
     let pool = runtime_pool(&admin).await;
     provision(&pool, true).await;

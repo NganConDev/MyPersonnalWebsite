@@ -53,7 +53,10 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
     image: platform-api:${GIT_SHA:-dev}
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      # API_APP_ENV lets CI (and an isolated test stack) run only the api as `test`, which the e2e
+      # content reset and `portfolio import --fixtures` require, while web keeps APP_ENV. The
+      # production override sets APP_ENV: production for the api and ignores API_APP_ENV.
+      APP_ENV: ${API_APP_ENV:-${APP_ENV:-development}}
       # Runtime role: data access only, no DDL (audit H04, Feature 004 R10).
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       # Purge-only role for security-event retention (R10, R11).

@@ -12,15 +12,10 @@
  *
  * Wired as the config's `globalSetup` when `E2E_SEED_FIXTURES=1` (see ../global-setup.ts).
  * It refuses unless the compose project is an isolated one (never `personal002`, the owner's
- * stack with the real account, nor the default `platform`), and it never passes the real-import
- * flag (`--confirm-real-import`, formerly `--i-know-this-is-the-owner-db`).
- *
- * Waiting on backend-005's guard change (assigned 2026-12-24): dry-run always allowed; a real
- * import always needs the explicit flag; `--fixtures` needs APP_ENV=test and is refused while the
- * database holds any non-fixture row. That is why seeding always starts with `freshContent()`
- * (owner-support.ts), which empties the content tables and media first. Until that change lands,
- * the import refuses on every compose stack (its port check reads `db:5432`) and seeding fails
- * loudly with exit 7.
+ * stack with the real account, nor the default `platform`), and it never passes
+ * `--confirm-real-import`. The import's guards (1604c17) go by intent and data: `--fixtures` needs
+ * APP_ENV=test and refuses a database holding any non-fixture row, so seeding always starts with
+ * `freshContent()` (owner-support.ts), which empties the content tables and media first.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -97,7 +92,7 @@ export function seedFixtures(): SeedResult {
   if (run.status !== 0) {
     const why =
       run.status === 7
-        ? 'refused (exit 7): needs APP_ENV=test, an empty content database, and the guard fix'
+        ? 'refused (exit 7): --fixtures needs APP_ENV=test and a database with fixture rows only'
         : run.status === 2
           ? 'the export file is invalid (exit 2)'
           : `failed (exit ${run.status ?? 'signal'})`;

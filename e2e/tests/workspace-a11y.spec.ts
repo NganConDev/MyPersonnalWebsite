@@ -3,6 +3,7 @@
 // adds the content pages and states.
 import { readFileSync } from 'node:fs';
 
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
@@ -13,7 +14,7 @@ import {
   resetThrottles,
   USERNAME,
 } from './owner-support.ts';
-import { checkAxe, noOverflow } from './support.ts';
+import { noOverflow } from './support.ts';
 
 test.skip(!enabled, 'needs E2E_OWNER_RESET=1 (resets the e2e owner of the running stack)');
 test.describe.configure({ mode: 'serial', timeout: 300_000 });
@@ -21,6 +22,46 @@ test.describe.configure({ mode: 'serial', timeout: 300_000 });
 const WIDTHS = [320, 768, 1280];
 const SCHEMES = ['light', 'dark'] as const;
 const LANGS = ['en', 'vi'] as const;
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/**
+ * checkAxe (support.ts) at the sweep's scroll position, with one exception for target-size: a
+ * target that the viewport edge cuts off is scrolled fully into view and measured again, and it
+ * counts only if it still fails there. axe reads the cut-off part as obscured, which is an artefact
+ * of where the page happens to be scrolled, not of the layout. A target too small or crowded by a
+ * neighbour fails in full view too. Every other rule is unchanged.
+ */
+async function checkAxe(page: Page) {
+  const scan = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const violations: [string, unknown[]][] = [];
+  for (const v of scan.violations) {
+    const nodes: unknown[] = [];
+    for (const n of v.nodes) {
+      const selector = n.target.join(' ');
+      const cut =
+        v.id === 'target-size' &&
+        (await page.locator(selector).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top < 0 || r.bottom > window.innerHeight;
+        }));
+      if (!cut) {
+        nodes.push(n.target);
+        continue;
+      }
+      const y = await page.evaluate(() => window.scrollY);
+      await page.locator(selector).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const again = await new AxeBuilder({ page })
+        .withRules(['target-size'])
+        .include(selector)
+        .analyze();
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      if (again.violations.length) nodes.push(n.target);
+    }
+    if (nodes.length) violations.push([v.id, nodes]);
+  }
+  expect(violations).toEqual([]);
+}
 
 async function language(ctx: BrowserContext, base: string, lang: 'en' | 'vi') {
   await ctx.addCookies([{ name: 'ws_language', value: lang, url: `${base}/workspace` }]);

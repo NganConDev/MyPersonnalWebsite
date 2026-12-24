@@ -645,6 +645,22 @@ async fn every_005_operation_matches_the_document(admin: PgPool) {
     )
     .await;
 
+    // The content activity page (T040): typed `details` and `subject` on the events written above.
+    let events = w
+        .call(
+            "get",
+            "/owner/security-events",
+            "/owner/security-events?group=content&limit=50",
+            None,
+        )
+        .await;
+    assert!(
+        events["items"].as_array().is_some_and(|i| !i.is_empty()
+            && i.iter()
+                .all(|e| e["subject"].is_object() || e["type"] == "content_imported")),
+        "{events}"
+    );
+
     // Every JSON operation of the 005 tags was exercised.
     let mut missing = Vec::new();
     for (path, ops) in w.doc.0["paths"].as_object().unwrap() {

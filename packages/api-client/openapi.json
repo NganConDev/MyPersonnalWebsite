@@ -3694,6 +3694,15 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "`content`: only the content and media events (the page and its cursors)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3708,7 +3717,7 @@
             }
           },
           "400": {
-            "description": "Malformed cursor or limit",
+            "description": "Malformed cursor or limit, or an unknown group",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6410,9 +6419,90 @@
         },
         "additionalProperties": false
       },
+      "ContentKind": {
+        "type": "string",
+        "description": "Every kind of publishable content. Serialized into audit `details.kind` and `media_usages`.",
+        "enum": [
+          "profile",
+          "contact_channel",
+          "social_profile",
+          "experience",
+          "education",
+          "skill_group",
+          "project",
+          "resume",
+          "media"
+        ]
+      },
       "DatabaseCheck": {
         "type": "string",
         "enum": ["ok", "unavailable"]
+      },
+      "Details": {
+        "type": "object",
+        "description": "data-model.md `security_events.details`: every field is a number or a closed enum.",
+        "properties": {
+          "count": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "csrf": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": ["string", "null"]
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ContentKind",
+                "description": "Feature 005 R11: which content an event is about (`{kind, id}`), and what caused it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recoveryCodesRemaining": {
+            "type": ["integer", "null"],
+            "format": "int64"
+          },
+          "retryAfterSecs": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "minimum": 0
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ThrottleScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Step"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "Education": {
         "allOf": [
@@ -6523,6 +6613,19 @@
           }
         },
         "additionalProperties": false
+      },
+      "EventSubject": {
+        "type": "object",
+        "description": "The content an event is about. `title` is looked up when the page is read (never stored, so\nrenames show and no text is kept in the log), at most 300 characters; absent when the item is\ngone (the page shows \"Deleted <kind>\").",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ContentKind"
+          },
+          "title": {
+            "type": ["string", "null"]
+          }
+        }
       },
       "EventType": {
         "type": "string",
@@ -8376,7 +8479,8 @@
             "type": ["string", "null"]
           },
           "details": {
-            "type": "object"
+            "$ref": "#/components/schemas/Details",
+            "description": "Typed numbers and closed enums only; the keys of [`events::Details`]."
           },
           "id": {
             "type": "string"
@@ -8390,6 +8494,17 @@
           },
           "source": {
             "type": ["string", "null"]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EventSubject",
+                "description": "Content and media events (005 R11): what the event is about, named now."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "type": {
             "$ref": "#/components/schemas/EventType"
@@ -8700,6 +8815,16 @@
         "type": "string",
         "enum": ["draft", "scheduled", "published", "archived"]
       },
+      "Step": {
+        "type": "string",
+        "description": "Which step an event refers to.",
+        "enum": ["sign_in", "second_factor", "recovery_code", "enrollment", "reauthentication"]
+      },
+      "ThrottleScope": {
+        "type": "string",
+        "description": "Which throttle stopped an attempt (R6).",
+        "enum": ["source", "account", "ceiling", "media_upload"]
+      },
       "TotpEnrollment": {
         "type": "object",
         "description": "A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.",
@@ -8760,6 +8885,11 @@
           }
         },
         "additionalProperties": false
+      },
+      "Trigger": {
+        "type": "string",
+        "description": "What caused a content event (audit `details.trigger`; the 006A feed filters on `schedule`).",
+        "enum": ["owner", "schedule", "import"]
       },
       "TypeCount": {
         "type": "object",

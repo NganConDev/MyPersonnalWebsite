@@ -55,6 +55,35 @@ pub enum EventType {
 }
 
 impl EventType {
+    /// Feature 005 R11: the content and media events (the activity page's "Content" filter).
+    pub const CONTENT: [Self; 13] = [
+        Self::ContentPublished,
+        Self::ContentUnpublished,
+        Self::ContentScheduled,
+        Self::ContentArchived,
+        Self::ContentRestored,
+        Self::ContentDeleted,
+        Self::ContentScheduleFailed,
+        Self::ContentVisibilityChanged,
+        Self::MediaUploaded,
+        Self::MediaReplaced,
+        Self::MediaDeleted,
+        Self::MediaUploadRefused,
+        Self::ContentImported,
+    ];
+
+    pub fn is_content(self) -> bool {
+        Self::CONTENT.contains(&self)
+    }
+
+    /// The database label (`security_event_type`), as serialized.
+    pub fn as_str(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+
     pub const ALL: [Self; 40] = [
         Self::SignInSucceeded,
         Self::PasswordFailed,
@@ -387,12 +416,15 @@ pub enum Page {
 
 /// One page of events, newest first, and whether more exist beyond each end it was read toward.
 /// Reads `limit + 1` rows to learn whether there is a further page.
+/// `only`: restrict the page (and so its cursors) to these types; `None` is every type.
 pub async fn page(
     pool: &sqlx::PgPool,
     which: Page,
     limit: i64,
+    only: Option<&[EventType]>,
 ) -> Result<(Vec<Row>, bool), sqlx::Error> {
     let take = limit + 1;
+    let only: Option<Vec<String>> = only.map(|t| t.iter().map(|e| e.as_str()).collect());
     let mut rows = match which {
         Page::Newest => {
             sqlx::query_as!(
@@ -401,9 +433,11 @@ pub async fn page(
                           outcome AS "outcome: Outcome", source, browser,
                           details::text AS "details!"
                    FROM security_events
+                   WHERE ($2::text[] IS NULL OR event_type::text = ANY($2))
                    ORDER BY occurred_at DESC, id DESC
                    LIMIT $1"#,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?
@@ -416,11 +450,13 @@ pub async fn page(
                           details::text AS "details!"
                    FROM security_events
                    WHERE (occurred_at, id) < ($1, $2)
+                     AND ($4::text[] IS NULL OR event_type::text = ANY($4))
                    ORDER BY occurred_at DESC, id DESC
                    LIMIT $3"#,
                 c.at,
                 c.id,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?
@@ -433,11 +469,13 @@ pub async fn page(
                           details::text AS "details!"
                    FROM security_events
                    WHERE (occurred_at, id) > ($1, $2)
+                     AND ($4::text[] IS NULL OR event_type::text = ANY($4))
                    ORDER BY occurred_at ASC, id ASC
                    LIMIT $3"#,
                 c.at,
                 c.id,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?

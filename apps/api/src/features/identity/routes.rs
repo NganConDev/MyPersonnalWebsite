@@ -1319,8 +1319,50 @@ pub struct SecurityEventView {
     pub browser: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    #[schema(value_type = Object)]
+    /// Typed numbers and closed enums only; the keys of [`events::Details`].
+    #[schema(value_type = events::Details)]
     pub details: serde_json::Value,
+    /// Content and media events (005 R11): what the event is about, named now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<EventSubject>,
+}
+
+/// The content an event is about. `title` is looked up when the page is read (never stored, so
+/// renames show and no text is kept in the log), at most 300 characters; absent when the item is
+/// gone (the page shows "Deleted <kind>").
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EventSubject {
+    pub kind: crate::features::publishing::registry::ContentKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+const SUBJECT_TITLE_MAX: usize = 300;
+
+/// `subject` for a content event from its stored `details.kind` and `details.id`.
+async fn subject(
+    conn: &mut sqlx::PgConnection,
+    registry: &crate::features::publishing::registry::Registry,
+    details: &serde_json::Value,
+) -> Result<Option<EventSubject>, sqlx::Error> {
+    use crate::features::publishing::registry::ContentKind;
+    let Some(kind) = details["kind"].as_str().and_then(ContentKind::parse) else {
+        return Ok(None);
+    };
+    let id = details["id"]
+        .as_str()
+        .and_then(|s| uuid::Uuid::try_parse(s).ok());
+    let title = registry
+        .describe(conn, kind, id)
+        .await?
+        .map(|t| cap_title(&t));
+    Ok(Some(EventSubject { kind, title }))
+}
+
+/// At most [`SUBJECT_TITLE_MAX`] characters (not bytes), never splitting a character.
+fn cap_title(t: &str) -> String {
+    t.chars().take(SUBJECT_TITLE_MAX).collect()
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -1339,15 +1381,19 @@ pub struct SecurityEventPage {
 const EVENTS_DEFAULT: i64 = 25;
 const EVENTS_MAX: i64 = 50;
 
-/// Reads `before`, `after` and `limit`; anything malformed or repeated is a 400.
-fn events_query(query: Option<&str>) -> Result<(events::Page, i64), ApiError> {
-    let (mut before, mut after, mut limit) = (None, None, None);
+/// Reads `before`, `after`, `limit` and `group`; anything malformed, repeated or unknown is a
+/// 400. `group=content` keeps the 13 content and media event types only.
+fn events_query(
+    query: Option<&str>,
+) -> Result<(events::Page, i64, Option<&'static [EventType]>), ApiError> {
+    let (mut before, mut after, mut limit, mut group) = (None, None, None, None);
     for pair in query.unwrap_or("").split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').ok_or(ApiError::BadRequest)?;
         let slot = match k {
             "before" => &mut before,
             "after" => &mut after,
             "limit" => &mut limit,
+            "group" => &mut group,
             _ => return Err(ApiError::BadRequest),
         };
         if slot.replace(v).is_some() {
@@ -1368,7 +1414,12 @@ fn events_query(query: Option<&str>) -> Result<(events::Page, i64), ApiError> {
         (None, Some(a)) => events::Page::After(cursor(a)?),
         (Some(_), Some(_)) => return Err(ApiError::BadRequest),
     };
-    Ok((page, limit))
+    let only: Option<&'static [EventType]> = match group {
+        None => None,
+        Some("content") => Some(&EventType::CONTENT),
+        Some(_) => return Err(ApiError::BadRequest),
+    };
+    Ok((page, limit, only))
 }
 
 /// Security activity, newest first, with keyset paging over `(occurred_at, id)` (US7).
@@ -1381,10 +1432,11 @@ fn events_query(query: Option<&str>) -> Result<(events::Page, i64), ApiError> {
         ("before" = Option<String>, Query, description = "Older than this cursor (`nextCursor`)"),
         ("after" = Option<String>, Query, description = "Newer than this cursor (`prevCursor`)"),
         ("limit" = Option<i64>, Query, description = "1 to 50; 25 by default"),
+        ("group" = Option<String>, Query, description = "`content`: only the content and media events (the page and its cursors)"),
     ),
     responses(
         (status = 200, description = "One page, newest first", body = SecurityEventPage),
-        (status = 400, description = "Malformed cursor or limit", body = Problem, content_type = "application/problem+json"),
+        (status = 400, description = "Malformed cursor or limit, or an unknown group", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "Enrollment required", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
@@ -1395,8 +1447,8 @@ async fn list_security_events(
     _session: Session<level::Full>,
     uri: axum::http::Uri,
 ) -> Result<Json<SecurityEventPage>, ApiError> {
-    let (which, limit) = events_query(uri.query())?;
-    let (rows, more) = events::page(&state.pool, which, limit)
+    let (which, limit, only) = events_query(uri.query())?;
+    let (rows, more) = events::page(&state.pool, which, limit, only)
         .await
         .map_err(internal("event page"))?;
     let first = rows.first().map(events::Cursor::of);
@@ -1407,18 +1459,33 @@ async fn list_security_events(
         events::Page::Before(_) => (more, true),
         events::Page::After(_) => (true, more),
     };
-    let items = rows
-        .into_iter()
-        .map(|r| SecurityEventView {
+    let mut items = Vec::with_capacity(rows.len());
+    let mut conn = None;
+    for r in rows {
+        let details: serde_json::Value =
+            serde_json::from_str(&r.details).unwrap_or_else(|_| serde_json::json!({}));
+        let subject = if r.event_type.is_content() {
+            let c = match &mut conn {
+                Some(c) => c,
+                None => conn.insert(state.pool.acquire().await.map_err(internal("acquire"))?),
+            };
+            subject(c, &state.registry, &details)
+                .await
+                .map_err(internal("event subject"))?
+        } else {
+            None
+        };
+        items.push(SecurityEventView {
             id: r.id.to_string(),
             occurred_at: r.occurred_at,
             kind: r.event_type,
             outcome: r.outcome,
             browser: r.browser,
             source: r.source,
-            details: serde_json::from_str(&r.details).unwrap_or_else(|_| serde_json::json!({})),
-        })
-        .collect();
+            details,
+            subject,
+        });
+    }
     Ok(Json(SecurityEventPage {
         items,
         next_cursor: older.then_some(last).flatten().map(|c| c.encode()),
@@ -1794,4 +1861,13 @@ async fn regenerate_recovery_codes(
         Json(body),
     )
         .into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn subject_titles_cap_at_300_characters() {
+        assert_eq!(super::cap_title(&"ü".repeat(320)).chars().count(), 300);
+        assert_eq!(super::cap_title("Atlas"), "Atlas");
+    }
 }

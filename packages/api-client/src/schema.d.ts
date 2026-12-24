@@ -1026,8 +1026,37 @@ export interface components {
        */
       version: number;
     };
+    /**
+     * @description Every kind of publishable content. Serialized into audit `details.kind` and `media_usages`.
+     * @enum {string}
+     */
+    ContentKind:
+      | 'profile'
+      | 'contact_channel'
+      | 'social_profile'
+      | 'experience'
+      | 'education'
+      | 'skill_group'
+      | 'project'
+      | 'resume'
+      | 'media';
     /** @enum {string} */
     DatabaseCheck: 'ok' | 'unavailable';
+    /** @description data-model.md `security_events.details`: every field is a number or a closed enum. */
+    Details: {
+      /** Format: int64 */
+      count?: number | null;
+      csrf?: string | null;
+      id?: string | null;
+      kind?: components['schemas']['ContentKind'] | null;
+      /** Format: int64 */
+      recoveryCodesRemaining?: number | null;
+      /** Format: int64 */
+      retryAfterSecs?: number | null;
+      scope?: components['schemas']['ThrottleScope'] | null;
+      step?: components['schemas']['Step'] | null;
+      trigger?: components['schemas']['Trigger'] | null;
+    };
     Education: components['schemas']['Meta'] & {
       endMonth?: string | null;
       fieldEn?: string | null;
@@ -1058,6 +1087,15 @@ export interface components {
       startMonth: components['schemas']['Month'];
       /** Format: int32 */
       version: number;
+    };
+    /**
+     * @description The content an event is about. `title` is looked up when the page is read (never stored, so
+     *     renames show and no text is kept in the log), at most 300 characters; absent when the item is
+     *     gone (the page shows "Deleted <kind>").
+     */
+    EventSubject: {
+      kind: components['schemas']['ContentKind'];
+      title?: string | null;
     };
     /**
      * @description data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
@@ -1709,12 +1747,14 @@ export interface components {
      */
     SecurityEventView: {
       browser?: string | null;
-      details: Record<string, never>;
+      /** @description Typed numbers and closed enums only; the keys of [`events::Details`]. */
+      details: components['schemas']['Details'];
       id: string;
       /** Format: date-time */
       occurredAt: string;
       outcome: components['schemas']['Outcome'];
       source?: string | null;
+      subject?: components['schemas']['EventSubject'] | null;
       type: components['schemas']['EventType'];
     };
     /** @description A live session of the owner (contracts: `SessionSummary`). */
@@ -1822,6 +1862,16 @@ export interface components {
     };
     /** @enum {string} */
     State: 'draft' | 'scheduled' | 'published' | 'archived';
+    /**
+     * @description Which step an event refers to.
+     * @enum {string}
+     */
+    Step: 'sign_in' | 'second_factor' | 'recovery_code' | 'enrollment' | 'reauthentication';
+    /**
+     * @description Which throttle stopped an attempt (R6).
+     * @enum {string}
+     */
+    ThrottleScope: 'source' | 'account' | 'ceiling' | 'media_upload';
     /** @description A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only. */
     TotpEnrollment: {
       /** Format: date-time */
@@ -1845,6 +1895,11 @@ export interface components {
       version: number;
       visibility?: components['schemas']['Visibility'] | null;
     };
+    /**
+     * @description What caused a content event (audit `details.trigger`; the 006A feed filters on `schedule`).
+     * @enum {string}
+     */
+    Trigger: 'owner' | 'schedule' | 'import';
     TypeCount: {
       /** Format: int64 */
       archived: number;
@@ -4968,6 +5023,8 @@ export interface operations {
         after?: string;
         /** @description 1 to 50; 25 by default */
         limit?: number;
+        /** @description `content`: only the content and media events (the page and its cursors) */
+        group?: string;
       };
       header?: never;
       path?: never;
@@ -4984,7 +5041,7 @@ export interface operations {
           'application/json': components['schemas']['SecurityEventPage'];
         };
       };
-      /** @description Malformed cursor or limit */
+      /** @description Malformed cursor or limit, or an unknown group */
       400: {
         headers: {
           [name: string]: unknown;

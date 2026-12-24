@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, occurred_at, event_type AS \"event_type: EventType\",\n                          outcome AS \"outcome: Outcome\", source, browser,\n                          details::text AS \"details!\"\n                   FROM security_events\n                   ORDER BY occurred_at DESC, id DESC\n                   LIMIT $1",
+  "query": "SELECT id, occurred_at, event_type AS \"event_type: EventType\",\n                          outcome AS \"outcome: Outcome\", source, browser,\n                          details::text AS \"details!\"\n                   FROM security_events\n                   WHERE ($2::text[] IS NULL OR event_type::text = ANY($2))\n                   ORDER BY occurred_at DESC, id DESC\n                   LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -137,7 +137,8 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -150,5 +151,5 @@
       null
     ]
   },
-  "hash": "7075ff5be8e4817a79a04e641c7386bb19d69ff7e5a373a24d01d23cc166cdbc"
+  "hash": "a32764b123e5596c77b943be19a53a92ee764e6072486813b6a79e76b13a3c0a"
 }

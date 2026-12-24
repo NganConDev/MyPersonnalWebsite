@@ -18,6 +18,19 @@ export const REVALIDATE_SECONDS = 30;
 export const CACHE_TAG = 'portfolio';
 
 /**
+ * May the data cache answer for this project slug? Only when the (cached, 30 s) listing still
+ * shows it as a project with a case study. A slug that left the listing was renamed, made private
+ * or archived: its record must come straight from the API (a 308 or 404), because Next keeps a
+ * cached 200 and never replaces it with a non-2xx answer.
+ */
+export function trustCache(
+  listed: readonly { slug: string; hasCaseStudy?: boolean }[],
+  slug: string,
+): boolean {
+  return listed.some((p) => p.slug === slug && p.hasCaseStudy === true);
+}
+
+/**
  * The slug to redirect to when the record answered for another slug than the one asked for: the
  * API's 308 was followed somewhere (the data cache or the fetch layer), so the body is the current
  * project. This does not depend on seeing the 308 itself.

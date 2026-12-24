@@ -6,7 +6,14 @@ import { cache } from 'react';
 import type { Locale } from '../../content/model.ts';
 import { apiBase } from '../workspace/server.ts';
 import type { PublicPortfolio, PublicProject, SitemapEntry } from './map.ts';
-import { CACHE_TAG, movedTo, publicPath, REVALIDATE_SECONDS, slugFromLocation } from './source.ts';
+import {
+  CACHE_TAG,
+  movedTo,
+  publicPath,
+  REVALIDATE_SECONDS,
+  slugFromLocation,
+  trustCache,
+} from './source.ts';
 
 /**
  * Public portfolio reads (FR-025, R6): server side only, no cookie, `GET` of `source.ts` paths,
@@ -15,7 +22,12 @@ import { CACHE_TAG, movedTo, publicPath, REVALIDATE_SECONDS, slugFromLocation } 
  */
 export class PublicApiError extends Error {}
 
-async function read(path: string, init?: { manual?: boolean }): Promise<Response> {
+/**
+ * `fresh` skips the data cache. Next never replaces a cached 200 with a 308 or 404 (only 2xx are
+ * stored), so a cached project would be served forever after it moved or was withdrawn; those
+ * lookups must not read the cache (see `trustCache`).
+ */
+async function read(path: string, init?: { manual?: boolean; fresh?: boolean }): Promise<Response> {
   // Render at request time, never at build: the image build has no API (R6). Unlike
   // `dynamic = 'force-dynamic'`, this keeps the fetch data cache below.
   await connection();
@@ -25,7 +37,9 @@ async function read(path: string, init?: { manual?: boolean }): Promise<Response
       method: 'GET',
       headers: { accept: 'application/json' },
       redirect: init?.manual ? 'manual' : 'follow',
-      next: { revalidate: REVALIDATE_SECONDS, tags: [CACHE_TAG] },
+      ...(init?.fresh
+        ? { cache: 'no-store' as const }
+        : { next: { revalidate: REVALIDATE_SECONDS, tags: [CACHE_TAG] } }),
     });
   } catch {
     throw new PublicApiError('public portfolio API unreachable');
@@ -47,7 +61,13 @@ export type ProjectResult =
 
 /** One project: `308` from an old slug is reported, not followed here, so the page can redirect. */
 export const getProject = cache(async (locale: Locale, slug: string): Promise<ProjectResult> => {
-  const res = await read(publicPath.project(locale, slug), { manual: true });
+  // The listing (cached, always refreshed by a 200) says whether the slug is still a public
+  // project with a case study. Only then may the cached record be used.
+  const listing = await getPortfolio(locale);
+  const res = await read(publicPath.project(locale, slug), {
+    manual: true,
+    fresh: !trustCache(listing.projects, slug),
+  });
   if (res.status === 308 || res.status === 301) {
     const to = slugFromLocation(res.headers.get('location'));
     return to && to !== slug ? { kind: 'redirect', slug: to } : { kind: 'missing' };

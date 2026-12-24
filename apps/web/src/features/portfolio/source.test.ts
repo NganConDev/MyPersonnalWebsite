@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { movedTo, publicPath, slugFromLocation } from './source.ts';
+import { movedTo, publicPath, slugFromLocation, trustCache } from './source.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = path.resolve(here, '../..');
@@ -37,7 +37,11 @@ test('the fetch layer calls only public GET endpoints, with the 30 s cache and n
   // Never during the image build, which has no API: every read waits for a request first,
   // without force-dynamic (which would drop the data cache).
   assert.match(api, /await connection\(\);[\s\S]*fetch\(/);
-  assert.doesNotMatch(api, /force-dynamic|no-store/);
+  // `no-store` appears once, only for lookups of slugs that left the listing (a cached 200 would
+  // outlive a rename); never force-dynamic.
+  assert.doesNotMatch(api, /force-dynamic/);
+  assert.equal(api.match(/no-store/g)?.length, 1);
+  assert.match(api, /fresh: !trustCache\(/);
   // Paths come from source.ts only.
   assert.doesNotMatch(api, /['"`]\/api\/v1/);
 });
@@ -78,4 +82,15 @@ test('a record answering for another slug is a redirect, even if the 308 was fol
   assert.equal(movedTo('same', 'same'), undefined);
   assert.equal(movedTo('a', 'Not A Slug'), undefined);
   assert.equal(movedTo('a', undefined), undefined);
+});
+
+test('the data cache may answer only for slugs the listing still shows with a case study', () => {
+  const listed = [
+    { slug: 'a', hasCaseStudy: true },
+    { slug: 'b', hasCaseStudy: false },
+  ];
+  assert.equal(trustCache(listed, 'a'), true);
+  assert.equal(trustCache(listed, 'old-name'), false);
+  assert.equal(trustCache(listed, 'b'), false);
+  assert.equal(trustCache([], 'a'), false);
 });

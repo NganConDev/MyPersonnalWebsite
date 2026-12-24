@@ -241,7 +241,7 @@ const ENTRIES: Record<string, Entry> = {
   'state-picker-dialog': {
     path: editor('sample'),
     // The whole picker dialog.
-    crop: ['[role=dialog]'],
+    crop: ['dialog[open]'],
     act: async (page) => {
       await page.locator('a[href*="pick="]').first().click();
       await expect(page.getByRole('dialog')).toBeVisible();

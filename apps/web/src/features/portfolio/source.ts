@@ -32,7 +32,8 @@ export function trustCache(
 
 /**
  * The slug to redirect to when the record answered for another slug than the one asked for: the
- * API's 308 was followed somewhere (the data cache or the fetch layer), so the body is the current
+ * API's 308 was followed or replaced by a cached 200 (local repro: `redirect: 'manual'` does surface the
+ * 308; the culprit is the data cache keeping an earlier 200, see `trustCache`), so the body is the current
  * project. This does not depend on seeing the 308 itself.
  */
 export function movedTo(asked: string, answered: unknown): string | undefined {

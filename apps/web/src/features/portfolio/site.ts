@@ -6,9 +6,9 @@ import { localize } from '@/content/load';
 import type { Locale } from '@/content/model';
 import { languages } from '@/features/design-system/preferences';
 
-import { getPortfolio, getProject } from './api';
+import { getPortfolio } from './api';
 import { portfolioCopy, routes } from './copy';
-import { toContentSet, type PublicProject } from './map';
+import { toContentSet } from './map';
 import { appEnv } from './env';
 import { available } from './pages';
 
@@ -18,12 +18,7 @@ export const site = cache(async (locale: Locale) => {
     getPortfolio(locale),
     Promise.all(languages.map((l) => getPortfolio(l))),
   ]);
-  // Links and case-study content are on the project record, not the summary.
-  const records = await Promise.all(api.projects.map((p) => getProject(locale, p.slug)));
-  const details = new Map<string, PublicProject>(
-    records.flatMap((r) => (r.kind === 'ok' ? [[r.project.slug, r.project] as const] : [])),
-  );
-  const set = toContentSet(api, details);
+  const set = toContentSet(api);
   const copy = portfolioCopy[locale];
   const r = routes(locale);
   const pages = available(set, locale);

@@ -28,6 +28,8 @@ const SIMPLE: Record<string, keyof PortfolioCopy> = {
   contributions: 'pfContributions',
   cover: 'pfCover',
   portrait: 'pfPortrait',
+  notes: 'pfNotes',
+  bioLong: 'pfBioLong',
 };
 
 /** A human name for the field a problem points at. */
@@ -38,6 +40,9 @@ export function fieldLabel(field: string, p: PortfolioCopy): string {
   };
   let i: number;
   if ((i = n(/^caseStudy\.context\[(\d+)\]$/))) return fill(p.pfContext, { n: i });
+  if (field === 'caseStudy.overview.team') return p.pfTeam;
+  if ((i = n(/^caseStudy\.architecture\.text\[(\d+)\]$/))) return fill(p.pfArchitecture, { n: i });
+  if ((i = n(/^links\[(\d+)\]\.label$/))) return fill(p.pfLinkLabel, { n: i });
   if ((i = n(/^caseStudy\.challenges\[(\d+)\]\.challenge$/))) return fill(p.pfChallenge, { n: i });
   if ((i = n(/^caseStudy\.challenges\[(\d+)\]\.solution$/))) return fill(p.pfSolution, { n: i });
   if ((i = n(/^caseStudy\.results\[(\d+)\]\.text$/))) return fill(p.pfResult, { n: i });

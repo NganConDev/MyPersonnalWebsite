@@ -57,11 +57,6 @@ export function toMedia(m: PublicMedia, kind: Media['kind']): Media {
   };
 }
 
-/** Skill names (what the API sends on projects and roles) back to the skill-group ids. */
-export function skillIds(groups: PublicPortfolio['skills']): Map<string, string> {
-  return new Map(groups.flatMap((g) => g.skills.map((s) => [s.name, s.id] as const)));
-}
-
 export function hasCaseStudy(cs: PublicProject['caseStudy']): boolean {
   return !!(
     cs.team ||
@@ -97,10 +92,7 @@ function caseStudy(cs: PublicProject['caseStudy']): CaseStudy | undefined {
 }
 
 /** One project, from its summary (list) or its full record (page and preview). */
-export function toProject(
-  p: PublicProject | PublicPortfolio['projects'][number],
-  ids: Map<string, string> = new Map(),
-): Project {
+export function toProject(p: PublicProject | PublicPortfolio['projects'][number]): Project {
   const full = 'caseStudy' in p ? p : undefined;
   return {
     ...verified(p.updatedAt),
@@ -109,29 +101,25 @@ export function toProject(
     summary: text(p.summary) ?? {},
     role: text(p.role) ?? {},
     period: period(p.startMonth, p.endMonth),
-    technologies: p.skills.map((s) => ids.get(s) ?? s),
-    links: (full?.links ?? []).map((l) => ({
+    technologies: p.skills.map((s) => s.id),
+    links: p.links.map((l) => ({
       url: l.url,
       label: text(l.label) ?? { en: l.url, vi: l.url },
       verified: true,
     })),
     ...(p.featured != null && { featured: p.featured }),
-    ...(full && { caseStudy: caseStudy(full.caseStudy) }),
+    // A summary only says whether there is a case study; the page body comes from the record.
+    ...(full
+      ? { caseStudy: caseStudy(full.caseStudy) }
+      : p.hasCaseStudy && { caseStudy: {} as CaseStudy }),
   };
 }
 
 const LOCALES: readonly string[] = ['en', 'vi'];
 const PLATFORMS = ['github', 'linkedin', 'gitlab', 'mastodon', 'website'];
 
-/**
- * The page model for one locale. `details` are the full project records (links and case study)
- * keyed by slug; a project without one is shown from its summary alone.
- */
-export function toContentSet(
-  api: PublicPortfolio,
-  details: ReadonlyMap<string, PublicProject> = new Map(),
-): ContentSet {
-  const ids = skillIds(api.skills);
+/** The page model for one locale, from the portfolio and its project summaries. */
+export function toContentSet(api: PublicPortfolio): ContentSet {
   const p = api.profile;
   const profile: ContentSet['profile'] = p
     ? {
@@ -174,7 +162,7 @@ export function toContentSet(
       ...(text(e.location) && { location: text(e.location) }),
       ...(e.remote && { remote: true }),
       contributions: texts(e.contributions),
-      skills: e.skills.map((s) => ids.get(s) ?? s),
+      skills: e.skills.map((s) => s.id),
       ...(e.projects.length > 0 && { projects: e.projects }),
     })),
     education: api.education.map((e) => ({
@@ -191,14 +179,16 @@ export function toContentSet(
       area: text(g.area) ?? {},
       skills: g.skills.map((s) => ({ id: s.id, name: s.name })),
     })),
-    projects: api.projects.map((s) => toProject(details.get(s.slug) ?? s, ids)),
+    projects: api.projects.map((s) => toProject(s)),
     resumes: api.resumes.flatMap((r) =>
       LOCALES.includes(r.locale)
         ? [
             {
               ...verified(r.updatedOn),
               locale: r.locale as Locale,
-              file: r.url,
+              file: r.viewUrl,
+              downloadUrl: r.url,
+              bytes: r.bytes,
               updatedOn: r.updatedOn,
               filename: r.filename,
               metadataReviewed: true,

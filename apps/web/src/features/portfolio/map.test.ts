@@ -22,6 +22,7 @@ const media = {
     { width: 320, url: '/media/m1/abcd1234/320.webp' },
   ],
 };
+const rust = { id: 'rust', name: 'Rust' };
 
 const summary = {
   slug: 'alpha',
@@ -31,7 +32,9 @@ const summary = {
   startMonth: '2024-01',
   endMonth: null,
   featured: 1,
-  skills: ['Rust'],
+  skills: [rust],
+  hasCaseStudy: true,
+  links: [{ url: 'https://example.test/alpha', label: 'Repo' }],
   updatedAt: '2026-03-04T10:00:00Z',
 };
 
@@ -59,24 +62,37 @@ const portfolio = (over: Partial<PublicPortfolio> = {}): PublicPortfolio => ({
       endMonth: null,
       remote: true,
       contributions: ['Did it'],
-      skills: ['Rust'],
+      skills: [rust],
       projects: ['alpha'],
     },
   ],
   education: [],
-  skills: [{ id: 'g', area: 'Languages', skills: [{ id: 'rust', name: 'Rust' }] }],
+  skills: [{ id: 'g', area: 'Languages', skills: [rust] }],
   featured: [summary],
   projects: [summary],
   resumes: [
-    { locale: 'vi', filename: 'cv.pdf', updatedOn: '2026-01-02', url: '/files/r1/ab12cd34/cv.pdf' },
-    { locale: 'fr', filename: 'x.pdf', updatedOn: '2026-01-02', url: '/files/r2/ab12cd34/x.pdf' },
+    {
+      locale: 'vi',
+      filename: 'cv.pdf',
+      updatedOn: '2026-01-02',
+      bytes: 2048,
+      url: '/files/r1/ab12cd34/cv.pdf',
+      viewUrl: '/files/r1/ab12cd34/cv.pdf?inline=1',
+    },
+    {
+      locale: 'fr',
+      filename: 'x.pdf',
+      updatedOn: '2026-01-02',
+      bytes: 1,
+      url: '/files/r2/ab12cd34/x.pdf',
+      viewUrl: '/files/r2/ab12cd34/x.pdf?inline=1',
+    },
   ],
   ...over,
 });
 
 const detail = (over: Partial<PublicProject> = {}): PublicProject => ({
   ...summary,
-  links: [{ url: 'https://example.test/alpha', label: 'Repo' }],
   caseStudy: {
     team: null,
     context: ['Why'],
@@ -104,10 +120,10 @@ test('profile, contact, social, resumes and roles map into the page model', () =
   assert.equal(set.experience[0]?.remote, true);
   assert.deepEqual(set.experience[0]?.skills, ['rust']);
   assert.deepEqual(set.experience[0]?.period, { start: '2022-01' });
-  // A résumé in a language the site does not have is not offered.
+  // View is inline, download is the attachment; the size comes from the API; an unknown language is not offered.
   assert.deepEqual(
-    set.resumes.map((r) => [r.locale, r.file]),
-    [['vi', '/files/r1/ab12cd34/cv.pdf']],
+    set.resumes.map((r) => [r.locale, r.file, r.downloadUrl, r.bytes]),
+    [['vi', '/files/r1/ab12cd34/cv.pdf?inline=1', '/files/r1/ab12cd34/cv.pdf', 2048]],
   );
 });
 
@@ -125,8 +141,7 @@ test('real or absent: missing parts stay missing', () => {
   );
   assert.equal(set.profile, undefined);
   assert.equal(set.contact, undefined);
-  const pages = available(set, 'vi');
-  assert.deepEqual(pages, {
+  assert.deepEqual(available(set, 'vi'), {
     home: false,
     about: false,
     experience: false,
@@ -141,15 +156,16 @@ test('real or absent: missing parts stay missing', () => {
     role: null,
     featured: null,
     skills: [],
+    links: [],
+    hasCaseStudy: false,
   });
   assert.equal(bare.caseStudy, undefined);
   assert.deepEqual(bare.summary, {});
   assert.equal('featured' in bare, false);
 });
 
-test('a project uses its record: links, case study, skill ids, no image without alt claims', () => {
-  const set = toContentSet(portfolio(), new Map([['alpha', detail()]]));
-  const p = set.projects[0]!;
+test('a project record maps links, case study and skill ids', () => {
+  const p = toProject(detail());
   assert.deepEqual(p.technologies, ['rust']);
   assert.equal(p.links[0]?.verified, true);
   assert.equal(p.caseStudy?.context?.[0]?.vi, 'Why');
@@ -162,10 +178,14 @@ test('a project uses its record: links, case study, skill ids, no image without 
   assert.equal(undecorated.caseStudy?.architecture?.diagrams[0]?.decorative, true);
 });
 
-test('a summary alone shows no links or case study', () => {
+test('a summary carries its links and whether a case study exists, with no second request', () => {
   const p = toContentSet(portfolio()).projects[0]!;
-  assert.deepEqual(p.links, []);
-  assert.equal(p.caseStudy, undefined);
+  assert.equal(p.links[0]?.url, 'https://example.test/alpha');
+  assert.deepEqual(p.technologies, ['rust']);
+  assert.ok(p.caseStudy);
+  const none = toContentSet(portfolio({ projects: [{ ...summary, hasCaseStudy: false }] }))
+    .projects[0]!;
+  assert.equal(none.caseStudy, undefined);
 });
 
 test('an empty case study is not a case study', () => {

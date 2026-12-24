@@ -55,18 +55,3 @@ export const getProject = cache(async (locale: Locale, slug: string): Promise<Pr
 export const getSitemap = cache(async (): Promise<SitemapEntry[]> =>
   json<SitemapEntry[]>(await read(publicPath.sitemap())),
 );
-
-/** A public résumé file's size from its `Content-Length`, or undefined when the API gives none. */
-export const fileSize = cache(async (url: string): Promise<number | undefined> => {
-  if (!/^\/files\/[0-9a-f-]+\/[0-9a-f]+\/[^/]+$/i.test(url)) return undefined;
-  try {
-    const res = await fetch(`${apiBase()}${url}`, {
-      method: 'HEAD',
-      next: { revalidate: REVALIDATE_SECONDS, tags: [CACHE_TAG] },
-    });
-    const n = Number(res.headers.get('content-length'));
-    return res.ok && Number.isFinite(n) && n > 0 ? n : undefined;
-  } catch {
-    return undefined;
-  }
-});

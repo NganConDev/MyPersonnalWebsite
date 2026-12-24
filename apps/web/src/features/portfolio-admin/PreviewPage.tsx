@@ -108,7 +108,11 @@ export async function PreviewPage({
     <>
       {bar}
       <main id="main" lang={lang}>
-        <CaseStudyBody project={toProject(out.project)} locale={lang} skills={new Map()} />
+        <CaseStudyBody
+          project={toProject(out.project)}
+          locale={lang}
+          skills={new Map(out.project.skills.map((k) => [k.id, k.name]))}
+        />
       </main>
     </>
   );

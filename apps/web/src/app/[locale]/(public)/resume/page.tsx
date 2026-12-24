@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { Heading, ReadingColumn, validLocale } from '@/features/design-system';
 import { format } from '@/features/portfolio/copy';
 import { ResumeLink } from '@/features/portfolio/components/ResumeLink';
-import { fileSize } from '@/features/portfolio/api';
 import { pickResume, sizeLabel } from '@/features/portfolio/resume';
 import { meta } from '@/features/portfolio/seo/server';
 import { site } from '@/features/portfolio/site';
@@ -24,7 +23,7 @@ export default async function ResumePage({ params }: Props) {
   const { set, copy } = await site(locale);
   const picked = pickResume(set, locale);
   if (!picked) notFound();
-  const bytes = await fileSize(picked.resume.file);
+  const { bytes } = picked.resume;
   const { resume, fallback } = picked;
   const date = new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
     dateStyle: 'long',
@@ -37,7 +36,7 @@ export default async function ResumePage({ params }: Props) {
         <p>{copy.resumeIntro}</p>
         {fallback && <p>{copy.englishOnly}</p>}
         <p className="meta facts-line">
-          {format(bytes === undefined ? copy.fileFactsNoSize : copy.fileFacts, {
+          {format(copy.fileFacts, {
             language: resume.locale === 'vi' ? copy.vietnamese : copy.english,
             size: bytes === undefined ? '' : sizeLabel(bytes, locale),
             date,
@@ -45,6 +44,7 @@ export default async function ResumePage({ params }: Props) {
         </p>
         <ResumeLink
           href={resume.file}
+          downloadHref={resume.downloadUrl ?? resume.file}
           fileLocale={resume.locale}
           locale={locale}
           labels={{ view: copy.view, download: copy.download }}

@@ -32,10 +32,8 @@ test('the fetch layer calls only public GET endpoints, with the 30 s cache and n
     api,
     /\/owner|\/auth|\/csrf|cookie|credentials|'POST'|'PUT'|'DELETE'|'PATCH'/i,
   );
-  assert.equal(api.match(/\bfetch\(/g)?.length, 2); // `read` and the résumé size probe
+  assert.equal(api.match(/\bfetch\(/g)?.length, 1);
   assert.match(api, /revalidate: REVALIDATE_SECONDS/);
-  // The résumé probe is limited to the public `/files` shape.
-  assert.match(api, /\^\\\/files\\\//);
   // Paths come from source.ts only.
   assert.doesNotMatch(api, /['"`]\/api\/v1/);
 });

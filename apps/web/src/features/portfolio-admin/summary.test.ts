@@ -56,3 +56,32 @@ test('field labels for list rows', () => {
   assert.equal(fieldLabel('links[0].url', p), 'Address 1');
   assert.equal(fieldLabel('unknownField', p), 'unknownField');
 });
+
+test('D6 missing-locale problems name the field and language and link to the control', () => {
+  const out = summaryProblems(
+    [
+      { field: 'notes', locale: 'vi', code: 'missing-locale', message: 'x' },
+      { field: 'bioLong', locale: 'vi', code: 'missing-locale', message: 'x' },
+      { field: 'caseStudy.overview.team', locale: 'vi', code: 'missing-locale', message: 'x' },
+      {
+        field: 'caseStudy.architecture.text[1]',
+        locale: 'en',
+        code: 'missing-locale',
+        message: 'x',
+      },
+      { field: 'links[0].label', locale: 'vi', code: 'missing-locale', message: 'x' },
+    ],
+    t,
+    p,
+  );
+  assert.deepEqual(
+    out.map((x) => [x.message, x.fieldId]),
+    [
+      ['Vietnamese notes is empty', 'pf-notes-vi'],
+      ['Vietnamese long bio is empty', 'pf-bioLong-vi'],
+      ['Vietnamese team is empty', 'pf-caseStudy-overview-team-vi'],
+      ['English Architecture paragraph 2 is empty', 'pf-caseStudy-architecture-text-en'],
+      ['Vietnamese Link label 1 is empty', 'pf-links-0-label-vi'],
+    ],
+  );
+});

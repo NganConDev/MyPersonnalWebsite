@@ -51,7 +51,6 @@ export const vi: PortfolioCopy = {
   view: 'Xem PDF',
   download: 'Tải PDF',
   fileFacts: '{language} · PDF · {size} · cập nhật {date}',
-  fileFactsNoSize: '{language} · PDF · cập nhật {date}',
   englishOnly: 'CV hiện có bằng tiếng Anh.',
   contactIntro: 'Email là cách tốt nhất để liên hệ với tôi.',
   responseTime: 'Thời gian phản hồi',

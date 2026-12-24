@@ -14,7 +14,28 @@
 	# Client address (Feature 004 R6): Caddy is the only ingress. X-Forwarded-For is replaced with
 	# the TCP peer, never appended, and no trusted_proxies are configured, so a client cannot
 	# extend the chain. The API trusts the header only from the edge network.
+	# Request body limits (005 security review N3). The API's media upload is MAX_BYTES (10 MiB) +
+	# 64 KiB of multipart overhead and the web relay refuses above 11 MiB, so 11 MiB bounds both.
+	# Every other API route takes small JSON (owner portfolio BODY_LIMIT is 128 KiB), so 256 KiB.
+	# Oversized bodies get 413 here, before they are buffered in web or api.
+	@mediaUpload {
+		method POST
+		path /api/v1/owner/media /api/v1/owner/media/*/replace
+	}
+	handle @mediaUpload {
+		request_body {
+			max_size 11MiB
+		}
+		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
 	handle /api/* {
+		request_body {
+			max_size 256KiB
+		}
 		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8080 {
 			header_up X-Forwarded-For {remote_host}
@@ -48,8 +69,26 @@
 		+Vary "Cookie"
 	}
 
-	# HTML responses carry a per-request nonce CSP set by the web app.
+	# Workspace upload relays: the web buffers the multipart body, so cap it at the edge (N3).
+	@webUpload {
+		method POST
+		path /workspace/media/upload /workspace/media/*/replace
+	}
+	handle @webUpload {
+		request_body {
+			max_size 11MiB
+		}
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# HTML responses carry a per-request nonce CSP set by the web app. Every other web request
+	# (forms, server actions) is small; 2 MiB is generous.
 	handle {
+		request_body {
+			max_size 2MiB
+		}
 		reverse_proxy web:3000 {
 			header_up X-Forwarded-For {remote_host}
 		}

@@ -112,6 +112,10 @@ services:
       retries: 30
       start_period: 5s
     stop_grace_period: 15s
+    # Idle ≈ 160 MiB (docker stats, personal004t); the upload relay buffers up to 11 MiB per
+    # request, so 1 GiB leaves headroom. An overrun restarts web, not the host (005 review N3).
+    mem_limit: 1g
+    restart: unless-stopped
     networks: [edge]
 
   caddy:

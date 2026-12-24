@@ -84,12 +84,30 @@ in the command's output against the branch.
 
 ## Pull requests
 
-- The title is a Conventional Commit summary for the whole branch, such as
-  `feat(web): owner workspace shell`.
-- Fill in [the template](../.github/pull_request_template.md). It links the spec, lists the
-  evidence and records manual checks that are still pending.
+- One pull request per feature. A separate one is only for a justified hotfix or an independent
+  change.
+- **Title:** `[MR-NNN][FEAT-XXX] Feature name`, for example
+  `[MR-001][FEAT-004] Authentication & Owner Workspace`. An independent docs change uses
+  `[MR-NNN][DOCS] …`.
+- **Merge order:** MR numbers follow the technical dependencies in [the roadmap](roadmap.md), not
+  feature numbers or the order work finished. [The merge queue](merge-queue.md) lists the order,
+  each pull request's prerequisites and why it is blocked.
+- **Stacked pull requests:** when a feature depends on a branch that isn't merged yet, its pull
+  request uses that branch as its base, so the review shows only its own changes. After the
+  prerequisite merges:
+  1. fetch `main`;
+  2. bring the dependent branch up to date with a merge (no force push or history rewrite on
+     shared branches);
+  3. retarget the pull request to `main`, and check its diff holds only its own feature;
+  4. rerun the affected checks, and update its readiness.
+- Fill in [the template](../.github/pull_request_template.md): merge order, prerequisites, what
+  and why, screenshots and preview, API and database changes, migration and rollback, test
+  results, CI, the security review, breaking changes, pending owner gates and risks, and an
+  explicit merge-readiness verdict. Never mark a check done without evidence.
 - Merge with a merge commit, as pull requests #3 to #6 did, so the atomic commits stay in the
   history. Delete the branch after it merges.
+- **Only the repository owner merges.** Nobody else merges into `main`, enables auto-merge,
+  pushes to `main` or force pushes.
 - A `hotfix/` branch follows the same path: from `main`, through a pull request, with the same
   gates.
 
@@ -105,5 +123,12 @@ confirmed, the rules on this page are followed by convention.
 
 ## AI agents
 
-Agents follow this page. They commit locally on the feature's branch. Pushing, opening or merging
-a pull request, changing a remote and deploying each need the owner's explicit approval.
+Agents follow this page. The main agent is the only Git integrator and pull-request coordinator.
+Since 2026-12-24 it may push feature branches and open and update pull requests, after checking
+that the outgoing commits contain no secrets, credentials, private owner data or sensitive
+artifacts (`make secrets` and a review of added files). It keeps [the merge queue](merge-queue.md)
+in step with the real branches and pull requests, watches CI and fixes confirmed failures.
+
+Agents never push to `main`, merge a pull request, enable auto-merge, force push, rewrite shared
+remote history, change the repository's visibility or security settings, or deploy. Work on
+independent features continues while pull requests wait for the owner.

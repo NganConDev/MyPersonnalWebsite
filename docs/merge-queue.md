@@ -1,0 +1,44 @@
+# Merge queue
+
+The order in which feature pull requests should be merged into `main`, and what each one is
+waiting for. The order follows the technical dependencies in [the roadmap](roadmap.md), not
+feature numbers or the order work finished. The rules are in
+[the Git workflow](git-workflow.md#pull-requests).
+
+Only the repository owner merges. A pull request is marked **Ready for owner review** only when
+its evidence supports that; prerequisites, CI, the security review and the manual acceptance gates
+are tracked separately below.
+
+_Last updated: 2026-12-24. GitHub is the source of truth for PR and CI state; this page is
+updated with every change of state._
+
+## Queue
+
+| Order  | Feature | Branch                          | PR  | Depends on             | Implementation                                           | CI      | Security review                                      | Manual acceptance             | Readiness                                 |
+| ------ | ------- | ------------------------------- | --- | ---------------------- | -------------------------------------------------------- | ------- | ---------------------------------------------------- | ----------------------------- | ----------------------------------------- |
+| MR-000 | DOCS    | `docs/merge-queue`              | —   | none                   | This page, the PR template, the workflow rules           | pending | not needed                                           | owner review of the workflow  | Ready for owner review once CI is green   |
+| MR-001 | 004     | `feat/004-auth-workspace`       | —   | none                   | Complete locally (all agent tasks; T092 gate run)        | pending | Done (`specs/004-auth-workspace/security-review.md`) | G001–G005 owner gates pending | Not ready: see blockers                   |
+| MR-002 | 005     | `feat/005-cms-media`            | —   | MR-001                 | Final verification (T041, T042, T047; SC-007 re-measure) | —       | Done, fixes landed (T046)                            | G001–G004 owner gates pending | Not started as a PR: verification running |
+| MR-003 | 006     | `feat/006-blog`                 | —   | MR-002                 | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+| MR-004 | 006A    | `feat/006a-notification-center` | —   | MR-001, MR-003         | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+| MR-005 | 007     | `feat/007-knowledge-library`    | —   | MR-002                 | Planning plus early code, not verified                   | —       | —                                                    | —                             | Not started                               |
+| MR-006 | 008     | `feat/008-activity-tracker`     | —   | MR-001                 | Planning plus early code, not verified                   | —       | —                                                    | —                             | Not started                               |
+| MR-007 | 009     | `feat/009-insights`             | —   | MR-001, MR-004, MR-005 | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+| MR-008 | 010     | `feat/010-deployment`           | —   | MR-001, MR-007         | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+| MR-009 | 011     | `feat/011-monetization`         | —   | MR-003, MR-007, MR-008 | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+| MR-010 | 012     | `feat/012-ai`                   | —   | MR-001, MR-007         | Planning documents only                                  | —       | —                                                    | —                             | Not started                               |
+
+008 depends only on 004, so it could merge any time after MR-001. It keeps its place in the
+roadmap's order unless it is finished earlier.
+
+## Blockers
+
+- **MR-001 (004):**
+  - The owner gates G001–G005 in `specs/004-auth-workspace/tasks.md` are not done.
+  - Branch protection for `main` (required `ci-ok`, no direct or force pushes) is unverified;
+    the workflow page says it gates 004's merge.
+  - CI has not run on the latest commits.
+- **MR-002 (005):** waits for MR-001, and for its own final verification and owner gates
+  (`specs/005-cms-media/tasks.md`, `acceptance.md`). Its pull request is stacked on
+  `feat/004-auth-workspace`.
+- **MR-003 to MR-010:** not implemented yet.

@@ -133,6 +133,9 @@ perf: ## p95 latency of status endpoints (quickstart workload); needs make prod-
 	  done; \
 	done
 
+branch: ## New branch from origin/main: make branch TYPE=feat ID=004 NAME=auth-workspace (docs/git-workflow.md)
+	@node scripts/branch-name-cli.mjs $(TYPE) $(ID) $(NAME) --create
+
 ACTIONLINT_IMAGE := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 ci-lint: ## Lint GitHub Actions workflows (actionlint + shellcheck, in a container)
 	docker run --rm -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT_IMAGE) -no-color -oneline

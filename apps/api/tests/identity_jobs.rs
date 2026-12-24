@@ -2,7 +2,7 @@
 mod common;
 
 use api::features::identity::jobs::{self, LOCK_KEY, Run};
-use common::roles::retention_user;
+use common::roles::{require_matching_logins, retention_user};
 use common::*;
 use sqlx::PgPool;
 use sqlx::postgres::PgConnectOptions;
@@ -109,6 +109,7 @@ async fn purge_runs_through_the_retention_login_and_is_recorded(admin: PgPool) {
     .await
     .unwrap();
 
+    require_matching_logins(&admin, &[(retention_user(), "RETENTION_DB_PASSWORD")]).await;
     let options = retention_options(&admin, &retention_password());
     let run = jobs::run_once(&pool, Some(&options)).await.unwrap();
     assert_eq!(
@@ -140,7 +141,9 @@ async fn purge_runs_through_the_retention_login_and_is_recorded(admin: PgPool) {
 #[sqlx::test(migrations = false)]
 async fn a_purge_failure_is_recorded_and_readiness_is_unaffected(admin: PgPool) {
     let pool = runtime_pool(&admin).await;
-    let wrong = retention_options(&admin, "not-the-password");
+    // A login that fails under every authentication method: CI's server trusts any password, so
+    // a wrong password alone would still connect.
+    let wrong = retention_options(&admin, "not-the-password").username("platform_retention_absent");
     let run = jobs::run_once(&pool, Some(&wrong)).await.unwrap();
     assert_eq!(
         run,

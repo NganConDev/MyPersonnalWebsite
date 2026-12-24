@@ -22,6 +22,47 @@ pub fn migrator_user() -> String {
     login("MIGRATION_DB_USER", "platform_migrator")
 }
 
+/// Fails, with a message naming only the variables, unless every `(login user, password
+/// variable)` pair already logs in to this cluster.
+///
+/// Login users are cluster-wide, and `#[sqlx::test]` loads the passwords from the nearest `.env`.
+/// On a shared test cluster another checkout's `.env` may differ from the one that set the
+/// passwords; a test that then resets them (the role scripts do) locks the owning stack's api and
+/// jobs out, and a test that logs in with them fails for a reason that has nothing to do with
+/// the code. So such tests check first and stop with a clear message.
+pub async fn require_matching_logins(pool: &PgPool, logins: &[(String, &str)]) {
+    let mut mismatched = Vec::new();
+    for (user, var) in logins {
+        let password = std::env::var(var).unwrap_or_else(|_| {
+            panic!(
+                "{var} is not set: run through `make test`, which loads .env (CI: role-init step)"
+            )
+        });
+        let opts = pool
+            .connect_options()
+            .as_ref()
+            .clone()
+            .username(user)
+            .password(&password);
+        match PgConnection::connect_with(&opts).await {
+            Ok(conn) => drop(conn),
+            // 28P01 invalid_password.
+            Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("28P01") => {
+                mismatched.push(*var);
+            }
+            // Any other refusal after authentication (no CONNECT, …) still proves the password.
+            Err(sqlx::Error::Database(_)) => {}
+            Err(e) => panic!("cannot reach the cluster as {user}: {e}"),
+        }
+    }
+    assert!(
+        mismatched.is_empty(),
+        "{mismatched:?} from this .env do not match the cluster's login users, so this .env \
+         belongs to another stack. Run the suite with the .env of the stack that owns this \
+         cluster; tests never reset shared passwords"
+    );
+}
+
 /// A migrated database, owned the way production is.
 pub async fn migrated(pool: &PgPool) {
     own_by_migrator(pool).await;

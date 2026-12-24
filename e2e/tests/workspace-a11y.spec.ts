@@ -177,7 +177,7 @@ for (const lang of LANGS) {
       `/workspace/portfolio/education/${ids.education}`,
       '/workspace/portfolio/skills',
       `/workspace/portfolio/skills/${ids.skills}`,
-      '/workspace/portfolio/social',
+      // The social list lives on Contact (`/portfolio/social` redirects there), swept below.
       `/workspace/portfolio/social/${ids.social}`,
       '/workspace/portfolio/profile',
       '/workspace/portfolio/contact',

@@ -1486,7 +1486,8 @@ export interface components {
       /** @description Slugs of public projects done in this role. */
       projects: string[];
       remote: boolean;
-      skills: string[];
+      /** @description `{id, name}`: ids are the skill group entries' ids, so equal names cannot collide. */
+      skills: components['schemas']['PublicSkill'][];
       /** @description `YYYY-MM`. */
       startMonth: string;
       title?: string | null;
@@ -1537,7 +1538,6 @@ export interface components {
     };
     PublicProject: components['schemas']['PublicProjectSummary'] & {
       caseStudy: components['schemas']['PublicCaseStudy'];
-      links: components['schemas']['PublicLink'][];
     };
     PublicProjectSummary: {
       endMonth?: string | null;
@@ -1546,8 +1546,16 @@ export interface components {
        * @description 1–3 when featured.
        */
       featured?: number | null;
+      /**
+       * @description The case study has content in this locale. Without it there is no detail page: the
+       *     project is listed, but `/public/projects/{slug}` is `404` and the sitemap leaves it out
+       *     (003 behaviour).
+       */
+      hasCaseStudy: boolean;
+      /** @description Verified public links (also on the list, so the site needs no request per project). */
+      links: components['schemas']['PublicLink'][];
       role?: string | null;
-      skills: string[];
+      skills: components['schemas']['PublicSkill'][];
       slug: string;
       startMonth: string;
       summary?: string | null;
@@ -1560,11 +1568,19 @@ export interface components {
       text: string;
     };
     PublicResume: {
+      /**
+       * Format: int64
+       * @description File size in bytes.
+       */
+      bytes: number;
       filename: string;
       locale: string;
       /** @description `YYYY-MM-DD`. */
       updatedOn: string;
+      /** @description Download (`Content-Disposition: attachment`). */
       url: string;
+      /** @description The same PDF inline, for the browser's viewer (`/files/{id}/{sha8}/view/{name}`). */
+      viewUrl: string;
     };
     PublicSkill: {
       id: string;
@@ -6927,7 +6943,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Unknown or not public (indistinguishable) */
+      /** @description Unknown, not public, or without case-study content (indistinguishable) */
       404: {
         headers: {
           [name: string]: unknown;

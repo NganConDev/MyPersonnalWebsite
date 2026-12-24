@@ -81,6 +81,42 @@ impl Validator {
         }
     }
 
+    /// An optional localized field (003 D6): absent in every locale is fine; present in one means
+    /// present in every non-omitted locale, so the public site never shows a half translation.
+    pub fn optional_localized(&mut self, field: &str, en: Option<&str>, vi: Option<&str>) {
+        if blank(en) && blank(vi) {
+            return;
+        }
+        self.localized(field, en, vi);
+    }
+
+    /// An optional localized list kept as one array per locale (e.g. `bioLong`): empty in every
+    /// locale is fine; otherwise each non-omitted locale needs as many non-blank entries as the
+    /// longest one.
+    pub fn optional_list(&mut self, field: &str, en: &[String], vi: &[String]) {
+        let filled = |a: &[String]| a.iter().filter(|s| !s.trim().is_empty()).count();
+        let want = filled(en).max(filled(vi));
+        if want == 0 {
+            return;
+        }
+        let locales: Vec<Locale> = self.active_locales().collect();
+        for l in locales {
+            let have = if l == Locale::En {
+                filled(en)
+            } else {
+                filled(vi)
+            };
+            if have < want {
+                self.push(
+                    field,
+                    Some(l),
+                    "missing-locale",
+                    "Every entry needs this language too.",
+                );
+            }
+        }
+    }
+
     /// A required field that is not localized.
     pub fn required(&mut self, field: &str) {
         self.push(field, None, "required", "This field is required.");
@@ -248,6 +284,25 @@ mod tests {
             .into_iter()
             .map(|p| (p.field, p.locale, p.code))
             .collect()
+    }
+
+    #[test]
+    fn optional_text_is_all_or_nothing() {
+        let mut v = Validator::new(&[]);
+        v.optional_localized("location", None, Some("  "));
+        v.optional_localized("notes", Some("Hi"), None);
+        v.optional_list("bioLong", &["a".into(), "b".into()], &["x".into()]);
+        v.optional_list("empty", &[], &[]);
+        assert_eq!(
+            codes(v),
+            vec![
+                ("notes".into(), Some("vi".into()), "missing-locale"),
+                ("bioLong".into(), Some("vi".into()), "missing-locale"),
+            ]
+        );
+        let mut v = Validator::new(&["vi".to_owned()]);
+        v.optional_localized("notes", Some("Hi"), None);
+        assert!(v.finish().is_ok(), "an omitted locale is not required");
     }
 
     #[test]

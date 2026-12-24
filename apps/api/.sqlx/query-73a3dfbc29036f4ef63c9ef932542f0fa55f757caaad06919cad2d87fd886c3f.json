@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT url, omitted_locales FROM social_profiles WHERE id = $1",
+  "query": "SELECT url, label_en, label_vi, omitted_locales FROM social_profiles WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,28 @@
       },
       {
         "ordinal": 1,
+        "name": "label_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "social_profiles",
+            "name": "label_en"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "label_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "social_profiles",
+            "name": "label_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "omitted_locales",
         "type_info": "TextArray",
         "origin": {
@@ -33,8 +55,10 @@
     },
     "nullable": [
       false,
+      true,
+      true,
       false
     ]
   },
-  "hash": "25ef343eb108a90778d8efb7a6c5b9827e5963779a650ff5109649f63ab11595"
+  "hash": "73a3dfbc29036f4ef63c9ef932542f0fa55f757caaad06919cad2d87fd886c3f"
 }

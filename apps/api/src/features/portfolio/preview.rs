@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 use super::owner::{Owner, parse_id};
 use super::public::{
-    LocaleQuery, MediaRow, ProjectRow, PublicLink, PublicMediaObject, PublicProject,
+    LocaleQuery, MediaRow, ProjectRow, PublicLink, PublicMediaObject, PublicProject, PublicSkill,
     build_case_study, case_study_media, db, media_object, summary,
 };
 use crate::AppState;
@@ -106,14 +106,20 @@ async fn preview_project(
     .await
     .map_err(db("preview project"))?
     .ok_or(ApiError::NotFound)?;
-    let skills = sqlx::query_scalar!(
-        r#"SELECT s.name FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
+    let skills = sqlx::query!(
+        r#"SELECT s.id, s.name FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
            WHERE ps.project_id = $1 ORDER BY s.position, s.name"#,
         p.id
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(db("preview project skills"))?;
+    .map_err(db("preview project skills"))?
+    .into_iter()
+    .map(|s| PublicSkill {
+        id: s.id,
+        name: s.name,
+    })
+    .collect();
     let links = sqlx::query!(
         r#"SELECT url, label_en, label_vi FROM project_links
            WHERE project_id = $1 ORDER BY position, id"#,
@@ -129,10 +135,11 @@ async fn preview_project(
     })
     .collect();
     let media = owner_media(&state, &case_study_media(p.case_study.as_ref()), l).await?;
+    // A preview shows every link (also unverified ones), and the page even without a case study.
+    let case_study = build_case_study(p.case_study.as_ref(), l, &media);
     let body = PublicProject {
-        summary: summary(&p, l, skills),
-        links,
-        case_study: build_case_study(p.case_study.as_ref(), l, &media),
+        summary: summary(&p, l, skills, links, case_study.has_content()),
+        case_study,
     };
     let mut res = Json(body).into_response();
     let h = res.headers_mut();

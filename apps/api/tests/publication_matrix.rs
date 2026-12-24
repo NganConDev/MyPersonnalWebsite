@@ -149,7 +149,8 @@ async fn seed(admin: &PgPool, entity: &str, state: &str, vis: &str) -> Uuid {
             r#"INSERT INTO projects (id, slug, title_en, title_vi, summary_en, summary_vi,
                  role_en, role_vi, start_month, position, case_study,
                  state, visibility, scheduled_at, published_at)
-               VALUES ($1, lower(replace($2, '_', '-')), $2, $2, $2, $2, 'x', 'x', '2025-01-01', 1, '{}'::jsonb,
+               VALUES ($1, lower(replace($2, '_', '-')), $2, $2, $2, $2, 'x', 'x', '2025-01-01', 1,
+                       '{"context": [{"en": "x", "vi": "x"}]}'::jsonb,
                        $3::publish_state, $4::publish_visibility,
                        $5::timestamptz, $6::timestamptz)"#
         }

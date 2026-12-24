@@ -272,6 +272,48 @@ async fn public_pdf_downloads_as_attachment_and_noindex(admin: PgPool) {
 }
 
 #[sqlx::test(migrations = false)]
+async fn public_pdf_view_is_inline_without_sandbox(admin: PgPool) {
+    let w = World::new(&admin).await;
+    let ing = fixture("accepted/metadata.pdf");
+    let (id, sha) = w.asset(&admin, &ing, "published", "public").await;
+    let res = w
+        .req("GET", &format!("/files/{id}/{sha}/view/cv.pdf"))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let h = res.headers().clone();
+    assert_eq!(h["content-type"], "application/pdf");
+    assert_eq!(h["x-content-type-options"], "nosniff");
+    assert_eq!(h["x-robots-tag"], "noindex");
+    // Chromium's PDF viewer does not run under `sandbox` (007 R4); framing stays forbidden.
+    assert_eq!(
+        h["content-security-policy"],
+        "default-src 'none'; frame-ancestors 'none'"
+    );
+    assert!(
+        h["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("inline"),
+        "{:?}",
+        h["content-disposition"]
+    );
+    assert_eq!(body_bytes(res).await, ing.master);
+
+    // Same lookup as the download: a draft, a wrong hash or a non-PDF name is the same 404.
+    let (hid, hsha) = w.asset(&admin, &ing, "draft", "private").await;
+    for uri in [
+        format!("/files/{hid}/{hsha}/view/cv.pdf"),
+        format!("/files/{id}/00000000/view/cv.pdf"),
+        format!("/files/{id}/{sha}/view/cv.exe"),
+    ] {
+        let res = w.req("GET", &uri).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri}");
+        assert_security_headers(res.headers(), &uri);
+        assert_eq!(res.headers()["x-robots-tag"], "noindex", "{uri}");
+    }
+}
+
+#[sqlx::test(migrations = false)]
 async fn byte_routes_are_read_only(admin: PgPool) {
     let w = World::new(&admin).await;
     for uri in ["/media/x/y/z", "/files/x/y/z.pdf"] {

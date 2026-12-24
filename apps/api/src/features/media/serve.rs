@@ -3,6 +3,9 @@
 //!
 //! - `GET /media/{id}/{sha8}/original.{ext}` and `/media/{id}/{sha8}/{width}.webp`: images.
 //! - `GET /files/{id}/{sha8}/{name}.pdf`: PDFs, as attachments, with `X-Robots-Tag: noindex`.
+//! - `GET /files/{id}/{sha8}/view/{name}.pdf`: the same PDF inline, for the browser's viewer
+//!   (résumé "view"; 003 parity). Its CSP is [`VIEW_CSP`]: no `sandbox`, which breaks Chromium's
+//!   PDF viewer (007 R4), but `frame-ancestors 'none'` so no page can frame it.
 //!
 //! Only the `public_media` and `public_resumes` views are read (R2, checked by
 //! `tests/public_queries_use_views.rs`). The asset is found by `id` alone; the first 8 hex digits
@@ -25,6 +28,8 @@ use crate::AppState;
 use crate::core::error::ApiError;
 
 pub const CSP: &str = "default-src 'none'; sandbox";
+/// The inline PDF view: nothing may load or frame it; no sandbox (see the module doc).
+pub const VIEW_CSP: &str = "default-src 'none'; frame-ancestors 'none'";
 pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const DEFAULT_PDF_NAME: &str = "document.pdf";
 const X_ROBOTS_TAG: HeaderName = HeaderName::from_static("x-robots-tag");
@@ -33,6 +38,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media/{id}/{sha8}/{file}", get(image))
         .route("/files/{id}/{sha8}/{name}", get(file))
+        .route("/files/{id}/{sha8}/view/{name}", get(view_file))
 }
 
 /// Headers common to every media response, hit or miss.
@@ -182,13 +188,31 @@ async fn file(
     State(state): State<AppState>,
     Path((id, hash, name)): Path<(String, String, String)>,
 ) -> Result<Response, ApiError> {
+    pdf(&state, &id, &hash, &name, Disposition::Attachment).await
+}
+
+async fn view_file(
+    State(state): State<AppState>,
+    Path((id, hash, name)): Path<(String, String, String)>,
+) -> Result<Response, ApiError> {
+    pdf(&state, &id, &hash, &name, Disposition::Inline).await
+}
+
+/// One public PDF: the same lookup for download and view; only the disposition and CSP differ.
+async fn pdf(
+    state: &AppState,
+    id: &str,
+    hash: &str,
+    name: &str,
+    disposition: Disposition,
+) -> Result<Response, ApiError> {
     if !name.ends_with(".pdf") {
         return Ok(missing(true));
     }
-    let Some(asset) = lookup(&state, &id, &hash).await? else {
+    let Some(asset) = lookup(state, id, hash).await? else {
         return Ok(missing(true));
     };
-    let Ok(uuid) = Uuid::try_parse(&id) else {
+    let Ok(uuid) = Uuid::try_parse(id) else {
         return Ok(missing(true));
     };
     if asset.kind != "document" || asset.content_type != "application/pdf" {
@@ -202,14 +226,16 @@ async fn file(
     .fetch_optional(&state.pool)
     .await
     .map_err(|e| ApiError::internal("media serve resume name", e))?;
-    match read(&state, uuid, StoredFile::Original(Ext::Pdf)).await? {
+    match read(state, uuid, StoredFile::Original(Ext::Pdf)).await? {
         Some(bytes) => {
-            let mut h = byte_headers(
-                Disposition::Attachment,
-                "application/pdf",
-                filename.as_deref(),
-            );
+            let mut h = byte_headers(disposition, "application/pdf", filename.as_deref());
             h.insert(X_ROBOTS_TAG, HeaderValue::from_static("noindex"));
+            if disposition == Disposition::Inline {
+                h.insert(
+                    header::CONTENT_SECURITY_POLICY,
+                    HeaderValue::from_static(VIEW_CSP),
+                );
+            }
             Ok((h, bytes).into_response())
         }
         None => {

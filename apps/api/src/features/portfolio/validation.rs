@@ -51,7 +51,8 @@ async fn used_images(
 pub async fn profile(conn: &mut PgConnection) -> Problems {
     let Some(p) = sqlx::query!(
         "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
-                bio_short_en, bio_short_vi, omitted_locales FROM profile WHERE id = 1"
+                bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en, location_vi,
+                availability_en, availability_vi, omitted_locales FROM profile WHERE id = 1"
     )
     .fetch_optional(&mut *conn)
     .await?
@@ -70,6 +71,17 @@ pub async fn profile(conn: &mut PgConnection) -> Problems {
         "bioShort",
         p.bio_short_en.as_deref(),
         p.bio_short_vi.as_deref(),
+    );
+    v.optional_list("bioLong", &p.bio_long_en, &p.bio_long_vi);
+    v.optional_localized(
+        "location",
+        p.location_en.as_deref(),
+        p.location_vi.as_deref(),
+    );
+    v.optional_localized(
+        "availability",
+        p.availability_en.as_deref(),
+        p.availability_vi.as_deref(),
     );
     used_images(conn, ContentKind::Profile, SINGLETON_OWNER, &mut v).await?;
     Ok(done(v))
@@ -99,7 +111,7 @@ pub async fn contact(conn: &mut PgConnection) -> Problems {
 
 pub async fn social_profile(conn: &mut PgConnection, id: Uuid) -> Problems {
     let Some(s) = sqlx::query!(
-        "SELECT url, omitted_locales FROM social_profiles WHERE id = $1",
+        "SELECT url, label_en, label_vi, omitted_locales FROM social_profiles WHERE id = $1",
         id
     )
     .fetch_optional(&mut *conn)
@@ -109,13 +121,15 @@ pub async fn social_profile(conn: &mut PgConnection, id: Uuid) -> Problems {
     };
     let mut v = Validator::new(&s.omitted_locales);
     v.https_url("url", &s.url);
+    v.optional_localized("label", s.label_en.as_deref(), s.label_vi.as_deref());
     Ok(done(v))
 }
 
 pub async fn experience(conn: &mut PgConnection, id: Uuid) -> Problems {
     let Some(e) = sqlx::query!(
         "SELECT organization_en, organization_vi, title_en, title_vi, contributions_en,
-                contributions_vi, omitted_locales FROM experiences WHERE id = $1",
+                contributions_vi, location_en, location_vi, omitted_locales
+         FROM experiences WHERE id = $1",
         id
     )
     .fetch_optional(&mut *conn)
@@ -131,13 +145,18 @@ pub async fn experience(conn: &mut PgConnection, id: Uuid) -> Problems {
     );
     v.localized("title", e.title_en.as_deref(), e.title_vi.as_deref());
     v.contributions("contributions", &e.contributions_en, &e.contributions_vi);
+    v.optional_localized(
+        "location",
+        e.location_en.as_deref(),
+        e.location_vi.as_deref(),
+    );
     Ok(done(v))
 }
 
 pub async fn education(conn: &mut PgConnection, id: Uuid) -> Problems {
     let Some(e) = sqlx::query!(
-        "SELECT institution_en, institution_vi, qualification_en, qualification_vi,
-                omitted_locales FROM education WHERE id = $1",
+        "SELECT institution_en, institution_vi, qualification_en, qualification_vi, field_en,
+                field_vi, notes_en, notes_vi, omitted_locales FROM education WHERE id = $1",
         id
     )
     .fetch_optional(&mut *conn)
@@ -156,6 +175,8 @@ pub async fn education(conn: &mut PgConnection, id: Uuid) -> Problems {
         e.qualification_en.as_deref(),
         e.qualification_vi.as_deref(),
     );
+    v.optional_localized("field", e.field_en.as_deref(), e.field_vi.as_deref());
+    v.optional_localized("notes", e.notes_en.as_deref(), e.notes_vi.as_deref());
     Ok(done(v))
 }
 
@@ -196,14 +217,20 @@ pub async fn project(conn: &mut PgConnection, id: Uuid) -> Problems {
     v.localized("title", p.title_en.as_deref(), p.title_vi.as_deref());
     v.localized("summary", p.summary_en.as_deref(), p.summary_vi.as_deref());
     v.localized("role", p.role_en.as_deref(), p.role_vi.as_deref());
-    let links = sqlx::query_scalar!(
-        "SELECT url FROM project_links WHERE project_id = $1 ORDER BY position, id",
+    let links = sqlx::query!(
+        "SELECT url, label_en, label_vi FROM project_links WHERE project_id = $1
+         ORDER BY position, id",
         id
     )
     .fetch_all(&mut *conn)
     .await?;
-    for (i, url) in links.iter().enumerate() {
-        v.https_url(&format!("links[{i}].url"), url);
+    for (i, l) in links.iter().enumerate() {
+        v.https_url(&format!("links[{i}].url"), &l.url);
+        v.optional_localized(
+            &format!("links[{i}].label"),
+            l.label_en.as_deref(),
+            l.label_vi.as_deref(),
+        );
     }
     if let Some(cs) = p.case_study.as_ref() {
         let arr = |k: &str| {
@@ -212,6 +239,18 @@ pub async fn project(conn: &mut PgConnection, id: Uuid) -> Problems {
                 .cloned()
                 .unwrap_or_default()
         };
+        let (en, vi) = loc(cs.get("overview").and_then(|o| o.get("team")));
+        v.optional_localized("caseStudy.overview.team", en, vi);
+        let arch_text = cs
+            .get("architecture")
+            .and_then(|a| a.get("text"))
+            .and_then(|t| t.as_array())
+            .cloned()
+            .unwrap_or_default();
+        for (i, t) in arch_text.iter().enumerate() {
+            let (en, vi) = loc(Some(t));
+            v.localized(&format!("caseStudy.architecture.text[{i}]"), en, vi);
+        }
         for (i, c) in arr("context").iter().enumerate() {
             let (en, vi) = loc(Some(c));
             v.localized(&format!("caseStudy.context[{i}]"), en, vi);
@@ -253,7 +292,8 @@ pub async fn resume(conn: &mut PgConnection, id: Uuid) -> Problems {
 
 pub async fn media(conn: &mut PgConnection, id: Uuid) -> Problems {
     let Some(m) = sqlx::query!(
-        r#"SELECT kind::text AS "kind!", decorative, alt_en, alt_vi, omitted_locales
+        r#"SELECT kind::text AS "kind!", decorative, alt_en, alt_vi, caption_en, caption_vi,
+                  omitted_locales
            FROM media_assets WHERE id = $1"#,
         id
     )
@@ -270,6 +310,7 @@ pub async fn media(conn: &mut PgConnection, id: Uuid) -> Problems {
             m.alt_en.as_deref(),
             m.alt_vi.as_deref(),
         );
+        v.optional_localized("caption", m.caption_en.as_deref(), m.caption_vi.as_deref());
     }
     Ok(done(v))
 }

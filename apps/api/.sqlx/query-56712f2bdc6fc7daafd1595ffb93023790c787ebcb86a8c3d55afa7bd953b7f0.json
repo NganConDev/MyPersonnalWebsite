@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT ps.project_id AS \"project_id!\", s.name AS \"name!\"\n           FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id\n           ORDER BY s.position, s.name",
+  "query": "SELECT ps.project_id AS \"project_id!\", s.id AS \"id!\", s.name AS \"name!\"\n           FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id\n           ORDER BY s.position, s.name",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_skills",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "name!",
         "type_info": "Text",
         "origin": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       true,
+      true,
       true
     ]
   },
-  "hash": "71fca2d9b5edac61572ebbafe096460fd7746b40e5e84e72c620c59f1e9c8adb"
+  "hash": "56712f2bdc6fc7daafd1595ffb93023790c787ebcb86a8c3d55afa7bd953b7f0"
 }

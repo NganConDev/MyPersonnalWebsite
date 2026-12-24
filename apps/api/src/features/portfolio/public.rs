@@ -263,7 +263,8 @@ pub struct PublicExperience {
     pub location: Option<String>,
     pub remote: bool,
     pub contributions: Vec<String>,
-    pub skills: Vec<String>,
+    /// `{id, name}`: ids are the skill group entries' ids, so equal names cannot collide.
+    pub skills: Vec<PublicSkill>,
     /// Slugs of public projects done in this role.
     pub projects: Vec<String>,
 }
@@ -281,7 +282,7 @@ pub struct PublicEducation {
     pub notes: Option<String>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicSkill {
     #[schema(value_type = String)]
@@ -309,7 +310,13 @@ pub struct PublicProjectSummary {
     pub end_month: Option<String>,
     /// 1–3 when featured.
     pub featured: Option<i16>,
-    pub skills: Vec<String>,
+    pub skills: Vec<PublicSkill>,
+    /// Verified public links (also on the list, so the site needs no request per project).
+    pub links: Vec<PublicLink>,
+    /// The case study has content in this locale. Without it there is no detail page: the
+    /// project is listed, but `/public/projects/{slug}` is `404` and the sitemap leaves it out
+    /// (003 behaviour).
+    pub has_case_study: bool,
     pub updated_at: String,
 }
 
@@ -320,7 +327,12 @@ pub struct PublicResume {
     pub filename: String,
     /// `YYYY-MM-DD`.
     pub updated_on: String,
+    /// Download (`Content-Disposition: attachment`).
     pub url: String,
+    /// The same PDF inline, for the browser's viewer (`/files/{id}/{sha8}/view/{name}`).
+    pub view_url: String,
+    /// File size in bytes.
+    pub bytes: i64,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -357,7 +369,13 @@ pub(crate) struct ProjectRow {
     pub(crate) omitted_locales: Vec<String>,
 }
 
-pub(crate) fn summary(p: &ProjectRow, l: Locale, skills: Vec<String>) -> PublicProjectSummary {
+pub(crate) fn summary(
+    p: &ProjectRow,
+    l: Locale,
+    skills: Vec<PublicSkill>,
+    links: Vec<PublicLink>,
+    has_case_study: bool,
+) -> PublicProjectSummary {
     PublicProjectSummary {
         slug: p.slug.clone(),
         title: l.pick(p.title_en.clone(), p.title_vi.clone()),
@@ -367,6 +385,8 @@ pub(crate) fn summary(p: &ProjectRow, l: Locale, skills: Vec<String>) -> PublicP
         end_month: p.end_month.map(month),
         featured: p.featured,
         skills,
+        links,
+        has_case_study,
         updated_at: stamp(p.updated_at),
     }
 }
@@ -384,21 +404,66 @@ async fn public_projects(state: &AppState) -> Result<Vec<ProjectRow>, ApiError> 
     .map_err(db("public projects"))
 }
 
-/// `project id → skill names`, through the public join and skill views only.
-async fn project_skills(state: &AppState) -> Result<HashMap<Uuid, Vec<String>>, ApiError> {
+/// `project id → skills`, through the public join and skill views only.
+async fn project_skills(state: &AppState) -> Result<HashMap<Uuid, Vec<PublicSkill>>, ApiError> {
     let rows = sqlx::query!(
-        r#"SELECT ps.project_id AS "project_id!", s.name AS "name!"
+        r#"SELECT ps.project_id AS "project_id!", s.id AS "id!", s.name AS "name!"
            FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id
            ORDER BY s.position, s.name"#
     )
     .fetch_all(&state.pool)
     .await
     .map_err(db("public project skills"))?;
-    let mut map: HashMap<Uuid, Vec<String>> = HashMap::new();
+    let mut map: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
     for r in rows {
-        map.entry(r.project_id).or_default().push(r.name);
+        map.entry(r.project_id).or_default().push(PublicSkill {
+            id: r.id,
+            name: r.name,
+        });
     }
     Ok(map)
+}
+
+/// `project id → verified public links` in this locale.
+async fn project_links(
+    state: &AppState,
+    l: Locale,
+) -> Result<HashMap<Uuid, Vec<PublicLink>>, ApiError> {
+    let rows = sqlx::query!(
+        r#"SELECT project_id AS "project_id!", url AS "url!", label_en, label_vi
+           FROM public_project_links ORDER BY position, id"#
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(db("public project links"))?;
+    let mut map: HashMap<Uuid, Vec<PublicLink>> = HashMap::new();
+    for r in rows {
+        map.entry(r.project_id).or_default().push(PublicLink {
+            url: r.url,
+            label: l.pick(r.label_en, r.label_vi),
+        });
+    }
+    Ok(map)
+}
+
+/// `project id → has case-study content in this locale` (public media only, as the page).
+async fn case_studies(
+    state: &AppState,
+    projects: &[ProjectRow],
+    l: Locale,
+) -> Result<HashMap<Uuid, bool>, ApiError> {
+    let ids: Vec<Uuid> = projects
+        .iter()
+        .flat_map(|p| case_study_media(p.case_study.as_ref()))
+        .collect();
+    let media = public_media(state, &ids, l).await?;
+    Ok(projects
+        .iter()
+        .map(|p| {
+            let cs = build_case_study(p.case_study.as_ref(), l, &media);
+            (p.id, cs.has_content())
+        })
+        .collect())
 }
 
 /// Public portfolio in one locale.
@@ -490,11 +555,19 @@ async fn portfolio(
 
     let projects = public_projects(&state).await?;
     let mut skills_of = project_skills(&state).await?;
+    let mut links_of = project_links(&state, l).await?;
+    let has_cs = case_studies(&state, &projects, l).await?;
     let mut slug_of: HashMap<Uuid, String> = HashMap::new();
     let mut summaries = Vec::new();
     for p in projects.iter().filter(|p| l.shows(&p.omitted_locales)) {
         slug_of.insert(p.id, p.slug.clone());
-        summaries.push(summary(p, l, skills_of.remove(&p.id).unwrap_or_default()));
+        summaries.push(summary(
+            p,
+            l,
+            skills_of.remove(&p.id).unwrap_or_default(),
+            links_of.remove(&p.id).unwrap_or_default(),
+            has_cs.get(&p.id).copied().unwrap_or(false),
+        ));
     }
     let mut featured: Vec<PublicProjectSummary> = summaries
         .iter()
@@ -503,9 +576,9 @@ async fn portfolio(
         .collect();
     featured.sort_by_key(|p| p.featured);
 
-    let mut exp_skills: HashMap<Uuid, Vec<String>> = HashMap::new();
+    let mut exp_skills: HashMap<Uuid, Vec<PublicSkill>> = HashMap::new();
     for r in sqlx::query!(
-        r#"SELECT es.experience_id AS "experience_id!", s.name AS "name!"
+        r#"SELECT es.experience_id AS "experience_id!", s.id AS "id!", s.name AS "name!"
            FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id
            ORDER BY s.position, s.name"#
     )
@@ -513,7 +586,13 @@ async fn portfolio(
     .await
     .map_err(db("public experience skills"))?
     {
-        exp_skills.entry(r.experience_id).or_default().push(r.name);
+        exp_skills
+            .entry(r.experience_id)
+            .or_default()
+            .push(PublicSkill {
+                id: r.id,
+                name: r.name,
+            });
     }
     let mut exp_projects: HashMap<Uuid, Vec<String>> = HashMap::new();
     for r in sqlx::query!(
@@ -618,7 +697,7 @@ async fn portfolio(
     let resumes = sqlx::query!(
         r#"SELECT r.locale AS "locale!", r.filename AS "filename!",
                   r.updated_on AS "updated_on!", r.media_id AS "media_id!",
-                  m.sha256 AS "sha256!"
+                  m.sha256 AS "sha256!", m.bytes AS "bytes!"
            FROM public_resumes r JOIN public_media m ON m.id = r.media_id
            ORDER BY r.locale"#
     )
@@ -628,6 +707,13 @@ async fn portfolio(
     .into_iter()
     .map(|r| PublicResume {
         url: format!("/files/{}/{}/{}", r.media_id, sha8(&r.sha256), r.filename),
+        view_url: format!(
+            "/files/{}/{}/view/{}",
+            r.media_id,
+            sha8(&r.sha256),
+            r.filename
+        ),
+        bytes: r.bytes,
         locale: r.locale,
         filename: r.filename,
         updated_on: day(r.updated_on),
@@ -650,7 +736,7 @@ async fn portfolio(
 
 // ---------------------------------------------------------------- project detail
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicLink {
     pub url: String,
@@ -688,10 +774,23 @@ pub struct PublicCaseStudy {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicProject {
+    /// Includes `links`.
     #[serde(flatten)]
     pub summary: PublicProjectSummary,
-    pub links: Vec<PublicLink>,
     pub case_study: PublicCaseStudy,
+}
+
+impl PublicCaseStudy {
+    /// Anything to show (the web app's former `hasCaseStudy`).
+    pub fn has_content(&self) -> bool {
+        self.team.is_some()
+            || !self.context.is_empty()
+            || !self.architecture.is_empty()
+            || !self.diagrams.is_empty()
+            || !self.challenges.is_empty()
+            || !self.screenshots.is_empty()
+            || !self.results.is_empty()
+    }
 }
 
 /// `{en?, vi?}` → the locale's string.
@@ -802,7 +901,7 @@ pub(crate) fn build_case_study(
         (status = 200, description = "The project; Cache-Control: public, max-age=30", body = PublicProject),
         (status = 308, description = "Old slug of a public project; Location is the current URL"),
         (status = 400, description = "Unknown locale", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "Unknown or not public (indistinguishable)", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "Unknown, not public, or without case-study content (indistinguishable)", body = Problem, content_type = "application/problem+json"),
     )
 )]
 async fn project(
@@ -847,15 +946,21 @@ async fn project(
     if !l.shows(&p.omitted_locales) {
         return Err(ApiError::NotFound);
     }
-    let skills = sqlx::query_scalar!(
-        r#"SELECT s.name AS "name!" FROM public_project_skills ps
+    let skills = sqlx::query!(
+        r#"SELECT s.id AS "id!", s.name AS "name!" FROM public_project_skills ps
            JOIN public_skills s ON s.id = ps.skill_id
            WHERE ps.project_id = $1 ORDER BY s.position, s.name"#,
         p.id
     )
     .fetch_all(&state.pool)
     .await
-    .map_err(db("public project skills"))?;
+    .map_err(db("public project skills"))?
+    .into_iter()
+    .map(|s| PublicSkill {
+        id: s.id,
+        name: s.name,
+    })
+    .collect();
     let links = sqlx::query!(
         r#"SELECT url AS "url!", label_en, label_vi FROM public_project_links
            WHERE project_id = $1 ORDER BY position, id"#,
@@ -871,9 +976,12 @@ async fn project(
     })
     .collect();
     let case_study = case_study(&state, p.case_study.as_ref(), l).await?;
+    // 003: a project without case-study content has no page (it is still listed).
+    if !case_study.has_content() {
+        return Err(ApiError::NotFound);
+    }
     Ok(Json(PublicProject {
-        summary: summary(&p, l, skills),
-        links,
+        summary: summary(&p, l, skills, links, true),
         case_study,
     })
     .into_response())
@@ -927,13 +1035,23 @@ async fn sitemap(State(state): State<AppState>) -> Result<Json<Vec<SitemapEntry>
             locales: vec![Locale::En, Locale::Vi],
         });
     }
-    let projects: BTreeMap<String, ProjectRow> = public_projects(&state)
-        .await?
-        .into_iter()
-        .map(|p| (p.slug.clone(), p))
-        .collect();
+    let rows = public_projects(&state).await?;
+    // Only projects with a page: case-study content in that locale (003 behaviour).
+    let with_page = [
+        (Locale::En, case_studies(&state, &rows, Locale::En).await?),
+        (Locale::Vi, case_studies(&state, &rows, Locale::Vi).await?),
+    ];
+    let projects: BTreeMap<String, ProjectRow> =
+        rows.into_iter().map(|p| (p.slug.clone(), p)).collect();
     for (slug, p) in projects {
-        let ls = locales(&p.omitted_locales);
+        let ls: Vec<Locale> = locales(&p.omitted_locales)
+            .into_iter()
+            .filter(|l| {
+                with_page
+                    .iter()
+                    .any(|(wl, m)| wl == l && m.get(&p.id).copied().unwrap_or(false))
+            })
+            .collect();
         if ls.is_empty() {
             continue;
         }

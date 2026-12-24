@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT kind::text AS \"kind!\", decorative, alt_en, alt_vi, omitted_locales\n           FROM media_assets WHERE id = $1",
+  "query": "SELECT kind::text AS \"kind!\", decorative, alt_en, alt_vi, caption_en, caption_vi,\n                  omitted_locales\n           FROM media_assets WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -44,6 +44,28 @@
       },
       {
         "ordinal": 4,
+        "name": "caption_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "caption_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "omitted_locales",
         "type_info": "TextArray",
         "origin": {
@@ -64,8 +86,10 @@
       false,
       true,
       true,
+      true,
+      true,
       false
     ]
   },
-  "hash": "d3267ebd665534634ebc99747f2a058d9e520c79202ab55a8e65ab9154346e2f"
+  "hash": "9a652783744f74d19c4eb4fdb5b63dd25b40bf19028184beff8a5b50973c85dc"
 }

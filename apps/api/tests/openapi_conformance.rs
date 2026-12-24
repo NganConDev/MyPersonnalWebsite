@@ -344,7 +344,7 @@ async fn every_005_operation_matches_the_document(admin: PgPool) {
         &format!("/owner/media/{img}"),
         Some(
             json!({"version": 1, "altEn": "Portrait", "altVi": "Chân dung", "rights": "mine",
-                    "captionEn": "Me", "decorative": false, "omittedLocales": []}),
+                    "captionEn": "Me", "captionVi": "Tôi", "decorative": false, "omittedLocales": []}),
         ),
     )
     .await;

@@ -96,7 +96,7 @@ fn project(version: i32, slug: &str, featured: Option<i16>, shot: Option<Uuid>) 
         "version": version, "slug": slug, "titleEn": format!("T {slug}"), "titleVi": "Dự án",
         "summaryEn": "S", "summaryVi": "Tóm tắt", "roleEn": "Lead", "roleVi": "Trưởng nhóm",
         "startMonth": "2024-02", "featured": featured,
-        "links": [{"url": "https://example.com/repo", "labelEn": "Code"}],
+        "links": [{"url": "https://example.com/repo", "labelEn": "Code", "labelVi": "Mã"}],
         "caseStudy": {
             "context": [{"en": "Why", "vi": "Vì sao"}],
             "screenshots": shot.map(|s| vec![s]).unwrap_or_default(),
@@ -602,4 +602,51 @@ async fn draft_project_preview_has_the_public_shape(admin: PgPool) {
         o.b.request("GET", &format!("/owner/projects/{id}/preview"), None, None)
             .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+}
+
+/// 003 D6: an optional text given in one language must be given in the other before publishing,
+/// so the public site never shows a half translation (no silent English fallback).
+#[sqlx::test(migrations = false)]
+async fn a_half_translated_optional_field_blocks_publish(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let s = o
+        .ok(
+            "POST",
+            "/owner/social-profiles",
+            Some(
+                json!({"version": 0, "platform": "github", "url": "https://github.com/nnk",
+                        "labelEn": "GitHub", "verified": true}),
+            ),
+        )
+        .await;
+    let id = s["id"].as_str().unwrap().to_owned();
+    let r = o
+        .call(
+            "POST",
+            &format!("/owner/social-profiles/{id}/publish"),
+            Some(json!({"version": 1})),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(
+        r.json()["problems"],
+        json!([{"field": "label", "locale": "vi", "code": "missing-locale",
+                "message": "This field is required in this language."}])
+    );
+    // Omitting Vietnamese for the item makes English alone complete.
+    o.ok(
+        "PUT",
+        &format!("/owner/social-profiles/{id}"),
+        Some(
+            json!({"version": 1, "platform": "github", "url": "https://github.com/nnk",
+                    "labelEn": "GitHub", "verified": true, "omittedLocales": ["vi"]}),
+        ),
+    )
+    .await;
+    o.ok(
+        "POST",
+        &format!("/owner/social-profiles/{id}/publish"),
+        Some(json!({"version": 2})),
+    )
+    .await;
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT es.experience_id AS \"experience_id!\", s.name AS \"name!\"\n           FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id\n           ORDER BY s.position, s.name",
+  "query": "SELECT es.experience_id AS \"experience_id!\", s.id AS \"id!\", s.name AS \"name!\"\n           FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id\n           ORDER BY s.position, s.name",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_skills",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "name!",
         "type_info": "Text",
         "origin": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       true,
+      true,
       true
     ]
   },
-  "hash": "98901c8ee97314c330a204885c3459b1a8fb6eeb3dfe7fd3745956b4b49ec87d"
+  "hash": "fcdf406443f444364f55e6804859af8f1fbb100a86fe18485d8f7a5b054c6e34"
 }

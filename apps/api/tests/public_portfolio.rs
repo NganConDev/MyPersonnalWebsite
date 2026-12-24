@@ -12,10 +12,12 @@ async fn project(admin: &PgPool, slug: &str, state: &str, vis: &str, omitted: &[
     let id = Uuid::new_v4();
     sqlx::query(
         r#"INSERT INTO projects (id, slug, title_en, title_vi, summary_en, summary_vi, role_en,
-             role_vi, start_month, position, state, visibility, published_at, omitted_locales)
+             role_vi, start_month, position, state, visibility, published_at, omitted_locales,
+             case_study)
            VALUES ($1, $2, 'Title ' || $2, 'Tiêu đề ' || $2, 's', 's', 'r', 'r', '2025-01-01', 1,
                    $3::publish_state, $4::publish_visibility,
-                   CASE WHEN $3 IN ('published', 'archived') THEN now() END, $5)"#,
+                   CASE WHEN $3 IN ('published', 'archived') THEN now() END, $5,
+                   '{"context": [{"en": "Why", "vi": "Vì sao"}]}')"#,
     )
     .bind(id)
     .bind(slug)
@@ -150,4 +152,125 @@ async fn an_empty_site_is_an_empty_portfolio(admin: PgPool) {
     assert_eq!(v["projects"], serde_json::json!([]));
     let (_, _, b) = get_public(&pool, "/public/sitemap").await;
     assert_eq!(b, "[]");
+}
+
+#[sqlx::test(migrations = false)]
+async fn summaries_carry_links_skills_and_case_study_presence(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let with = project(&admin, "with-case-study", "published", "public", &[]).await;
+    let without = project(&admin, "no-case-study", "published", "public", &[]).await;
+    sqlx::query("UPDATE projects SET case_study = NULL WHERE id = $1")
+        .bind(without)
+        .execute(&admin)
+        .await
+        .unwrap();
+    // Two groups with a skill named the same: ids keep them apart.
+    for (g, area) in [(Uuid::new_v4(), "Backend"), (Uuid::new_v4(), "Tools")] {
+        sqlx::query(
+            "INSERT INTO skill_groups (id, area_en, area_vi, state, visibility, published_at)
+             VALUES ($1, $2, $2, 'published', 'public', now())",
+        )
+        .bind(g)
+        .bind(area)
+        .execute(&admin)
+        .await
+        .unwrap();
+        let skill = Uuid::new_v4();
+        sqlx::query("INSERT INTO skills (id, group_id, name) VALUES ($1, $2, 'Docker')")
+            .bind(skill)
+            .bind(g)
+            .execute(&admin)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO project_skills (project_id, skill_id) VALUES ($1, $2)")
+            .bind(with)
+            .bind(skill)
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
+    for (url, verified) in [
+        ("https://example.com/ok", true),
+        ("https://example.com/no", false),
+    ] {
+        sqlx::query(
+            "INSERT INTO project_links (id, project_id, url, label_en, label_vi, verified)
+             VALUES (gen_random_uuid(), $1, $2, 'Code', 'Mã', $3)",
+        )
+        .bind(with)
+        .bind(url)
+        .bind(verified)
+        .execute(&admin)
+        .await
+        .unwrap();
+    }
+
+    let (_, _, b) = get_public(&pool, "/public/portfolio?locale=vi").await;
+    let v: Value = serde_json::from_str(&b).unwrap();
+    let by = |slug: &str| {
+        v["projects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["slug"] == slug)
+            .cloned()
+            .unwrap()
+    };
+    let w = by("with-case-study");
+    assert_eq!(w["hasCaseStudy"], true);
+    assert_eq!(
+        w["links"],
+        serde_json::json!([{"url": "https://example.com/ok", "label": "Mã"}])
+    );
+    let skills = w["skills"].as_array().unwrap();
+    assert_eq!(skills.len(), 2);
+    assert!(
+        skills
+            .iter()
+            .all(|s| s["name"] == "Docker" && s["id"].is_string())
+    );
+    assert_ne!(skills[0]["id"], skills[1]["id"]);
+    // Listed, but no page and no sitemap entry (003).
+    assert_eq!(by("no-case-study")["hasCaseStudy"], false);
+    let (s, _, _) = get_public(&pool, "/public/projects/no-case-study").await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, b) = get_public(&pool, "/public/projects/with-case-study").await;
+    assert_eq!(s, StatusCode::OK, "{b}");
+    let d: Value = serde_json::from_str(&b).unwrap();
+    assert_eq!(d["links"].as_array().unwrap().len(), 1);
+    let (_, _, sm) = get_public(&pool, "/public/sitemap").await;
+    assert!(sm.contains("/projects/with-case-study"), "{sm}");
+    assert!(!sm.contains("/projects/no-case-study"), "{sm}");
+}
+
+#[sqlx::test(migrations = false)]
+async fn resumes_carry_size_and_an_inline_view_url(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let media = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO media_assets (id, kind, content_type, bytes, sha256, original_name, rights,
+                                   state, visibility, published_at)
+         VALUES ($1, 'document', 'application/pdf', 1234, $2, 'cv.pdf', 'mine', 'published',
+                 'public', now())",
+    )
+    .bind(media)
+    .bind(vec![0xabu8; 32])
+    .execute(&admin)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO resumes (id, locale, media_id, updated_on, filename, state, visibility,
+                              published_at)
+         VALUES (gen_random_uuid(), 'en', $1, '2026-12-01', 'CV.pdf', 'published', 'public', now())",
+    )
+    .bind(media)
+    .execute(&admin)
+    .await
+    .unwrap();
+    let (_, _, b) = get_public(&pool, "/public/portfolio").await;
+    let v: Value = serde_json::from_str(&b).unwrap();
+    let r = &v["resumes"][0];
+    assert_eq!(r["bytes"], 1234);
+    assert_eq!(r["url"], format!("/files/{media}/abababab/CV.pdf"));
+    assert_eq!(r["viewUrl"], format!("/files/{media}/abababab/view/CV.pdf"));
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT institution_en, institution_vi, qualification_en, qualification_vi,\n                omitted_locales FROM education WHERE id = $1",
+  "query": "SELECT institution_en, institution_vi, qualification_en, qualification_vi, field_en,\n                field_vi, notes_en, notes_vi, omitted_locales FROM education WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,50 @@
       },
       {
         "ordinal": 4,
+        "name": "field_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "field_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "field_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "field_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "notes_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "notes_en"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "notes_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "education",
+            "name": "notes_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "omitted_locales",
         "type_info": "TextArray",
         "origin": {
@@ -69,8 +113,12 @@
       true,
       true,
       true,
+      true,
+      true,
+      true,
+      true,
       false
     ]
   },
-  "hash": "adff7cbddbd9664de56be58ead8193d818772fbc0991763d8f050423d4c35397"
+  "hash": "70fb7cafd7993ba11faabad8ab1ba10144f0961cfac52a3adf82db796fb3b678"
 }

@@ -25,7 +25,14 @@ import { forceRepaint, isProd } from './support.ts';
 //    (refused publish, conflict, refused upload, picker) never write anything.
 // Start pass 2 within 1 hour of pass 1 (the session's idle limit); dates read "3 days ago" for
 // 12 hours.
-const SCREENSHOT_CSS = readFileSync(new URL('./workspace-visual.css', import.meta.url), 'utf8');
+// The 004 screenshot-only style, plus one rule for this suite: the editor action bar is sticky to
+// the viewport end, and stuck there its wrapped second line (320 px) sat on a fractional y that
+// the layer snapped 1 px up or down between runs (T042 record). Captured in place, at the end of
+// its form, it is stable and covers nothing. Its stuck placement is checked functionally instead
+// (workspace-portfolio.spec.ts).
+const SCREENSHOT_CSS =
+  readFileSync(new URL('./workspace-visual.css', import.meta.url), 'utf8') +
+  '\n.ds .adm-actionbar { position: static; }\n';
 const STATE = process.env.CMS_VISUAL_STATE ?? 'test-results/cms-visual-state.json';
 const setup = process.env.CMS_VISUAL_SETUP === '1';
 const visual = process.env.CMS_VISUAL === '1';
@@ -181,6 +188,7 @@ const ENTRIES: Record<string, Entry> = {
   contact: { path: () => '/workspace/portfolio/contact' },
   resume: { path: () => '/workspace/portfolio/resume' },
   preview: { path: (i) => `/workspace/preview/projects/${i.sample}` },
+  'profile-preview': { path: () => '/workspace/preview/profile' },
   media: { path: () => '/workspace/media' },
   'media-image': { path: (i) => `/workspace/media/${i.image}` },
   'media-pdf': { path: (i) => `/workspace/media/${i.pdf}` },
@@ -319,13 +327,10 @@ test.describe('references', () => {
               );
             await page.evaluate(() => document.fonts.ready);
             await forceRepaint(page);
-            // Sticky bars paint where the viewport ends. For a crop, scroll to the end of the page
-            // so they rest at their natural place (the end of their form) instead of over the
-            // cropped region at a scroll-dependent height; pages keep the top-of-page capture.
-            if (entry.crop) {
-              await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-              await forceRepaint(page);
-            }
+            // Top-of-page capture, as in 004 (an anchor such as #delete scrolls on load, and
+            // sticky elements paint relative to the scroll position).
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await forceRepaint(page);
             const clip = entry.crop
               ? await page.evaluate((selectors) => {
                   const boxes = selectors.map((sel) => {

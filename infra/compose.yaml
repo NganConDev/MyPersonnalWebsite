@@ -68,6 +68,7 @@ services:
       LOG_FORMAT: ${LOG_FORMAT:-json}
       # Fixed in the container: the volume below is mounted here (Feature 005 R8).
       MEDIA_ROOT: /var/lib/platform/media
+      MEDIA_INGEST_PERMITS: ${MEDIA_INGEST_PERMITS:-2}
     # Media bytes live on this volume in the api container only (FR-022).
     volumes:
       - media:/var/lib/platform/media
@@ -85,6 +86,8 @@ services:
     stop_grace_period: 15s
     # Ingest peak ≈ 0.8 GB × 2 permits + base; an overrun kills api, not Postgres (005 R7, F3).
     mem_limit: 2g
+    # A mem_limit kill (or crash) restarts the API instead of leaving it down (005 T044).
+    restart: unless-stopped
     networks: [data, edge]
 
   web:

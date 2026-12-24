@@ -102,3 +102,9 @@ export function panelVisibility(
     hint: state !== 'published' ? null : stored === 'private' ? 'publishedPrivate' : 'publicLink',
   };
 }
+
+/**
+ * Whether the collapsible publish panel is open (C9): always on a wide screen, and never closed
+ * while a refused publish has a summary to show, so the problems are visible and focusable.
+ */
+export const panelOpen = (wide: boolean, hasProblems: boolean): boolean => wide || hasProblems;

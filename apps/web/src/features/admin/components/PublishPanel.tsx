@@ -155,6 +155,7 @@ export function PublishPanel({
     <aside className="ws-card adm-panel" aria-labelledby={`${base}-title`}>
       <Heading id={`${base}-title`}>{t.publishTitle}</Heading>
       <PanelDetails
+        hasProblems={problems.length > 0}
         summary={
           <>
             <BadgeView

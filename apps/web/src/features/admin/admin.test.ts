@@ -18,6 +18,7 @@ import {
   problemTarget,
   resolveIntent,
   scheduleIsPast,
+  panelOpen,
   panelVisibility,
   slugRedirects,
 } from './publish.ts';
@@ -303,4 +304,10 @@ test('a pending "private" choice never changes what the status shows (server sta
   assert.equal(panelVisibility('draft', 'private', 'private').hint, null);
   // Without a pending choice (résumé cards) the radios follow the server value.
   assert.equal(panelVisibility('published', 'public').radios, 'public');
+});
+
+test('the publish panel stays open while a refused publish has problems to show (C9)', () => {
+  assert.equal(panelOpen(true, false), true);
+  assert.equal(panelOpen(false, true), true);
+  assert.equal(panelOpen(false, false), false);
 });

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO auth_throttle AS t (scope_key, window_start, attempts)\n           VALUES ($1, now(), 1)\n           ON CONFLICT (scope_key) DO UPDATE SET\n             window_start = CASE WHEN t.window_start <= now() - $2::interval THEN now() ELSE t.window_start END,\n             attempts = CASE WHEN t.window_start <= now() - $2::interval THEN 1\n                             ELSE LEAST(t.attempts, 2147483646) + 1 END\n           RETURNING attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "auth_throttle",
+            "name": "attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Interval"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "291272e2cb9feb407edc47e8c55dc79217936ae54050ecdee15a09d620af13e6"
+}

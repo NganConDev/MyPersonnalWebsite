@@ -23,7 +23,9 @@ const INK = 8; // alpha above which a pixel counts as part of the drawing
 const CANVAS = { light: [0xf7, 0xfa, 0xfc], dark: [0x0f, 0x17, 0x2a] };
 const DARK_TEXT = [0xf1, 0xf5, 0xf9];
 const TILE = { r: 255, g: 255, b: 255, alpha: 1 };
-const MARK_HEIGHTS = [28, 56, 84];
+// 28: public header; 24: workspace rail; 32: sign-in card. Each drawn at its native size (1x/2x/3x) so
+// the browser never resamples the raster by a non-integer factor (004 T087 flake).
+const MARK_HEIGHTS = [24, 28, 32, 48, 56, 64, 72, 84, 96];
 const png = { compressionLevel: 9, palette: false };
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');

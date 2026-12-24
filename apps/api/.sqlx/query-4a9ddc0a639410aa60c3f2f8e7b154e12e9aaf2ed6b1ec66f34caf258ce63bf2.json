@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO recovery_codes (id, owner_id, lookup, secret_hash, batch_id, created_at)\n               VALUES ($1, $2, $3, $4, $5, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bpchar",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4a9ddc0a639410aa60c3f2f8e7b154e12e9aaf2ed6b1ec66f34caf258ce63bf2"
+}

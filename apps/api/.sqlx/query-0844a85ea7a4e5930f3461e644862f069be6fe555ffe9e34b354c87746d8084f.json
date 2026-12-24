@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n.rotated_from AS \"from!\", o.revoked_reason::text AS \"reason!\",\n                  n.reauthenticated_at IS NOT NULL AS \"recent!\"\n           FROM sessions n JOIN sessions o ON o.id = n.rotated_from\n           WHERE n.revoked_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "rotated_from"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reason!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "recent!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "0844a85ea7a4e5930f3461e644862f069be6fe555ffe9e34b354c87746d8084f"
+}

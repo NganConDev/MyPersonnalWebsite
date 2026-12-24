@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM security_events WHERE event_type = 'csrf_rejected' AND session_id = $1 AND source = '203.0.113.9'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5a0c3391acfb43cf21cfaab2bdda3f6dcc5399c5d2ab8e2222d816230235a96b"
+}

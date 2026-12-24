@@ -12,6 +12,9 @@ const names = { en: 'English', vi: 'Tiếng Việt' };
  * `preview`: the design-system specimen (ds_language, Feature 002).
  * `site`: the public site (site_language, Feature 003). Links go to the equivalent route, or
  * to that language's home when the page is not available there (`unavailable`).
+ * `workspace`: the owner workspace (ws_language, Feature 004). The URL has no language; each link
+ * goes through `/workspace/preferences/language`, which sets the cookie and returns, so it also
+ * works without JavaScript.
  */
 export function LanguageSwitch({
   locale,
@@ -27,12 +30,14 @@ export function LanguageSwitch({
   icon?: ReactNode;
   /** The dropdown chevron, rendered on the server. */
   expand?: ReactNode;
-  scope?: 'preview' | 'site';
+  scope?: 'preview' | 'site' | 'workspace';
   unavailable?: string[];
 }) {
   const pathname = usePathname();
   const route = (lang: Locale) => {
     if (scope === 'preview') return localized(lang);
+    if (scope === 'workspace')
+      return `/workspace/preferences/language?lang=${lang}&next=${encodeURIComponent(pathname)}`;
     const rest = /^\/(en|vi)(\/.*)?$/.exec(pathname)?.[2];
     if (rest === undefined) return '/' + lang;
     const target = '/' + lang + rest;
@@ -63,6 +68,11 @@ export function LanguageSwitch({
             aria-current={lang === locale ? 'page' : undefined}
             onClick={(event) => {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (scope === 'workspace') {
+                const next = window.location.pathname + window.location.search;
+                event.currentTarget.href = `/workspace/preferences/language?lang=${lang}&next=${encodeURIComponent(next)}`;
+                return;
+              }
               const keep = window.location.search + window.location.hash;
               event.currentTarget.href =
                 scope === 'preview'

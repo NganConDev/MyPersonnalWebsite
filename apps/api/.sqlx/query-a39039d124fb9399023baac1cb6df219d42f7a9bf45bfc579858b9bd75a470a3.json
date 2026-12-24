@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner_totp SET created_at = now() - interval '11 minutes'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a39039d124fb9399023baac1cb6df219d42f7a9bf45bfc579858b9bd75a470a3"
+}

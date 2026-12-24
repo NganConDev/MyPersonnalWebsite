@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT password_hash AS \"hash!\", failed_attempts AS \"failed!\",\n             (SELECT count(*) FROM owner_totp) AS \"totp!\",\n             (SELECT count(*) FROM recovery_codes) AS \"codes!\",\n             (SELECT count(*) FROM sessions WHERE revoked_at IS NULL) AS \"live!\",\n             (SELECT count(*) FROM auth_challenges WHERE consumed_at IS NULL) AS \"open!\"\n           FROM owner",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hash!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "password_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "failed!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "failed_attempts"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "totp!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "codes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "live!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "open!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "90e4d78714f62e446234bbb2eaa5eb671e88bf63d9a972fe4dc908180fc927bd"
+}

@@ -14,6 +14,653 @@
     }
   ],
   "paths": {
+    "/auth/challenge": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Level `challenge`: a usable challenge cookie. Grants nothing but this view and the code step.",
+        "operationId": "getChallenge",
+        "responses": {
+          "200": {
+            "description": "A usable challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No usable challenge",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/csrf": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Issues the pre-sign-in double-submit token (R7): set as a cookie and echoed in `X-CSRF-Token`.",
+        "operationId": "getSignInCsrf",
+        "responses": {
+          "204": {
+            "description": "Token set in the cookie and echoed in the X-CSRF-Token header",
+            "headers": {
+              "x-csrf-token": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The token to send back"
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reauthenticate": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Confirms the owner again (password and code) for the next 5 minutes of level `recent`. The\ntoken is rotated (DM `sessions.rotated_from`) and DM `sessions.reauthenticated_at` set. A wrong\nanswer is the generic `401` and counts toward the account throttle, like a sign-in.",
+        "operationId": "reauthenticate",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reauthenticated; the token is rotated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed, or no valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or enrollment required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/second-factor": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Step 2: a TOTP code against the challenge. Success starts a full session with a new token and\nconsumes the challenge.",
+        "operationId": "secondFactor",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The challenge's token from the sign-in response",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 4 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "tags": ["auth"],
+        "operationId": "getSession",
+        "responses": {
+          "200": {
+            "description": "The current session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Step 1: username and password. Every failure is the same `401` (FR-005).",
+        "operationId": "signIn",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The pre-sign-in token from GET /auth/csrf",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password accepted: a challenge or an enrollment session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 4 KiB",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Ends the current session server-side and clears the cookie.",
+        "operationId": "signOut",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/totp/enrollment": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "The pending authenticator, so the enrollment page can show it after a redirect.",
+        "operationId": "getTotpEnrollment",
+        "responses": {
+          "200": {
+            "description": "The pending authenticator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnrollment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending authenticator (none started, or it expired)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["auth"],
+        "summary": "Starts or restarts enrollment: a new pending secret, sealed at rest, valid 10 minutes.",
+        "operationId": "startTotpEnrollment",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "A pending authenticator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnrollment"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/totp/enrollment/verify": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Verifies the pending authenticator. In one transaction: the code's step is used, the secret\npromoted (an older one deleted), a new recovery batch issued, other sessions ended when an\nauthenticator is replaced (FR-027), and this session rotated to `full`.",
+        "operationId": "verifyTotpEnrollment",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified; the session is rotated to full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong code, expired key or no valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": ["health"],
@@ -121,13 +768,567 @@
           }
         }
       }
+    },
+    "/owner/account": {
+      "get": {
+        "tags": ["owner"],
+        "operationId": "getAccount",
+        "responses": {
+          "200": {
+            "description": "The account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Enrollment required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/account/password": {
+      "put": {
+        "tags": ["owner"],
+        "summary": "Changes the password (FR-027): this session is kept with a new token, every other session\nends, and the old password stops working. One transaction.",
+        "operationId": "changePassword",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Changed; the token is rotated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The new password breaks the policy",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordPolicy"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/account/recovery-codes": {
+      "post": {
+        "tags": ["owner"],
+        "summary": "Replaces the whole recovery batch (FR-027): earlier codes stop working; this session is kept\nwith a new token; other sessions are kept. The new codes are shown once.",
+        "operationId": "regenerateRecoveryCodes",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "A new batch, shown once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, or reauthentication required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Hashing capacity saturated; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/security-events": {
+      "get": {
+        "tags": ["owner"],
+        "summary": "Security activity, newest first, with keyset paging over `(occurred_at, id)` (US7).",
+        "operationId": "listSecurityEvents",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Older than this cursor (`nextCursor`)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Newer than this cursor (`prevCursor`)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 50; 25 by default",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityEventPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed cursor or limit",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Enrollment required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/sessions": {
+      "get": {
+        "tags": ["owner"],
+        "summary": "The owner's live sessions, the current one first (US4).",
+        "operationId": "listSessions",
+        "responses": {
+          "200": {
+            "description": "Live sessions, current first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Enrollment required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/sessions/revoke-others": {
+      "post": {
+        "tags": ["owner"],
+        "summary": "Ends every other live session (DM `sessions.revoked_reason` = `revoke_others`).",
+        "operationId": "revokeOtherSessions",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many were ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokedSessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/owner/sessions/{id}": {
+      "delete": {
+        "tags": ["owner"],
+        "summary": "Ends one live session (DM `sessions.revoked_reason` = `revoked`). Revoking the current session\nalso clears its cookie. An unknown, malformed or already ended id is 404.",
+        "operationId": "revokeSession",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The session id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "The session's token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF, Origin or level check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such live session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccountView": {
+        "type": "object",
+        "description": "The owner's account (contracts: `Account`). Nothing secret.",
+        "required": ["username", "createdAt", "passwordChangedAt", "totp", "recoveryCodes"],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "passwordChangedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recoveryCodes": {
+            "$ref": "#/components/schemas/RecoveryStatus"
+          },
+          "totp": {
+            "$ref": "#/components/schemas/TotpStatus"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ChallengeView": {
+        "type": "object",
+        "description": "The pending code step, so the sign-in page can render its form after a redirect.",
+        "required": ["csrfToken"],
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "The challenge's CSRF token for the code form (R7). Secret-bearing: `no-store` body only."
+          }
+        }
+      },
       "DatabaseCheck": {
         "type": "string",
         "enum": ["ok", "unavailable"]
+      },
+      "EventType": {
+        "type": "string",
+        "description": "data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).",
+        "enum": [
+          "sign_in_succeeded",
+          "password_failed",
+          "code_failed",
+          "password_verified_code_failed",
+          "challenge_expired",
+          "challenge_exhausted",
+          "rate_limited",
+          "signed_out",
+          "session_revoked",
+          "other_sessions_revoked",
+          "session_expired",
+          "enrollment_started",
+          "enrollment_completed",
+          "authenticator_replaced",
+          "recovery_codes_regenerated",
+          "recovery_code_used",
+          "reauth_succeeded",
+          "reauth_failed",
+          "password_changed",
+          "csrf_rejected",
+          "owner_provisioned",
+          "operator_password_reset",
+          "operator_second_factor_reset",
+          "totp_decrypt_failed",
+          "hash_capacity_exceeded",
+          "throttle_cleared",
+          "retention_purge"
+        ]
+      },
+      "Level": {
+        "type": "string",
+        "description": "DM `sessions.level`.",
+        "enum": ["enrollment", "full"]
       },
       "Liveness": {
         "type": "object",
@@ -148,8 +1349,52 @@
       },
       "MigrationState": {
         "type": "string",
-        "description": "State of the startup migrator.",
-        "enum": ["pending", "ok", "failed"]
+        "description": "Schema compatibility reported by readiness (research R17).",
+        "enum": ["pending", "ok", "failed", "incompatible"]
+      },
+      "Outcome": {
+        "type": "string",
+        "description": "data-model.md `security_events.outcome`.",
+        "enum": ["success", "failure", "info"]
+      },
+      "PasswordChange": {
+        "type": "object",
+        "required": ["newPassword"],
+        "properties": {
+          "newPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "PasswordPolicy": {
+        "type": "object",
+        "description": "A refused new password (contracts: `PasswordPolicy`): Problem Details plus the violations.",
+        "required": ["type", "title", "status", "code", "requestId", "violations"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            }
+          }
+        }
       },
       "Problem": {
         "type": "object",
@@ -177,7 +1422,22 @@
           },
           "type": {
             "type": "string",
-            "description": "Always `about:blank` in this version."
+            "description": "`about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md)."
+          }
+        }
+      },
+      "Qr": {
+        "type": "object",
+        "description": "A QR code as a row-major string of `0` (light) and `1` (dark) modules (R5); the web draws it\nas an inline SVG path, so the secret is never in a URL.",
+        "required": ["size", "modules"],
+        "properties": {
+          "modules": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -212,6 +1472,275 @@
       "ReadinessStatus": {
         "type": "string",
         "enum": ["ready", "not_ready"]
+      },
+      "ReauthRequest": {
+        "type": "object",
+        "required": ["password", "code"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "RecoveryCodes": {
+        "type": "object",
+        "description": "Ten single-use codes, shown once (R8). Secret-bearing: `no-store` body only.",
+        "required": ["recoveryCodes"],
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoveryStatus": {
+        "type": "object",
+        "required": ["remaining", "total"],
+        "properties": {
+          "remaining": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RevokedSessions": {
+        "type": "object",
+        "required": ["revokedSessions"],
+        "properties": {
+          "revokedSessions": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "SecondFactorNext": {
+        "type": "string",
+        "enum": ["workspace", "enroll"]
+      },
+      "SecondFactorRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": ["string", "null"],
+            "description": "Six digits from the authenticator."
+          },
+          "recoveryCode": {
+            "type": ["string", "null"],
+            "description": "Or one recovery code (FR-021), which gives an enrollment session."
+          }
+        }
+      },
+      "SecondFactorResponse": {
+        "type": "object",
+        "required": ["next"],
+        "properties": {
+          "next": {
+            "$ref": "#/components/schemas/SecondFactorNext"
+          }
+        }
+      },
+      "SecurityEventPage": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecurityEventView"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Older events: pass as `before`."
+          },
+          "prevCursor": {
+            "type": ["string", "null"],
+            "description": "Newer events: pass as `after`."
+          }
+        }
+      },
+      "SecurityEventView": {
+        "type": "object",
+        "description": "One recorded event (contracts: `SecurityEvent`). Nothing here is secret: `details` holds only\ntyped numbers and closed enums (data-model.md).",
+        "required": ["id", "occurredAt", "type", "outcome", "details"],
+        "properties": {
+          "browser": {
+            "type": ["string", "null"]
+          },
+          "details": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "source": {
+            "type": ["string", "null"]
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          }
+        }
+      },
+      "SessionSummary": {
+        "type": "object",
+        "description": "A live session of the owner (contracts: `SessionSummary`).",
+        "required": ["id", "browser", "source", "createdAt", "lastSeenAt", "current"],
+        "properties": {
+          "browser": {
+            "type": "string",
+            "description": "A summary such as \"Chrome on macOS\", never the raw User-Agent (data-model.md)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The session making this request."
+          },
+          "id": {
+            "type": "string",
+            "description": "The session id (a UUID)."
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string",
+            "description": "The validated client address."
+          }
+        }
+      },
+      "SessionView": {
+        "type": "object",
+        "description": "The current session, as the web app checks it before every workspace render.",
+        "required": [
+          "level",
+          "username",
+          "signedInAt",
+          "idleExpiresAt",
+          "absoluteExpiresAt",
+          "csrfToken"
+        ],
+        "properties": {
+          "absoluteExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "csrfToken": {
+            "type": "string",
+            "description": "For the page's forms (R7). Secret-bearing: only in this `no-store` body."
+          },
+          "idleExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "reauthenticatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "signedInAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInNext": {
+        "type": "string",
+        "enum": ["second_factor", "enroll"]
+      },
+      "SignInRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SignInResponse": {
+        "type": "object",
+        "required": ["next"],
+        "properties": {
+          "csrfToken": {
+            "type": ["string", "null"],
+            "description": "The challenge's CSRF token for the code step (R7). Present with `second_factor`."
+          },
+          "next": {
+            "$ref": "#/components/schemas/SignInNext"
+          }
+        }
+      },
+      "TotpEnrollment": {
+        "type": "object",
+        "description": "A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only.",
+        "required": ["setupKey", "otpauthUri", "qr", "expiresAt"],
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "otpauthUri": {
+            "type": "string"
+          },
+          "qr": {
+            "$ref": "#/components/schemas/Qr"
+          },
+          "setupKey": {
+            "type": "string",
+            "description": "Base32, grouped in fours, for manual entry."
+          }
+        }
+      },
+      "TotpStatus": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "Violation": {
+        "type": "string",
+        "description": "Why a new password is refused (contracts/auth-api.md `PasswordPolicy`).",
+        "enum": ["too_short", "too_long", "common"]
       }
     }
   }

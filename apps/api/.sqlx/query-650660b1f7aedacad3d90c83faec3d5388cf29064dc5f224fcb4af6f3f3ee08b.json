@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,\n                                 idle_expires_at, absolute_expires_at, browser, source,\n                                 revoked_at, revoked_reason)\n           SELECT $1, $2, $2, 'full', t - interval '1 hour', t - interval '1 hour',\n                  CASE WHEN $3 IN ('idle', 'absolute') THEN t ELSE now() + interval '1 hour' END,\n                  CASE WHEN $3 = 'absolute' THEN t ELSE now() + interval '2 hours' END,\n                  'Firefox on Windows', '203.0.113.9',\n                  CASE WHEN $3 = 'revoked' THEN t END,\n                  CASE WHEN $3 = 'revoked' THEN 'sign_out'::session_end_reason END\n           FROM (SELECT now() - make_interval(hours => $4) AS t) AS x",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "650660b1f7aedacad3d90c83faec3d5388cf29064dc5f224fcb4af6f3f3ee08b"
+}

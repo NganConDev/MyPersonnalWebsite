@@ -1,10 +1,10 @@
-//! Entry point. Subcommands: `serve` (default), `healthcheck [--ready]`, `openapi`.
+//! Entry point. Subcommands: `serve` (default), `migrate`, `healthcheck [--ready]`, `openapi`.
 
 use std::process::ExitCode;
 use std::time::Duration;
 
-use api::config::Config;
-use api::core::db::{self, MigrationStatus};
+use api::config::{Config, Secret};
+use api::core::db::{self, ApplyError, RetryPolicy};
 use api::core::telemetry;
 use api::{AppState, build_app};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -32,10 +32,12 @@ fn main() -> ExitCode {
             print!("{}", api::openapi::json());
             ExitCode::SUCCESS
         }
+        Some("migrate") => runtime.block_on(migrate()),
+        Some("owner") => runtime.block_on(api::features::identity::cli::owner(&args[1..])),
         Some("healthcheck") => runtime.block_on(healthcheck(args.iter().any(|a| a == "--ready"))),
         Some(other) => {
             eprintln!(
-                "unknown command `{other}`; expected serve | healthcheck [--ready] | openapi"
+                "unknown command `{other}`; expected serve | migrate | owner | healthcheck [--ready] | openapi"
             );
             ExitCode::from(2)
         }
@@ -76,17 +78,34 @@ async fn serve() -> ExitCode {
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let migrations = MigrationStatus::new();
-    let migrator = db::spawn_migrator(pool.clone(), migrations.clone(), shutdown_rx.clone());
-    let app = build_app(AppState::with_migrations(pool.clone(), migrations));
+    let app = build_app(AppState::new(
+        pool.clone(),
+        api::features::identity::Settings::from_config(&config),
+    ));
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
-    let server = tokio::spawn(api::run(listener, app, pool, migrator, shutdown_rx));
+    let retention = match config
+        .retention_database_url
+        .as_ref()
+        .map(|u| u.expose().parse())
+    {
+        None => None,
+        Some(Ok(options)) => Some(options),
+        Some(Err(_)) => {
+            tracing::error!("invalid RETENTION_DATABASE_URL");
+            return ExitCode::from(2);
+        }
+    };
+    let cleanup =
+        api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
+    let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;
     tracing::info!("shutdown signal received; draining requests");
     let _ = shutdown_tx.send(true);
 
+    // The cleanup stops at the signal; a run in progress rolls back.
+    cleanup.abort();
     match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");
@@ -98,6 +117,51 @@ async fn serve() -> ExitCode {
         }
         Err(_) => {
             tracing::error!("shutdown deadline exceeded; exiting");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// How long `migrate` waits for the database before giving up.
+const MIGRATE_DEADLINE: Duration = Duration::from_secs(60);
+
+/// `api migrate` (research R17): applies embedded migrations as `app_migrator` using
+/// `MIGRATION_DATABASE_URL`, then exits. Exit codes: 0 applied, 1 failed, 2 configuration,
+/// 6 roles not upgraded (run `make db-roles`).
+async fn migrate() -> ExitCode {
+    telemetry::init(
+        api::config::LogFormat::from_env_or_json(),
+        &std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned()),
+    );
+    let url = match std::env::var("MIGRATION_DATABASE_URL") {
+        Ok(v) if v.starts_with("postgres://") || v.starts_with("postgresql://") => Secret::new(v),
+        Ok(_) => {
+            eprintln!("invalid configuration: MIGRATION_DATABASE_URL (expected a postgres:// URL)");
+            return ExitCode::from(2);
+        }
+        Err(_) => {
+            eprintln!("missing configuration: MIGRATION_DATABASE_URL");
+            return ExitCode::from(2);
+        }
+    };
+    match db::migrate(
+        &url,
+        &db::MIGRATOR,
+        RetryPolicy::default(),
+        MIGRATE_DEADLINE,
+    )
+    .await
+    {
+        Ok(()) => {
+            tracing::info!(version = api::VERSION, "migrations applied");
+            ExitCode::SUCCESS
+        }
+        Err(err @ ApplyError::RolesNotUpgraded) => {
+            tracing::error!(error = %err, "migrate stopped");
+            ExitCode::from(6)
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "migrate failed");
             ExitCode::FAILURE
         }
     }

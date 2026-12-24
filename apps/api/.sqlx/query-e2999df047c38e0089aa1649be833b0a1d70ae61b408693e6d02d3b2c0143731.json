@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE _sqlx_migrations SET checksum = '\\x00'::bytea WHERE version = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "e2999df047c38e0089aa1649be833b0a1d70ae61b408693e6d02d3b2c0143731"
+}

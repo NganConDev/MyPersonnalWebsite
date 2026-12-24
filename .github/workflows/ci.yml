@@ -81,6 +81,13 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       DATABASE_URL: postgres://postgres@localhost:5432/postgres
+      # Role layout of Feature 004 (R10); the upgrade test also runs the role scripts with psql.
+      PGHOST: localhost
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      APP_DB_USER: platform_app
+      MIGRATION_DB_USER: platform_migrator
+      RETENTION_DB_USER: platform_retention
     defaults:
       run:
         working-directory: apps/api
@@ -97,6 +104,21 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
         env:
           SQLX_OFFLINE: 'true'
+      # Feature 004 R10/R17: the same role-init script as compose, then the one-shot migrate step,
+      # so tests and the SQLx check see the production role layout and the real schema.
+      - name: Database roles
+        working-directory: .
+        run: |
+          # Throwaway passwords for an ephemeral, trust-auth database; masked, never stored.
+          for v in APP_DB_PASSWORD MIGRATION_DB_PASSWORD RETENTION_DB_PASSWORD; do
+            value="$(openssl rand -hex 16)"; echo "::add-mask::$value"
+            export "$v=$value"; echo "$v=$value" >> "$GITHUB_ENV"
+          done
+          bash infra/db/init/10-app-role.sh
+      - run: cargo run -q -- migrate
+        env:
+          SQLX_OFFLINE: 'true'
+          MIGRATION_DATABASE_URL: postgres://platform_migrator@localhost:5432/postgres
       - run: cargo test
       - run: command -v sqlx || cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
       - run: cargo sqlx prepare --check -- --all-targets
@@ -183,6 +205,8 @@ jobs:
       - run: make compose-check
       # Builds both production images (FR-019). Nothing is pushed to any registry.
       - run: make up
+      # Feature 004 T088: no .env, e2e content, test key or local credential in either image.
+      - run: make artifact-check
       - run: make e2e
       - run: make down && make prod-up && make trust
       - run: make e2e-prod

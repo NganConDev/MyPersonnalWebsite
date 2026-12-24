@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM (\n             SELECT relowner AS o FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace\n               WHERE n.nspname = 'public'\n             UNION ALL SELECT proowner FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace\n               WHERE n.nspname = 'public'\n             UNION ALL SELECT typowner FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace\n               WHERE n.nspname = 'public'\n             UNION ALL SELECT nspowner FROM pg_namespace WHERE nspname = 'public'\n           ) x WHERE pg_get_userbyid(o) = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "NameArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f16783f364488bcabf8d63a231d16e47379cb8820209d2fe129a4dc0a64311c0"
+}

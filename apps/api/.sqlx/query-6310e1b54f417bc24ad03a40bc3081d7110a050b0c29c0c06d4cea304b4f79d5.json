@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO security_events (occurred_at, event_type, outcome)\n         SELECT now() - interval '181 days', 'signed_out', 'success' FROM generate_series(1, 3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "6310e1b54f417bc24ad03a40bc3081d7110a050b0c29c0c06d4cea304b4f79d5"
+}

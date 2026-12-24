@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_challenges SET attempts = 5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "3ae762fa1b96bb1af2b5c2a360814cd5f40f40909923db3521f2ecab0205a01f"
+}

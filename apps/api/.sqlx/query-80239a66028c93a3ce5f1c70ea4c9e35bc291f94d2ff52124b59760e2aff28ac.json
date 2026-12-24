@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM security_events\n           WHERE event_type = 'password_verified_code_failed' AND details->>'step' = 'recovery_code'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "80239a66028c93a3ce5f1c70ea4c9e35bc291f94d2ff52124b59760e2aff28ac"
+}

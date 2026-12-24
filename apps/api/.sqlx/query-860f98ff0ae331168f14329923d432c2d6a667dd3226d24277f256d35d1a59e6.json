@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,\n                                 idle_expires_at, absolute_expires_at, browser, source, owner_id)\n           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        {
+          "Custom": {
+            "name": "session_level",
+            "kind": {
+              "Enum": [
+                "enrollment",
+                "full"
+              ]
+            }
+          }
+        },
+        "Interval",
+        "Interval",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "860f98ff0ae331168f14329923d432c2d6a667dd3226d24277f256d35d1a59e6"
+}

@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help release-check env db-roles up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check branch
+.PHONY: help artifact-check release-check env db-roles owner-create owner-reset up-deps down test sqlx-prepare contract contract-check dev-api dev-web up prod-up trust logs e2e e2e-prod audit secrets perf ci-lint compose-check web-env-check check
 
 COMPOSE := docker compose --env-file .env -f infra/compose.yaml
 DEPS := $(COMPOSE) -f infra/compose.deps.yaml
@@ -23,25 +23,21 @@ endef
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
-env: ## Create .env with generated secrets; on an existing .env only add missing app-role keys
-	@if [ ! -f .env ]; then \
-	  pw=$$(openssl rand -hex 24); apw=$$(openssl rand -hex 24); \
-	  sed -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$$pw|" \
-	      -e "s|^APP_DB_PASSWORD=.*|APP_DB_PASSWORD=$$apw|" \
-	      -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/platform|" \
-	      .env.example > .env && chmod 600 .env && \
-	  echo "Created .env (secrets generated locally; not committed)."; \
-	elif grep -q '^APP_DB_PASSWORD=.' .env; then echo ".env already exists; leaving it unchanged."; \
-	else \
-	  apw=$$(openssl rand -hex 24); db=$$(sed -n 's/^POSTGRES_DB=//p' .env); \
-	  grep -v -e '^APP_DB_USER=' -e '^APP_DB_PASSWORD=' .env \
-	    | sed "s|^DATABASE_URL=.*|DATABASE_URL=postgres://platform_app:$$apw@127.0.0.1:5432/$$db|" > .env.new && \
-	  printf 'APP_DB_USER=platform_app\nAPP_DB_PASSWORD=%s\n' "$$apw" >> .env.new && \
-	  chmod 600 .env.new && mv .env.new .env && \
-	  echo "Added the least-privilege app role to .env; run 'make db-roles' for an existing volume."; fi
+env: ## Create .env, or add any missing generated value (never changes existing values)
+	@scripts/env.sh
 
-db-roles: .env ## Create or update the app role on an existing db volume (fresh volumes do it at init)
-	$(COMPOSE) exec -T db bash /docker-entrypoint-initdb.d/10-app-role.sh
+owner-create: .env ## Create the workspace owner: make owner-create USERNAME=<name> (hidden password prompt; needs make up)
+	@test -n "$(USERNAME)" || { echo "usage: make owner-create USERNAME=<name>"; exit 2; }
+	$(COMPOSE) run --rm --no-deps api owner create --username "$(USERNAME)"
+
+owner-reset: .env ## Operator reset: make owner-reset MODE=password|second-factor|all|throttle (ends every session except throttle)
+	@case "$(MODE)" in password|second-factor|all|throttle) ;; *) echo "usage: make owner-reset MODE=password|second-factor|all|throttle"; exit 2;; esac
+	$(COMPOSE) run --rm --no-deps api owner reset --$(MODE)
+
+db-roles: .env ## Create or upgrade the database roles on an existing volume (idempotent; fresh volumes do it at init)
+	set -a && . ./.env && set +a && $(COMPOSE) exec -T \
+	  -e APP_DB_USER -e APP_DB_PASSWORD -e MIGRATION_DB_USER -e MIGRATION_DB_PASSWORD \
+	  -e RETENTION_DB_USER -e RETENTION_DB_PASSWORD db bash /docker-entrypoint-initdb.d/10-app-role.sh
 
 up-deps: .env ## Start db only, on 127.0.0.1:5432 (native loop and tests)
 	$(call require_free_port,$${DB_PORT:-5432})
@@ -52,6 +48,7 @@ down: ## Stop every stack container (data volumes kept)
 
 test: ## Backend unit + integration tests (needs make up-deps; bootstrap user: tests create databases)
 	$(API) set -a && . ../../.env && set +a && \
+	  { command -v psql >/dev/null || export PATH="$(CURDIR)/scripts/psql-shim:$$PATH"; } && \
 	  DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@127.0.0.1:$${DB_PORT:-5432}/$$POSTGRES_DB cargo test
 
 sqlx-prepare: ## Refresh committed .sqlx offline query metadata (needs make up-deps)
@@ -68,8 +65,9 @@ contract: ## Regenerate openapi.json (from Rust) and schema.d.ts (from openapi.j
 contract-check: contract ## Fail if the committed contract or client is stale
 	@git diff --exit-code -- packages/api-client || { echo "Contract drift: run 'make contract' and commit the result."; exit 1; }
 
-dev-api: .env ## Run the API natively against make up-deps (http://127.0.0.1:8080)
-	$(API) set -a && . ../../.env && set +a && API_BIND_ADDR=127.0.0.1:8080 LOG_FORMAT=pretty cargo run
+dev-api: .env ## Apply migrations, then run the API natively against make up-deps (http://127.0.0.1:8080)
+	$(API) set -a && . ../../.env && set +a && export LOG_FORMAT=pretty && \
+	  cargo run -q -- migrate && API_BIND_ADDR=127.0.0.1:8080 cargo run
 
 # Native web gets only web variables (Principle II, audit H01): .env is never sourced, and
 # database variables inherited from the caller's shell are removed.
@@ -119,7 +117,7 @@ audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit
 
 GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 secrets: ## Scan the full git history for committed secrets
-	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore
 
 PERF_URL ?= https://localhost:8443
 PERF_P95_MS ?= 50
@@ -150,6 +148,14 @@ compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
 RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
+artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential (run after make up)
+	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-api:$(GIT_SHA)); \
+	  docker export $$cid | tar -x -C $$dir; docker rm $$cid >/dev/null; \
+	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir
+	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-web:$(GIT_SHA)); \
+	  docker cp $$cid:/app - | tar -x -C $$dir; docker rm $$cid >/dev/null; \
+	  node scripts/release-scan.mjs $$dir/app --no-fixtures --secrets-from .env; rm -rf $$dir
+
 release-check: ## Release validation (Feature 003): content + online links, release image, artifact scan, tracked files
 	$(PNPM) --filter web content:check --release --online
 	docker build --build-arg CONTENT_RELEASE=1 --build-arg SITE_URL="$$SITE_URL" -f apps/web/Dockerfile -t $(RELEASE_IMAGE) .

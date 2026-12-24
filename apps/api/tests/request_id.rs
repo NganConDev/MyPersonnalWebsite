@@ -1,12 +1,11 @@
 mod common;
 
-use api::AppState;
 use axum::body::Body;
 use axum::http::Request;
 use common::*;
 
 fn app() -> axum::Router {
-    api::build_app(AppState::new(unreachable_pool()))
+    api::build_app(common::state(unreachable_pool()))
 }
 
 fn rid(res: &axum::response::Response) -> String {

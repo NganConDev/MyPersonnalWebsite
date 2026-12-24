@@ -9,6 +9,8 @@ services:
     environment:
       APP_ENV: production
       LOG_FORMAT: json
+      # Production refuses to start without the exact public origin (CSRF, R7).
+      SITE_ORIGIN: ${SITE_ORIGIN:?set SITE_ORIGIN to the public origin, e.g. https://example.com}
   web:
     restart: unless-stopped
     environment:

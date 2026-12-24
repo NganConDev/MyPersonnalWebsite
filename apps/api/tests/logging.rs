@@ -5,7 +5,6 @@ mod common;
 use std::io;
 use std::sync::{Arc, Mutex};
 
-use api::AppState;
 use api::config::LogFormat;
 use api::core::error::ApiError;
 use axum::body::Body;
@@ -40,12 +39,12 @@ async fn logs_keep_correlation_but_never_bodies_credentials_paths_or_causes() {
         .header("authorization", "Bearer top-secret-token")
         .body(Body::from("super-secret-body"))
         .unwrap();
-    let res = send(api::build_app(AppState::new(unreachable_pool())), req).await;
+    let res = send(api::build_app(common::state(unreachable_pool())), req).await;
     let live_id = res.headers()["x-request-id"].to_str().unwrap().to_owned();
 
     // 2. Unmatched route whose path carries personal data (H03).
     let res = send(
-        api::build_app(AppState::new(unreachable_pool())),
+        api::build_app(common::state(unreachable_pool())),
         get("/api/v1/users/jane.doe@example.com/reset/tok-9f8e7d"),
     )
     .await;
@@ -70,6 +69,46 @@ async fn logs_keep_correlation_but_never_bodies_credentials_paths_or_causes() {
     let boom_id = res.headers()["x-request-id"].to_str().unwrap().to_owned();
     let body = body_text(res).await;
     assert!(body.contains(&boom_id), "{body}");
+
+    // 4. Feature 004 T028: identity headers. A session route reads the cookie and CSRF header
+    // (its lookup fails here: no database), and a response sets a cookie. Extended as flows land.
+    let identity = Router::new()
+        .route(
+            "/session",
+            routing::post(
+                |_: api::features::identity::extract::Session<
+                    api::features::identity::extract::level::Full,
+                >| async { "unreachable" },
+            ),
+        )
+        .route(
+            "/set",
+            routing::get(|| async {
+                (
+                    [(
+                        "set-cookie",
+                        "nnk_session=set-cookie-secret-value; Path=/; HttpOnly",
+                    )],
+                    "ok",
+                )
+            }),
+        )
+        .with_state(common::state(unreachable_pool()))
+        .layer(api::core::telemetry::trace_layer())
+        .layer(axum::middleware::from_fn(api::core::telemetry::request_id));
+    let identity = with_peer(identity, "203.0.113.9:4000");
+    let req = Request::post("/session")
+        .header("cookie", "nnk_session=cookie-secret-value")
+        .header("x-csrf-token", "csrf-secret-value")
+        .header("origin", "http://localhost:8080")
+        .body(Body::from(
+            r#"{"password":"password-secret-value","code":"492039"}"#,
+        ))
+        .unwrap();
+    let res = send(identity.clone(), req).await;
+    assert!(res.status().is_client_error() || res.status().is_server_error());
+    let res = send(identity, get("/set")).await;
+    assert_eq!(res.status(), 200);
 
     let logs = String::from_utf8(capture.0.lock().unwrap().clone()).unwrap();
     let line_for = |id: &str| {
@@ -98,6 +137,11 @@ async fn logs_keep_correlation_but_never_bodies_credentials_paths_or_causes() {
         "hunter2",
         "10.0.0.5",
         "postgres://",
+        "cookie-secret-value",
+        "set-cookie-secret-value",
+        "csrf-secret-value",
+        "password-secret-value",
+        "492039",
     ] {
         assert!(!logs.contains(secret), "logs leaked {secret:?}: {logs}");
         assert!(!body.contains(secret), "500 body leaked {secret:?}: {body}");

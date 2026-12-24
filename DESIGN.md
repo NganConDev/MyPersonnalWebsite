@@ -107,18 +107,19 @@ a group. Sky blue is a bright accent, not a text color: on the light canvas it
 reaches only 2.04:1. The three feedback colors extend the base palettes for
 meaning only. Place them on canvas or surface with a translated text label. Keep
 illustrations, gradients, shadows, rounded cards, decorative badges and decorative
-panels out of the shell.
+panels out of the public shell. The owner workspace has its own surface layer,
+described under [Owner workspace](#owner-workspace-modern-saas-minimalism).
 
 ### Interaction states
 
-| Control                             | Rest                              | Hover or press                        | Persistent cue                                               |
-| ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                         |
-| Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state |
+| Control                             | Rest                              | Hover or press                        | Persistent cue                                                |
+| ----------------------------------- | --------------------------------- | ------------------------------------- | ------------------------------------------------------------- |
+| Prose link                          | Underlined accent                 | Accent emphasis and thicker underline | Visited links keep the same contrast                          |
+| Navigation, language and disclosure | Text                              | Accent emphasis and underline         | Current link underlined, disclosure names its expanded state  |
 | Language and appearance dropdown    | Icon, value and chevron           | 1 px inset ring in the border colour  | Open: ring stays, chevron turns; current option tinted accent |
-| Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                           |
-| Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                          |
-| Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                            |
+| Primary button                      | Text on accent over accent        | Same label over accent emphasis       | Inset line in label color on press                            |
+| Secondary button                    | Text with border                  | Accent emphasis for text and edge     | Inset edge on press                                           |
+| Disabled button                     | Disabled text, surface and border | Unchanged                             | Explanation and unavailable state                             |
 
 Add the focus ring independently to every focusable state, including hover and
 selection. Check text at 4.5:1 or better and essential indicators, edges and rings
@@ -210,6 +211,8 @@ check the wide layout for heading wrap and line length.
   never animated.
   - Size: 1.125 em beside body text and 1.25 em in the masthead.
   - Spacing: an 8 px gap to its label.
+- **One glyph, one meaning** — Each Lucide icon stands for one concept. The single exception is
+  `eye`, which means "reveal" for both the résumé's View action and the password show control.
 - **Labels** — Icons support text; they do not replace it.
   - Decorative icons are `aria-hidden`.
   - Primary navigation, Contact and Résumé always keep their text.
@@ -232,40 +235,111 @@ check the wide layout for heading wrap and line length.
 
 ### Text reductions
 
-| Where                        | Before (en / vi)                                                        | After                                                                                                                       |
-| ---------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                              | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
-| Masthead language            | Links "English" and "Tiếng Việt" side by side                           | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                               |
-| Masthead appearance           | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối"      | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
-| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                      | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
+| Where                        | Before (en / vi)                                                   | After                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Contact page                 | Button "Copy address" / "Sao chép địa chỉ"                         | Icon-only copy button. The same text is its accessible name and tooltip, and "Address copied." still appears as status text |
+| Masthead language            | Links "English" and "Tiếng Việt" side by side                      | A dropdown showing "EN" / "VI". The full names are in its accessible name and in the open list                              |
+| Masthead appearance          | Three radios "System", "Light", "Dark" / "Hệ thống", "Sáng", "Tối" | One dropdown showing the current mode's icon and name; the three named options are in the open panel                        |
+| Project and experience lists | "Technologies: …" / "Công nghệ: …"                                 | Layers icon, then the list. "Technologies:" stays as hidden text                                                            |
 
 ### Icon inventory
 
-| Concept          | Lucide                     | Label     | Text key                  |
-| ---------------- | -------------------------- | --------- | ------------------------- |
-| `Home`           | `house`                    | visible   | `portfolio.homeTitle`     |
-| `Projects`       | `folder-kanban`            | visible   | `portfolio.projects`      |
-| `Experience`     | `briefcase-business`       | visible   | `portfolio.experience`    |
-| `About`          | `user-round`               | visible   | `portfolio.about`         |
-| `Contact`        | `mail`                     | visible   | `portfolio.contact`       |
-| `Resume`         | `file-text`                | visible   | `portfolio.resume`        |
-| `Menu`           | `menu`                     | visible   | `ds.menu`                 |
-| `Close`          | `x`                        | visible   | `ds.menu`                 |
-| `Language`       | `languages`                | visible   | `ds.language`             |
-| `Expand`         | `chevron-down`             | visible   | `ds.mode`                 |
-| `ThemeLight`     | `sun`                      | visible   | `ds.light`                |
-| `ThemeDark`      | `moon`                     | visible   | `ds.dark`                 |
-| `ThemeSystem`    | `monitor`                  | visible   | `ds.system`               |
-| `ResumeView`     | `eye`                      | visible   | `portfolio.view`          |
-| `ResumeDownload` | `download`                 | visible   | `portfolio.download`      |
-| `Copy`           | `copy`                     | icon-only | `portfolio.copy`          |
-| `Copied`         | `check`                    | visible   | `portfolio.copied`        |
-| `CopyFailed`     | `circle-exclamation-point` | visible   | `portfolio.copyFailed`    |
-| `Email`          | `at-sign`                  | visible   | `portfolio.email`         |
-| `External`       | `arrow-up-right`           | visible   | `portfolio.external`      |
-| `BackToTop`      | `arrow-up`                 | visible   | `portfolio.back`          |
-| `Role`           | `id-card`                  | visible   | `portfolio.role`          |
-| `Period`         | `calendar-days`            | visible   | `portfolio.period`        |
-| `Team`           | `users-round`              | visible   | `portfolio.team`          |
-| `Technologies`   | `layers`                   | visible   | `portfolio.technologies`  |
-| `NotFound`       | `search-x`                 | visible   | `portfolio.notFoundTitle` |
+| Concept            | Lucide                       | Label     | Text key                  |
+| ------------------ | ---------------------------- | --------- | ------------------------- |
+| `Home`             | `house`                      | visible   | `portfolio.homeTitle`     |
+| `Projects`         | `folder-kanban`              | visible   | `portfolio.projects`      |
+| `Experience`       | `briefcase-business`         | visible   | `portfolio.experience`    |
+| `About`            | `user-round`                 | visible   | `portfolio.about`         |
+| `Contact`          | `mail`                       | visible   | `portfolio.contact`       |
+| `Resume`           | `file-text`                  | visible   | `portfolio.resume`        |
+| `Menu`             | `menu`                       | visible   | `ds.menu`                 |
+| `Close`            | `x`                          | visible   | `ds.menu`                 |
+| `Language`         | `languages`                  | visible   | `ds.language`             |
+| `Expand`           | `chevron-down`               | visible   | `ds.mode`                 |
+| `ThemeLight`       | `sun`                        | visible   | `ds.light`                |
+| `ThemeDark`        | `moon`                       | visible   | `ds.dark`                 |
+| `ThemeSystem`      | `monitor`                    | visible   | `ds.system`               |
+| `ResumeView`       | `eye`                        | visible   | `portfolio.view`          |
+| `ResumeDownload`   | `download`                   | visible   | `portfolio.download`      |
+| `Copy`             | `copy`                       | icon-only | `portfolio.copy`          |
+| `Copied`           | `check`                      | visible   | `portfolio.copied`        |
+| `CopyFailed`       | `circle-exclamation-point`   | visible   | `portfolio.copyFailed`    |
+| `Email`            | `at-sign`                    | visible   | `portfolio.email`         |
+| `External`         | `arrow-up-right`             | visible   | `portfolio.external`      |
+| `BackToTop`        | `arrow-up`                   | visible   | `portfolio.back`          |
+| `Role`             | `id-card`                    | visible   | `portfolio.role`          |
+| `Period`           | `calendar-days`              | visible   | `portfolio.period`        |
+| `Team`             | `users-round`                | visible   | `portfolio.team`          |
+| `Technologies`     | `layers`                     | visible   | `portfolio.technologies`  |
+| `NotFound`         | `search-x`                   | visible   | `portfolio.notFoundTitle` |
+| `Overview`         | `layout-dashboard`           | visible   | `ws.overview`             |
+| `Account`          | `user-round-cog`             | visible   | `ws.account`              |
+| `Sessions`         | `monitor-smartphone`         | visible   | `ws.sessions`             |
+| `SecurityActivity` | `shield-check`               | visible   | `ws.security`             |
+| `SignOut`          | `log-out`                    | visible   | `ws.signOut`              |
+| `Password`         | `key-round`                  | visible   | `ws.password`             |
+| `Refresh`          | `refresh-cw`                 | visible   | `ws.overview`             |
+| `Healthy`          | `circle-check`               | visible   | `ws.overview`             |
+| `Failed`           | `circle-x`                   | visible   | `ws.failed`               |
+| `Unknown`          | `circle-question-mark`       | visible   | `ws.overview`             |
+| `Warning`          | `triangle-exclamation-point` | visible   | `ws.overview`             |
+| `Private`          | `lock-keyhole`               | visible   | `ws.privateArea`          |
+| `RecoveryCodes`    | `life-buoy`                  | visible   | `ws.recoveryCode`         |
+| `ShowPassword`     | `eye`                        | icon-only | `ws.showPassword`         |
+| `HidePassword`     | `eye-off`                    | icon-only | `ws.hidePassword`         |
+| `SidebarCollapse`  | `panel-left-close`           | icon-only | `ws.collapseSidebar`      |
+| `SidebarExpand`    | `panel-left-open`            | icon-only | `ws.expandSidebar`        |
+| `Server`           | `server`                     | visible   | `ws.api`                  |
+| `Database`         | `database`                   | visible   | `ws.database`             |
+| `Loading`          | `loader-circle`              | visible   | `ws.signingIn`            |
+| `Time`             | `clock`                      | visible   | `ws.checkedAt`            |
+| `Info`             | `info`                       | visible   | `ws.recoveryIntro`        |
+| `Back`             | `arrow-left`                 | visible   | `ws.backToWebsite`        |
+
+## Owner workspace: Modern SaaS Minimalism
+
+Approved 2026-12-23 (Feature 004 refinement, decisions W1–W8). Applies to `/workspace/*` only.
+The public site keeps Editorial Minimalism unchanged. The workspace reuses every token above
+(palette, type, focus, spacing, icons, brand) and adds only the layer below.
+
+- **Mode** — Operate. Familiar application patterns: a sidebar, a compact header, cards for
+  grouped data, inline panels. Precision over decoration: no gradients, glass, illustrations,
+  decorative badges or filler copy.
+- **Surface layer** (W1, W2):
+
+  | Role    | Light            | Dark      | Use                                            |
+  | ------- | ---------------- | --------- | ---------------------------------------------- |
+  | Chrome  | `#FFFFFF`        | `#131C2E` | Sidebar and header, separated by Rule          |
+  | Card    | Surface          | Surface   | Cards and panels, 1 px Rule border             |
+  | Sunken  | `#F1F5F9`        | `#0F172A` | Wells: setup key, recovery codes, icon tiles   |
+  | Canvas  | Canvas           | Canvas    | Content area and the sign-in page              |
+
+  Calculated minimum contrast on the new layers: Secondary text 6.11:1 (light Sunken) and
+  8.11:1 (dark Chrome); Accent 4.90:1 and 6.70:1; control Border 3.20:1 and 4.93:1. Tinted
+  feedback fills (8% of the feedback colour over Surface) keep feedback labels above 5.5:1.
+- **Shape** — Controls 6 px corners, cards and panels 10 px, pills fully rounded. Cards carry no
+  shadow. Only floating layers (menus, the phone navigation sheet) take one soft shadow.
+- **Controls** — 44 px in the workspace; 48 px for sign-in fields and the full-width primary
+  button. Fields: label above, 1 px Border edge, Error edge plus inset line when invalid, hint
+  below. Password fields have an icon-only show/hide button (named, `aria-pressed`) that appears
+  only with JavaScript. Pending submit: disabled button with `loader-circle` and a label
+  ("Signing in…"); the loader is the one animated icon and stands still under reduced motion.
+- **Feedback** — Alerts are a tinted panel with a full border, an icon and text (error, warning,
+  info). Status pills: icon plus text, tinted, never colour alone. No side stripes.
+- **Sign-in layout** — No shell. A top bar with "Back to website" and the compact language and
+  appearance dropdowns; one centred card (400 px, 560 px for enrollment and recovery codes) on
+  Canvas. Below 48 rem the card loses its border and fills the width, top aligned.
+- **Application layout** — A Chrome sidebar (248 px, collapsed 72 px) and a 56 px Chrome header
+  with language, appearance and the account menu; content on Canvas, up to 1,120 px, centred.
+  - The sidebar collapses by a form post that sets `ws_sidebar`, so it works without
+    JavaScript. Collapsed items keep their accessible names and show a tooltip.
+  - Navigation lists only modules whose pages work. Below 48 rem a menu button opens the
+    navigation sheet; once three or more primary modules work, a labelled bottom bar returns.
+  - The header shows no page title on desktop; the page's `h1` names it.
+- **Type** — Fixed sizes: page title 24 px/650, section 15–16 px/600, body 15 px, captions 13 px,
+  code 13.5 px with tabular figures.
+- **Time** — Every timestamp states its zone: "23 Dec 2026, 14:02 GMT+7", with the ISO value in
+  `<time datetime>`. The zone is the browser's IANA zone, stored in `ws_tz` after validation;
+  without it, times are shown in UTC and labelled "UTC".
+- **Data** — Every value comes from a live API response. A module without an API is hidden, not
+  greyed out or mocked.

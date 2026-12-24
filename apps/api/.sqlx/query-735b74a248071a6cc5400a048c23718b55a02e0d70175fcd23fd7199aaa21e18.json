@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner SET next_attempt_at = clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "735b74a248071a6cc5400a048c23718b55a02e0d70175fcd23fd7199aaa21e18"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE auth_challenges SET consumed_at = now() WHERE consumed_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "352b94fa6cc7b6f19a2766fb0e968e226bdcb33a5014d57c4b1dd96334b8726b"
+}

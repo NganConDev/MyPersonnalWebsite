@@ -4,7 +4,14 @@
 
 export const RULES = {
   publisher: 'caddy',
-  networks: { db: ['data'], api: ['data', 'edge'], web: ['edge'], caddy: ['edge'] },
+  networks: {
+    db: ['data'],
+    migrate: ['data'],
+    api: ['data', 'edge'],
+    web: ['edge'],
+    caddy: ['edge'],
+  },
+  // Never given to web (Feature 004 R10, R18 add the role and TOTP key variables).
   dbVars: [
     'DATABASE_URL',
     'POSTGRES_USER',
@@ -12,6 +19,13 @@ export const RULES = {
     'POSTGRES_DB',
     'APP_DB_USER',
     'APP_DB_PASSWORD',
+    'MIGRATION_DATABASE_URL',
+    'MIGRATION_DB_USER',
+    'MIGRATION_DB_PASSWORD',
+    'RETENTION_DATABASE_URL',
+    'RETENTION_DB_USER',
+    'RETENTION_DB_PASSWORD',
+    'TOTP_ENCRYPTION_KEY',
   ],
 };
 
@@ -82,6 +96,22 @@ export function check(
     problems.push('api DATABASE_URL is missing or not a URL');
   } else if (bootstrap && apiUser === bootstrap) {
     problems.push('api connects as the bootstrap superuser (POSTGRES_USER), not the app role');
+  }
+
+  // Feature 004 R10: schema changes only through the one-shot migrate service, as its own role.
+  if (services.migrate) {
+    const migrator = urlUser(services.migrate.environment?.MIGRATION_DATABASE_URL ?? '');
+    if (!migrator) {
+      problems.push('migrate MIGRATION_DATABASE_URL is missing or not a URL');
+    } else if (bootstrap && migrator === bootstrap) {
+      problems.push('migrate connects as the bootstrap superuser, not the migrator role');
+    } else if (apiUser && migrator === apiUser) {
+      problems.push('api connects as the migrator role');
+    }
+    if (services.migrate.ports?.length) problems.push('migrate publishes host ports');
+  }
+  for (const key of ['MIGRATION_DATABASE_URL', 'MIGRATION_DB_PASSWORD']) {
+    if (services.api?.environment?.[key]) problems.push(`api receives migrator variable ${key}`);
   }
 
   if (production) {

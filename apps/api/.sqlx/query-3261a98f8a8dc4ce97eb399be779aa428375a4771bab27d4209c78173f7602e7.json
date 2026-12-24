@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO owner_totp (owner_id, state, secret_ciphertext, nonce, key_id,\n                                       created_at, verified_at)\n               VALUES ($1, 'verified', $2, $3, $4, now(), now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3261a98f8a8dc4ce97eb399be779aa428375a4771bab27d4209c78173f7602e7"
+}

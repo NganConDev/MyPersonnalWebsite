@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO security_events (event_type, outcome, session_id, source, browser, details)\n           VALUES ($1, $2, $3, $4, $5, ($6::text)::jsonb)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "security_event_type",
+            "kind": {
+              "Enum": [
+                "sign_in_succeeded",
+                "password_failed",
+                "code_failed",
+                "password_verified_code_failed",
+                "challenge_expired",
+                "challenge_exhausted",
+                "rate_limited",
+                "signed_out",
+                "session_revoked",
+                "other_sessions_revoked",
+                "session_expired",
+                "enrollment_started",
+                "enrollment_completed",
+                "authenticator_replaced",
+                "recovery_codes_regenerated",
+                "recovery_code_used",
+                "reauth_succeeded",
+                "reauth_failed",
+                "password_changed",
+                "csrf_rejected",
+                "owner_provisioned",
+                "operator_password_reset",
+                "operator_second_factor_reset",
+                "totp_decrypt_failed",
+                "hash_capacity_exceeded",
+                "throttle_cleared",
+                "retention_purge"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "security_event_outcome",
+            "kind": {
+              "Enum": [
+                "success",
+                "failure",
+                "info"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01a57855c949dd25089e38d87c595310120146127be2d157b80fb581ab3f2a28"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "REVOKE INSERT ON security_events FROM app_runtime",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4782be1caa4f229e5b368c17480fafad1e9a30ebf67c246fb2d77d4f1dea875c"
+}

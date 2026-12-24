@@ -18,6 +18,29 @@ pub enum ApiError {
     MethodNotAllowed,
     #[error("request timed out")]
     Timeout,
+    /// Wrong credentials of any kind: one generic answer (Feature 004 FR-005).
+    #[error("authentication failed")]
+    AuthFailed,
+    /// No valid session or challenge.
+    #[error("unauthenticated")]
+    Unauthenticated,
+    /// A valid session below the level the route needs.
+    #[error("enrollment required")]
+    EnrollmentRequired,
+    #[error("reauthentication required")]
+    ReauthenticationRequired,
+    #[error("csrf check failed")]
+    Csrf,
+    /// Throttled; never says whether the credentials were right (R6).
+    #[error("rate limited")]
+    RateLimited { retry_after_secs: u64 },
+    /// Password hashing capacity saturated (R6).
+    #[error("busy")]
+    Busy { retry_after_secs: u64 },
+    #[error("payload too large")]
+    PayloadTooLarge,
+    #[error("invalid request")]
+    BadRequest,
     #[error("internal error: {context}")]
     Internal {
         context: &'static str,
@@ -29,7 +52,7 @@ pub enum ApiError {
 /// RFC 9457 Problem Details, returned as `application/problem+json` for every error.
 #[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct Problem {
-    /// Always `about:blank` in this version.
+    /// `about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md).
     #[serde(rename = "type")]
     pub kind: &'static str,
     pub title: &'static str,
@@ -54,8 +77,67 @@ impl ApiError {
         }
     }
 
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::AuthFailed => "about:blank#auth-failed",
+            Self::Unauthenticated => "about:blank#unauthenticated",
+            Self::EnrollmentRequired => "about:blank#enrollment-required",
+            Self::ReauthenticationRequired => "about:blank#reauthentication-required",
+            Self::Csrf => "about:blank#csrf",
+            Self::RateLimited { .. } => "about:blank#rate-limited",
+            Self::Busy { .. } => "about:blank#busy",
+            _ => "about:blank",
+        }
+    }
+
+    fn retry_after(&self) -> Option<u64> {
+        match self {
+            Self::RateLimited { retry_after_secs } | Self::Busy { retry_after_secs } => {
+                Some((*retry_after_secs).max(1))
+            }
+            _ => None,
+        }
+    }
+
     fn parts(&self) -> (StatusCode, &'static str, &'static str) {
         match self {
+            Self::AuthFailed => (
+                StatusCode::UNAUTHORIZED,
+                "Authentication failed",
+                "auth_failed",
+            ),
+            Self::Unauthenticated => (
+                StatusCode::UNAUTHORIZED,
+                "Unauthenticated",
+                "unauthenticated",
+            ),
+            Self::EnrollmentRequired => (
+                StatusCode::FORBIDDEN,
+                "Enrollment required",
+                "enrollment_required",
+            ),
+            Self::ReauthenticationRequired => (
+                StatusCode::FORBIDDEN,
+                "Reauthentication required",
+                "reauthentication_required",
+            ),
+            Self::Csrf => (StatusCode::FORBIDDEN, "Forbidden", "csrf"),
+            Self::RateLimited { .. } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "Too Many Requests",
+                "rate_limited",
+            ),
+            Self::Busy { .. } => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                "busy",
+            ),
+            Self::PayloadTooLarge => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Payload Too Large",
+                "payload_too_large",
+            ),
+            Self::BadRequest => (StatusCode::BAD_REQUEST, "Bad Request", "bad_request"),
             Self::NotFound => (StatusCode::NOT_FOUND, "Not Found", "not_found"),
             Self::MethodNotAllowed => (
                 StatusCode::METHOD_NOT_ALLOWED,
@@ -83,7 +165,7 @@ impl IntoResponse for ApiError {
         }
         let (status, title, code) = self.parts();
         let problem = Problem {
-            kind: "about:blank",
+            kind: self.kind(),
             title,
             status: status.as_u16(),
             detail: None,
@@ -93,6 +175,10 @@ impl IntoResponse for ApiError {
         let mut res = (status, axum::Json(problem)).into_response();
         res.headers_mut()
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(PROBLEM_JSON));
+        if let Some(secs) = self.retry_after() {
+            res.headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(secs));
+        }
         res
     }
 }

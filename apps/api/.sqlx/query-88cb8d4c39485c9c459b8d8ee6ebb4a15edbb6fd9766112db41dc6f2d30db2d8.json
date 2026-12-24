@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (details->>'count')::int AS \"n\" FROM security_events\n               WHERE event_type = 'other_sessions_revoked'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "88cb8d4c39485c9c459b8d8ee6ebb4a15edbb6fd9766112db41dc6f2d30db2d8"
+}

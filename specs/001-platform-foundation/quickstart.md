@@ -37,7 +37,7 @@ C = CI job, M = manual script.
 | AT-01 | US1.1, SC-001 | M | Fresh clone → `make env && make up` → all 4 services `healthy`. Measured: under 10 min cold, under 2 min warm |
 | AT-02 | US1.2 | E | `/status` (formerly `/`) shows readiness `ready`, fetched server-side through the generated client |
 | AT-03 | US1.3, SC-005 | E+M | `docker compose stop db`: `/health/ready` returns 503 `not_ready` within 10 s, `/health/live` still returns 200, and the page shows a degraded state. After `start db`, it returns 200 within 10 s without restarting the API |
-| AT-04 | US1.4, FR-006 | I | The fixture migration set applies once and in order. Readiness shows `pending` until the migrator completes |
+| AT-04 | US1.4, FR-006 | I | The fixture migration set applies once and in order, as `app_migrator`. Readiness shows `pending` until `api migrate` has run (amended by 004 R17) |
 | AT-05 | US2.1 | I | The generated document has both paths, the 200/503 readiness responses, the `Problem` schema and the `x-request-id` header |
 | AT-06 | US2.2, SC-002 | C | A field changed without `make contract` fails the `contract` job |
 | AT-07 | US2.3 | C | ESLint `no-restricted-syntax` rule: no API types declared outside `packages/api-client` |
@@ -53,9 +53,9 @@ C = CI job, M = manual script.
 | AT-17 | Principle V | E | axe finds no violations on `/status` (formerly `/`) |
 | AT-18 | SC-003 | C | `ci.yml` total wall time under 15 min on a warm cache (median of 3 runs) |
 | AT-19 | SC-004 | M | `make perf` p95 under 50 ms (see below) |
-| AT-20 | R5 | I | A broken fixture migration gives state `failed`, readiness 503 and liveness 200, with no retries after the failure and the schema unchanged. An unreachable database stays `pending` and recovers on its own |
+| AT-20 | R5 | I | A broken fixture migration makes `api migrate` exit non-zero with no retries and the failed migration rolled back; the API is not started. Readiness reports `failed` for a recorded failure and `incompatible` for a checksum mismatch or a newer database, with liveness 200. An unreachable database makes `migrate` retry until its deadline (amended by 004 R17) |
 | AT-21 | R5, FR-005 | I | Readiness and problem bodies contain no `postgres://`, hostname or driver error text (asserted by pattern) |
-| AT-22 | R15 | I+M | SIGTERM during an in-flight request: the request completes, the migrator task stops, the pool closes, and the process exits 0 in under 10 s |
+| AT-22 | R15 | I+M | SIGTERM during an in-flight request: the request completes, the pool closes, and the process exits 0 in under 10 s (no migrator task since 004 R17) |
 | AT-23 | Principle IV | M | `make prod-up`, then `docker compose ps`: only caddy publishes ports. `nc localhost 5432` and `nc localhost 8080`-to-api fail from the host |
 | AT-24 | R13 | C | `ci-ok` fails when a mandatory job fails, is cancelled or is skipped unexpectedly, as shown by a seeded workflow run |
 

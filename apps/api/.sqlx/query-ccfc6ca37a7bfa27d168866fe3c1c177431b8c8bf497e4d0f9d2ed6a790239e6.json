@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO auth_throttle AS t (scope_key, window_start, attempts)\n           VALUES ($1, $2, 1)\n           ON CONFLICT (scope_key) DO UPDATE SET\n             window_start = $2,\n             attempts = CASE WHEN t.window_start = $2 THEN LEAST(t.attempts, 2147483646) + 1\n                             ELSE 1 END\n           RETURNING attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "auth_throttle",
+            "name": "attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ccfc6ca37a7bfa27d168866fe3c1c177431b8c8bf497e4d0f9d2ed6a790239e6"
+}

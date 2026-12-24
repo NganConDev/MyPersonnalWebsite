@@ -1,23 +1,23 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT to_regclass($1)::text AS \"t?\"",
+  "query": "SELECT tableowner::text FROM pg_tables WHERE schemaname = 'public' AND tablename = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "t?",
+        "name": "tableowner",
         "type_info": "Text",
         "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Name"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "b4352bc8c33b91cad4c57308d762536688012582838dfbe14cc724f245299d93"
+  "hash": "7a53a9077fdb734b2b7ceea0d43c6ffdcb31db1864c40fa57d378aaabbc043a8"
 }

@@ -162,3 +162,119 @@ export function seedWorkload(sessions: number, events: number): void {
     FROM generate_series(1, ${Math.trunc(events)}) g;
   `);
 }
+
+/**
+ * Feature 005 content tables, from the migrations at f761175 (20261224090000 … 090500): every
+ * `CREATE TABLE` of publishing_types, media_assets and portfolio_tables. No identity table is
+ * listed, none of them is referenced from outside this set, and the migrations seed no rows.
+ * Truncated together and without CASCADE, so an unexpected outside reference fails the reset
+ * instead of spreading it. Keep in step with new 005+ content migrations (review: backend-005).
+ */
+export const CONTENT_TABLES = [
+  'slug_history',
+  'media_usages',
+  'media_assets',
+  'profile',
+  'contact_channel',
+  'social_profiles',
+  'experiences',
+  'education',
+  'skill_groups',
+  'skills',
+  'projects',
+  'project_links',
+  'resumes',
+  'experience_skills',
+  'project_skills',
+  'experience_projects',
+] as const;
+
+/** The content audit events (20261224090100_identity_content_event_types.sql, R11). */
+export const CONTENT_EVENTS = [
+  'content_published',
+  'content_unpublished',
+  'content_scheduled',
+  'content_archived',
+  'content_restored',
+  'content_deleted',
+  'content_schedule_failed',
+  'content_visibility_changed',
+  'media_uploaded',
+  'media_replaced',
+  'media_deleted',
+  'media_upload_refused',
+  'content_imported',
+] as const;
+
+const OWNER_PROJECTS = ['personal002', 'platform'];
+
+function containerOf(service: string): string {
+  return execFileSync('docker', [...compose, 'ps', '-q', service], { encoding: 'utf8' }).trim();
+}
+function envOf(container: string): Map<string, string> {
+  const lines = execFileSync(
+    'docker',
+    ['inspect', '--format', '{{range .Config.Env}}{{println .}}{{end}}', container],
+    { encoding: 'utf8' },
+  ).split('\n');
+  return new Map(
+    lines
+      .filter((l) => l.includes('='))
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+  );
+}
+
+/**
+ * Test-only (005): empties the portfolio and media content of an isolated test stack, so the
+ * fixture import (`--fixtures` refuses a database holding non-fixture rows) can run right after.
+ * Refuses unless COMPOSE_PROJECT_NAME is an isolated project AND the running api container has
+ * APP_ENV=test. Identity tables, sessions and every other event are left alone; never
+ * `down -v`. The media volume's objects/, tmp/ and trash/ are emptied by a one-off container
+ * that shares the api container's volumes (the api image is distroless: no shell), using the
+ * stack's own db image, with no network.
+ */
+export function freshContent(): void {
+  const project = process.env.COMPOSE_PROJECT_NAME ?? '';
+  if (!project || OWNER_PROJECTS.includes(project)) {
+    throw new Error(`refusing to reset content: COMPOSE_PROJECT_NAME is '${project || '(unset)'}'`);
+  }
+  const api = containerOf('api');
+  const db = containerOf('db');
+  if (!api || !db) throw new Error(`refusing to reset content: no running api/db in ${project}`);
+  const env = envOf(api);
+  if (env.get('APP_ENV') !== 'test') {
+    throw new Error(
+      `refusing to reset content: the api container runs APP_ENV=${env.get('APP_ENV') ?? '(unset)'}, not test`,
+    );
+  }
+  const mediaRoot = env.get('MEDIA_ROOT') ?? '';
+  if (!/^\/var\/lib\/platform\/media\/?$/.test(mediaRoot)) {
+    throw new Error(`refusing to reset content: unexpected MEDIA_ROOT '${mediaRoot}'`);
+  }
+  sql(`BEGIN;
+    TRUNCATE ${CONTENT_TABLES.map((t) => `public.${t}`).join(', ')};
+    DELETE FROM security_events WHERE event_type IN (${CONTENT_EVENTS.map((e) => `'${e}'`).join(', ')});
+    COMMIT;`);
+  const image = execFileSync('docker', ['inspect', '--format', '{{.Config.Image}}', db], {
+    encoding: 'utf8',
+  }).trim();
+  execFileSync(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--user',
+      '0',
+      '--volumes-from',
+      api,
+      '--entrypoint',
+      'sh',
+      image,
+      '-c',
+      'cd /var/lib/platform/media && for d in objects tmp trash; do [ -d "$d" ] && find "$d" -mindepth 1 -delete; done; true',
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+}

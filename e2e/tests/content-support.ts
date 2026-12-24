@@ -12,17 +12,22 @@
  *
  * Wired as the config's `globalSetup` when `E2E_SEED_FIXTURES=1` (see ../global-setup.ts).
  * It refuses unless the compose project is an isolated one (never `personal002`, the owner's
- * stack with the real account, nor the default `platform`), and it never passes
- * `--i-know-this-is-the-owner-db`.
+ * stack with the real account, nor the default `platform`), and it never passes the real-import
+ * flag (`--confirm-real-import`, formerly `--i-know-this-is-the-owner-db`).
  *
- * Known blocker (reported 2026-12-24): inside compose every stack's DATABASE_URL is
- * `…@db:5432/…`, so the import's port-5432 owner guard refuses this run (exit 7) until the
- * backend exempts `--fixtures` + `APP_ENV=test`. Seeding fails loudly with that exit code.
+ * Waiting on backend-005's guard change (assigned 2026-12-24): dry-run always allowed; a real
+ * import always needs the explicit flag; `--fixtures` needs APP_ENV=test and is refused while the
+ * database holds any non-fixture row. That is why seeding always starts with `freshContent()`
+ * (owner-support.ts), which empties the content tables and media first. Until that change lands,
+ * the import refuses on every compose stack (its port check reads `db:5432`) and seeding fails
+ * loudly with exit 7.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { freshContent } from './owner-support.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OWNER_PROJECTS = ['personal002', 'platform'];
@@ -43,9 +48,11 @@ export function isolatedProject(): string {
 
 export type SeedResult = { project: string; exportSummary: string; importSummary: string };
 
-/** Exports the fixtures and imports them into the isolated stack (idempotent). */
+/** Empties the content, then exports the fixtures and imports them into the isolated stack. */
 export function seedFixtures(): SeedResult {
   const project = isolatedProject();
+  // `--fixtures` refuses a database with non-fixture rows: always start from empty content.
+  freshContent();
   mkdirSync(OUT_DIR, { recursive: true });
   const out = resolve(OUT_DIR, 'fixtures.json');
 
@@ -90,7 +97,7 @@ export function seedFixtures(): SeedResult {
   if (run.status !== 0) {
     const why =
       run.status === 7
-        ? 'refused (exit 7): --fixtures needs APP_ENV=test, and the owner-db guard reads db:5432'
+        ? 'refused (exit 7): needs APP_ENV=test, an empty content database, and the guard fix'
         : run.status === 2
           ? 'the export file is invalid (exit 2)'
           : `failed (exit ${run.status ?? 'signal'})`;

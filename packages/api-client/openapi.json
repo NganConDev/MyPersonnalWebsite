@@ -8045,7 +8045,8 @@
           "skills",
           "featured",
           "projects",
-          "resumes"
+          "resumes",
+          "sample"
         ],
         "properties": {
           "contact": {
@@ -8102,6 +8103,10 @@
               "$ref": "#/components/schemas/PublicResume"
             },
             "description": "Every public résumé (each locale), whatever the requested locale."
+          },
+          "sample": {
+            "type": "boolean",
+            "description": "The content is fixture-imported (the site labels it \"Sample content\"); never true in\nproduction."
           },
           "skills": {
             "type": "array",

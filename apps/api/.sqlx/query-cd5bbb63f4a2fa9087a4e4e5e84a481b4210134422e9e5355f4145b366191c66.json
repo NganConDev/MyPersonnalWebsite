@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,\n                    bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en,\n                    location_vi, availability_en, availability_vi, name_confirmed, portrait_id,\n                    share_image_id, updated_at, omitted_locales\n             FROM profile WHERE id = 1",
+  "query": "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,\n                    bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en,\n                    location_vi, availability_en, availability_vi, name_confirmed, portrait_id,\n                    share_image_id, updated_at, omitted_locales,\n                    COALESCE(import_key LIKE 'fixture:%', false) AS \"is_sample!\"\n             FROM profile WHERE id = 1",
   "describe": {
     "columns": [
       {
@@ -211,6 +211,12 @@
             "name": "omitted_locales"
           }
         }
+      },
+      {
+        "ordinal": 19,
+        "name": "is_sample!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -235,8 +241,9 @@
       true,
       true,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "934629bd0d30700afb5a79c46592b6889106a593bc5686a37f355f029c5bf33d"
+  "hash": "cd5bbb63f4a2fa9087a4e4e5e84a481b4210134422e9e5355f4145b366191c66"
 }

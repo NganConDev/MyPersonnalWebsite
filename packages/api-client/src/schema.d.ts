@@ -1583,6 +1583,11 @@ export interface components {
       projects: components['schemas']['PublicProjectSummary'][];
       /** @description Every public résumé (each locale), whatever the requested locale. */
       resumes: components['schemas']['PublicResume'][];
+      /**
+       * @description The content is fixture-imported (the site labels it "Sample content"); never true in
+       *     production.
+       */
+      sample: boolean;
       skills: components['schemas']['PublicSkillGroup'][];
       social: components['schemas']['PublicSocial'][];
     };

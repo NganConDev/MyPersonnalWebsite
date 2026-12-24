@@ -160,12 +160,12 @@ async fn owner_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
     Ok(PortfolioRows {
         profile: sqlx::query_as!(
             ProfileRow,
-            "SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
+            r#"SELECT name_en, name_vi, role_en, role_vi, positioning_en, positioning_vi,
                     bio_short_en, bio_short_vi, bio_long_en, bio_long_vi, location_en,
                     location_vi, availability_en, availability_vi, name_confirmed, portrait_id,
                     share_image_id, updated_at, omitted_locales,
                     COALESCE(import_key LIKE 'fixture:%', false) AS "is_sample!"
-             FROM profile WHERE id = 1"
+             FROM profile WHERE id = 1"#
         )
         .fetch_optional(pool)
         .await

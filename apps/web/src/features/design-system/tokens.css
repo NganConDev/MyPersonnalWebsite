@@ -389,6 +389,12 @@
   display: flex;
   flex-wrap: wrap;
 }
+/* Inline, a choice can be wider than a narrow screen with enlarged text: let it wrap. */
+.ds .appearance.inline .options :is(a, label) {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @media (scripting: enabled) {
   .ds .dropdown:not([data-open]) > .dropdown-panel {
     display: none;

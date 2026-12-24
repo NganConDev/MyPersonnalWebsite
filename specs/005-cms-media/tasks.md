@@ -112,7 +112,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   (FR-010, FR-011, FR-012, FR-027).
 - [x] T028 [US2] [BE] `GET /owner/portfolio` overview with counts, next scheduled and attention
   items (contract; design C13).
-- [ ] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
+- [x] T029 [US2] [BE] `make contract` → `openapi.json` + `packages/api-client` regenerated;
   `make contract-check` passes. Commit with the client.
 - [x] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
   §6.4 MediaPicker (dialog + no-JS link), §6.7 ActionBar/UnsavedGuard (C8), ConflictBanner,

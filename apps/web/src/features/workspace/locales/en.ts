@@ -145,6 +145,12 @@ export const en = {
   older: 'Older',
   retry: 'Retry',
   eventsPager: 'Security activity pages',
+  eventsFilter: 'Show',
+  eventsAll: 'All activity',
+  eventsContent: 'Content',
+  noContentEvents: 'No content activity yet. Publishing, scheduling and uploads will appear here.',
+  deletedKind: 'Deleted {kind}',
+  aboutItem: 'About',
   // Account (US5).
   accountIntro: 'Your sign-in details and two-step verification.',
   profile: 'Profile',

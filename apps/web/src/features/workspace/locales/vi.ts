@@ -142,6 +142,13 @@ export const vi: Record<keyof typeof en, string> = {
   older: 'Cũ hơn',
   retry: 'Thử lại',
   eventsPager: 'Các trang hoạt động bảo mật',
+  eventsFilter: 'Hiển thị',
+  eventsAll: 'Tất cả hoạt động',
+  eventsContent: 'Nội dung',
+  noContentEvents:
+    'Chưa có hoạt động nội dung nào. Việc xuất bản, lên lịch và tải lên sẽ hiện ở đây.',
+  deletedKind: 'Đã xóa {kind}',
+  aboutItem: 'Về',
   accountIntro: 'Thông tin đăng nhập và xác minh hai bước của bạn.',
   profile: 'Hồ sơ',
   accountCreated: 'Ngày tạo tài khoản',

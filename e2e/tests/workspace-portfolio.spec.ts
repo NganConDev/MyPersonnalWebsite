@@ -28,6 +28,11 @@ test.describe.configure({ mode: 'serial', timeout: 240_000 });
 let key = '';
 const run = Date.now().toString(36);
 const slug = `e2e-${run}`;
+/**
+ * "Update" on a published item with no state or visibility change saves in place: no redirect
+ * notice, the action bar reads "Saved <time>" (actions.ts, statusText).
+ */
+const SAVED_IN_PLACE = /^Saved \d/;
 const renamed = `e2e-${run}-renamed`;
 const scheduledSlug = `e2e-${run}-later`;
 const draftSlug = `e2e-${run}-draft`;
@@ -186,13 +191,16 @@ test('two tabs: the second save is a conflict and keeps what was typed', async (
   await b.goto(`/workspace/portfolio/projects/${projectId}`);
   await a.getByLabel('Role, English').fill('Tech lead');
   await a.getByRole('button', { name: 'Update' }).click();
-  await expect(a.getByText(/Published\.|Draft saved\./)).toBeVisible();
+  await expect(a.getByText(SAVED_IN_PLACE)).toBeVisible();
   await b.getByLabel('Role, English').fill('My unsaved role');
   await b.getByRole('button', { name: 'Update' }).click();
   await expect(b.getByText(/This was changed elsewhere at/)).toBeVisible();
   // Nothing typed is lost; reloading is the owner's choice.
   await expect(b.getByLabel('Role, English')).toHaveValue('My unsaved role');
-  await expect(b.getByRole('button', { name: 'Reload latest' })).toBeVisible();
+  // "Reload latest" is an InlineConfirm (a <details> disclosure), not a plain button.
+  const conflict = b.getByRole('alert').filter({ hasText: /This was changed elsewhere at/ });
+  await expect(conflict.locator('summary', { hasText: 'Reload latest' })).toBeVisible();
+  await expect(conflict.getByRole('link', { name: 'Keep editing' })).toBeVisible();
 });
 
 test('changing the slug keeps the old address redirecting', async ({ browser }) => {
@@ -201,7 +209,7 @@ test('changing the slug keeps the old address redirecting', async ({ browser }) 
   await page.getByLabel('Slug', { exact: true }).fill(renamed);
   await expect(page.getByText(/will redirect here permanently/)).toBeVisible();
   await page.getByRole('button', { name: 'Update' }).click();
-  await expect(page.getByText(/Published\.|Draft saved\./)).toBeVisible();
+  await expect(page.getByText(SAVED_IN_PLACE)).toBeVisible();
   await expect
     .poll(() => publicStatus(page, `/en/projects/${renamed}`), {
       timeout: 70_000,

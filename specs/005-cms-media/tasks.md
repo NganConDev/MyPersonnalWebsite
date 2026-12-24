@@ -166,7 +166,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [ ] T042 [P] [QA] Visual references for new workspace pages only (design §11), pinned container.
 - [ ] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
-- [ ] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
+- [x] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
   sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`
   excludes `.local/` and nested `.env*` (004 review F11).
 - [x] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
@@ -211,3 +211,4 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
 - (orchestrator, T044) Compose and runbook are done in 2dcb5be. The `make artifact-check` on images
   built from 005 is still open: it ran only against the 1643a53 images. It runs once in T047, which
   builds the 005 images (disk space is limited, so one build). T044 ticks when that scan is clean.
+- (orchestrator, T044) artifact-check clean on platform-api:1604c17 (also tagged 0c3eb2b) and platform-web:0c3eb2b.

@@ -351,6 +351,9 @@ pub struct PublicPortfolio {
     pub projects: Vec<PublicProjectSummary>,
     /// Every public résumé (each locale), whatever the requested locale.
     pub resumes: Vec<PublicResume>,
+    /// The content is fixture-imported (the site labels it "Sample content"); never true in
+    /// production.
+    pub sample: bool,
 }
 
 pub(crate) struct ProjectRow {
@@ -466,6 +469,8 @@ pub(crate) struct ProfileRow {
     pub(crate) share_image_id: Option<Uuid>,
     pub(crate) updated_at: OffsetDateTime,
     pub(crate) omitted_locales: Vec<String>,
+    /// Written by a `--fixtures` import (the `import_key` starts `fixture:`).
+    pub(crate) is_sample: bool,
 }
 
 pub(crate) struct ContactRow {
@@ -608,6 +613,7 @@ pub(crate) fn build_portfolio(
     media: &HashMap<Uuid, PublicMediaObject>,
     urls: Urls,
 ) -> PublicPortfolio {
+    let sample = rows.profile.as_ref().is_some_and(|p| p.is_sample);
     let profile = rows
         .profile
         .filter(|p| l.shows(&p.omitted_locales))
@@ -773,6 +779,7 @@ pub(crate) fn build_portfolio(
         featured,
         projects: summaries,
         resumes,
+        sample,
     }
 }
 
@@ -787,7 +794,7 @@ async fn public_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
                       bio_long_vi AS "bio_long_vi!", location_en, location_vi, availability_en,
                       availability_vi, name_confirmed AS "name_confirmed!", portrait_id,
                       share_image_id, updated_at AS "updated_at!",
-                      omitted_locales AS "omitted_locales!"
+                      omitted_locales AS "omitted_locales!", is_sample AS "is_sample!"
                FROM public_profile"#
         )
         .fetch_optional(pool)
@@ -920,7 +927,11 @@ async fn portfolio(
     let l = q.locale()?;
     let rows = public_rows(&state).await?;
     let media = public_media(&state, &rows.media_ids(), l).await?;
-    Ok(Json(build_portfolio(rows, l, &media, Urls::Public)))
+    let mut out = build_portfolio(rows, l, &media, Urls::Public);
+    // Defence in depth: a test database restored into production must not be labelled (and
+    // production runs with secure cookies, see `identity::Settings::from_config`).
+    out.sample &= !state.identity.secure_cookies;
+    Ok(Json(out))
 }
 
 // ---------------------------------------------------------------- project detail

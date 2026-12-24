@@ -331,3 +331,54 @@ async fn resume_urls_encode_the_file_name(admin: PgPool) {
         );
     }
 }
+
+async fn public_profile(admin: &PgPool, import_key: Option<&str>) {
+    sqlx::query(
+        "INSERT INTO profile (id, name_en, name_vi, state, visibility, published_at, import_key)
+         VALUES (1, 'Alex', 'Alex', 'published', 'public', now(), $1)",
+    )
+    .bind(import_key)
+    .execute(admin)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test(migrations = false)]
+async fn sample_follows_the_origin_of_the_public_profile(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    // Real content: no marker.
+    public_profile(&admin, None).await;
+    let (_, _, b) = get_public(&pool, "/public/portfolio?locale=en").await;
+    let v: Value = serde_json::from_str(&b).unwrap();
+    assert_eq!(v["sample"], false, "{b}");
+    // The same profile written by a --fixtures import: marked, in both locales.
+    sqlx::query("UPDATE profile SET import_key = 'fixture:profile' WHERE id = 1")
+        .execute(&admin)
+        .await
+        .unwrap();
+    for locale in ["en", "vi"] {
+        let (_, _, b) = get_public(&pool, &format!("/public/portfolio?locale={locale}")).await;
+        let v: Value = serde_json::from_str(&b).unwrap();
+        assert_eq!(v["sample"], true, "{locale}: {b}");
+        // The view exposes the boolean only, never the key.
+        assert!(!b.contains("fixture:profile"), "{b}");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn public_profile_view_keeps_its_grants_and_hides_import_key(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    public_profile(&admin, Some("fixture:profile")).await;
+    // The runtime role reads the replaced view...
+    let sample: bool = sqlx::query_scalar("SELECT is_sample FROM public_profile")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(sample);
+    // ...but the view has no import_key column to read.
+    let err = sqlx::query("SELECT import_key FROM public_profile")
+        .fetch_one(&pool)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("import_key"), "{err}");
+}

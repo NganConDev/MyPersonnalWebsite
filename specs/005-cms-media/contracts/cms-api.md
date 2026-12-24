@@ -23,7 +23,7 @@ All read only `public_*` views. `Cache-Control: public, max-age=30`.
 
 | Endpoint | Returns |
 |---|---|
-| `GET /public/portfolio?locale=en\|vi` | `{profile, contact, social[], experience[], education[], skills[], featured[], projects[] (summary), resumes[]}` — items whose `locale` is omitted are excluded |
+| `GET /public/portfolio?locale=en\|vi` | `{profile, contact, social[], experience[], education[], skills[], featured[], projects[] (summary), resumes[], sample}` — items whose `locale` is omitted are excluded; `sample` is true when the public profile was written by a `--fixtures` import (the site labels it "Sample content"), never true when the API runs as production |
 | `GET /public/projects/{slug}?locale=` | project with case study; `308` + `Location` if `slug` is in slug history; `404` otherwise |
 | `GET /public/sitemap` | `[{path, updatedAt, locales[]}]` for published public projects and pages |
 

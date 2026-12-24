@@ -96,7 +96,7 @@ Every media id in it is mirrored into `media_usages`.
 ## Public views
 
 `public_media` (not `original_name`), `public_profile` (`portrait_id`/`share_image_id` are NULL
-unless the asset is in `public_media`), `public_contact_channel`, `public_social_profiles` (also
+unless the asset is in `public_media`; `is_sample` = `import_key LIKE 'fixture:%'`, a boolean, never the key), `public_contact_channel`, `public_social_profiles` (also
 `verified`), `public_experiences`, `public_education`, `public_skill_groups`, `public_projects`,
 `public_project_links` (also `verified`, parent project public), `public_resumes` (resume and its
 media both public, media kind = document). Each is `WHERE state = 'published' AND visibility =

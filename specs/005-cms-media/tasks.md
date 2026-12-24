@@ -174,7 +174,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T041 [P] [QA] axe on every new workspace page and state, EN/VI, Light/Dark, 320/768/1,280
   (SC-006) — extend `e2e/tests/workspace-a11y.spec.ts`.
 - [x] T042 [P] [QA] Visual references for new workspace pages only (design §11), pinned container.
-- [ ] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
+- [x] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
 - [x] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
   sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`

@@ -27,8 +27,17 @@ const project: Project = {
   state: 'draft',
   visibility: 'private',
   version: 4,
+  attention: [],
   omittedLocales: ['vi'],
-  links: [{ url: 'https://x.example', labelEn: 'Site', verified: true, checkedOn: '2024-05-01' }],
+  links: [
+    {
+      id: 'l1',
+      url: 'https://x.example',
+      labelEn: 'Site',
+      verified: true,
+      checkedOn: '2024-05-01',
+    },
+  ],
   skillIds: ['s1', 's2'],
   caseStudy: {
     overview: { team: { en: 'Solo' } },

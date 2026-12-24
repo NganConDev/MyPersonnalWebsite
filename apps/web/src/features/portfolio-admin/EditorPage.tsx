@@ -39,7 +39,7 @@ const NEW: Partial<Record<Kind, keyof PortfolioCopy>> = {
   social: 'newSocial',
 };
 
-const EMPTY_META: Meta = { state: 'draft', visibility: 'private', version: 0 };
+const EMPTY_META: Meta = { state: 'draft', visibility: 'private', version: 0, attention: [] };
 
 /**
  * One editor page for every portfolio type (design §5.3): loads the item, resolves picked images,

@@ -140,7 +140,11 @@ test('upload: rights are asked first, then a photo is accepted and cleaned', asy
 
   // Without a rights holder nothing is sent: the field says why and takes focus.
   await zone.input.setInputFiles(named('accepted/exif-gps.jpg', 'image/jpeg'));
-  await expect(page.getByText('Enter who holds the rights before uploading.')).toBeVisible();
+  // Shown on the field (as its description) and announced through the live region.
+  const needRights = 'Enter who holds the rights before uploading.';
+  await expect(zone.rights).toHaveAccessibleDescription(new RegExp(needRights.replace('.', '\\.')));
+  await expect(page.locator('.adm-field-error', { hasText: needRights })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: needRights })).toHaveCount(1);
   await expect(zone.rights).toBeFocused();
   await expect(zone.rows).toHaveCount(0);
 
@@ -257,7 +261,8 @@ test('alt text per language; decorative turns it off', async ({ browser }) => {
   await expect(page.locator('#med-alt-vi')).toBeDisabled();
   await deco.uncheck();
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  // Saved in place: the action bar status reads "Saved <time>" (no redirect notice).
+  await expect(page.getByRole('status').filter({ hasText: /^Saved \d/ })).toBeVisible();
   await page.reload();
   await expect(page.locator('#med-alt-en')).toHaveValue('A grey test square.');
   await expect(page.locator('#med-alt-vi')).toHaveValue('Một ô vuông xám để kiểm thử.');
@@ -415,7 +420,8 @@ test('picker dialog: choose the image for the portrait, then deleting it is refu
   const page = await signedIn(browser);
   await page.goto('/workspace/portfolio/profile');
   const portrait = page.getByRole('group', { name: 'Portrait' });
-  await portrait.getByRole('link', { name: 'Choose image' }).click();
+  // The shared profile may already have a portrait (an earlier run): Choose or Change.
+  await portrait.getByRole('link', { name: /^(Choose|Change) image$/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Choose an image' });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Filter by name').fill(`e2e-${run}`);
@@ -424,7 +430,8 @@ test('picker dialog: choose the image for the portrait, then deleting it is refu
   await expect(portrait.getByText(`Selected image: e2e-${run}-exif-gps.jpg`)).toBeVisible();
   await expect(portrait.getByText('Alt text set')).toBeVisible();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Draft saved.')).toBeVisible();
+  // The profile saves in place: the action bar status reads "Saved <time>".
+  await expect(page.getByRole('status').filter({ hasText: /^Saved \d/ })).toBeVisible();
   await page.reload();
   await expect(portrait.getByText(`Selected image: e2e-${run}-exif-gps.jpg`)).toBeVisible();
 
@@ -434,11 +441,22 @@ test('picker dialog: choose the image for the portrait, then deleting it is refu
   await page.getByRole('link', { name: 'Delete file…' }).click();
   await expect(page.getByText('Can’t delete: used by 1 item')).toBeVisible();
   await expect(page.getByText('Remove it from these items first, then delete it.')).toBeVisible();
-  // The API refuses as well (409 in-use with the item), whatever the page shows.
-  const r = await (await ownerApi(page)).send('DELETE', `/owner/media/${photoId}`);
+  // The API refuses as well. This photo was published earlier in the spec, and the state check
+  // comes first: a published item is never deleted (contracts/cms-api.md, invalid-transition).
+  const api = await ownerApi(page);
+  const published = await api.send('DELETE', `/owner/media/${photoId}`);
+  expect(published.status()).toBe(409);
+  const p = (await published.json()) as { code?: string; state?: string };
+  expect([p.code, p.state]).toEqual(['invalid_transition', 'published']);
+  // As a draft it is still refused, now because the profile uses it (409 in-use, naming it).
+  const unpublished = await api.send('POST', `/owner/media/${photoId}/unpublish`, {
+    version: (await media(page, photoId)).version,
+  });
+  expect(unpublished.status(), await unpublished.text()).toBe(200);
+  const r = await api.send('DELETE', `/owner/media/${photoId}`);
   expect(r.status()).toBe(409);
   const body = (await r.json()) as { code?: string; usedBy?: { kind: string }[] };
-  expect(body.usedBy?.map((u) => u.kind)).toEqual(['profile']);
+  expect([body.code, body.usedBy?.map((u) => u.kind)]).toEqual(['in_use', ['profile']]);
   expect((await media(page, photoId)).id).toBe(photoId);
 });
 
@@ -453,9 +471,13 @@ test('an unused draft can be deleted after confirming', async ({ browser }) => {
   const id = href!.match(/\/workspace\/media\/([0-9a-f-]{36})#alt$/)![1]!;
   await page.goto(`/workspace/media/${id}`);
   await expect(page.getByText('Not used anywhere. You can delete it.')).toBeVisible();
-  await page.getByRole('button', { name: 'Delete file' }).click();
-  await expect(page.getByText('Delete this file permanently? This can’t be undone.')).toBeVisible();
-  await page.getByRole('button', { name: 'Delete file' }).last().click();
+  // InlineConfirm: the <summary> opens a confirm group, whose button deletes.
+  await page.locator('summary', { hasText: 'Delete file' }).click();
+  const confirm = page.getByRole('group', {
+    name: 'Delete this file permanently? This can’t be undone.',
+  });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete file' }).click();
   await expect(page).toHaveURL(/\/workspace\/media\?m=deleted$/);
   await expect(page.getByText('File deleted.')).toBeVisible();
   expect((await (await ownerApi(page)).get(`/owner/media/${id}`)).status()).toBe(404);

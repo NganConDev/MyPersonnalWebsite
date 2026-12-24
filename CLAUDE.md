@@ -1,3 +1,7 @@
+## Git workflow
+
+Branches, commits and pull requests follow [`docs/git-workflow.md`](docs/git-workflow.md).
+
 <!-- code-review-graph MCP tools -->
 
 ## MCP Tools: code-review-graph

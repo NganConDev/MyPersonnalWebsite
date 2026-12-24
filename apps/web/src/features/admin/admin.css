@@ -45,12 +45,11 @@
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
 }
-/* WCAG 2.5.8: a 24 px minimum target for each filter link. */
+/* WCAG 2.5.8: each filter link has the workspace control height (above the 24 px minimum). */
 .ds .adm-filter {
   display: inline-flex;
   align-items: center;
-  min-block-size: 1.5rem;
-  padding-block: 0.25rem;
+  min-block-size: var(--ws-ctl, 2.25rem);
 }
 .ds .adm-filter[aria-current='true'] {
   color: var(--ds-text);

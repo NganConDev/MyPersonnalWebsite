@@ -1,4 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import { compose, isProd } from './support.ts';
 
@@ -15,6 +17,21 @@ async function waitForReadiness(request: APIRequestContext, status: number, budg
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`readiness did not become ${status} within ${budgetMs} ms`);
+}
+
+// Waits for the existing db container's health check. `compose up` would compare the service
+// with infra/compose.yaml alone and recreate a db created with more compose files (for example
+// without the port that infra/compose.deps.yaml publishes), so the test only stops and starts it.
+async function waitForDbHealthy(budgetMs: number) {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const run = (args: string[]) => execFileSync('docker', args, { cwd: root }).toString().trim();
+  const id = run(['compose', '--env-file', '.env', '-f', 'infra/compose.yaml', 'ps', '-aq', 'db']);
+  const started = Date.now();
+  while (Date.now() - started < budgetMs) {
+    if (run(['inspect', '--format', '{{.State.Health.Status}}', id]) === 'healthy') return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`the database was not healthy within ${budgetMs} ms`);
 }
 
 test('database outage and recovery', async ({ page, request }) => {
@@ -34,7 +51,7 @@ test('database outage and recovery', async ({ page, request }) => {
     compose('start', 'db');
   }
   // Recovery is measured from when the database is accepting connections again.
-  compose('up', '-d', '--wait', 'db');
+  await waitForDbHealthy(60_000);
   const upMs = await waitForReadiness(request, 200, 10_000);
   console.log(`readiness recovered ${upMs} ms after the database became healthy`);
 });

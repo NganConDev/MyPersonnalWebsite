@@ -72,3 +72,29 @@ test('an untampered form still works (the hidden token is rendered)', async ({ p
   await expect(page.locator('main form input[name="csrf"]')).toHaveCount(1);
   await expect(page.locator('main form input[name="csrf"]')).toHaveAttribute('value', /.{20,}/);
 });
+
+// FU-6 (security review): a password change rotates the session; the next form on the same page,
+// reached without a reload, must still carry a token the API accepts. Last: it changes the password.
+test('change password, then generate recovery codes without reloading', async ({ page }) => {
+  const NEW_PASSWORD = 'amber-signal-harbor-31'; // gitleaks:allow (e2e test owner)
+  await signedIn(page);
+  await page.goto('/workspace/settings/account');
+  const password = page.locator('#account-password');
+  await password.getByRole('link', { name: 'Change password' }).click();
+  await expect(page.getByText('Confirm it’s you')).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByLabel('Code from the app').fill(await freshCode(key));
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByLabel('New password', { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel('Confirm new password').fill(NEW_PASSWORD);
+  await password.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByText(/Password changed\./)).toBeVisible();
+
+  // No reload: in-page navigation only, so the forms keep whatever token the page holds.
+  const codes = page.locator('#account-codes');
+  await codes.getByRole('link', { name: 'Generate new codes' }).click();
+  // Just confirmed, so the step is recent: the generate form shows without a second confirm.
+  await codes.getByRole('button', { name: 'Generate new codes' }).click();
+  await expect(codes.getByText('Your earlier codes no longer work.')).toBeVisible();
+  await expect(codes.locator('.ws-codes code')).toHaveCount(10);
+});

@@ -15,6 +15,23 @@ export function compose(...args: string[]) {
   });
 }
 
+/**
+ * Capture-only forced full repaint for the visual suites (D-087-5, D-092-1): a no-op layout
+ * toggle, then two frames. The first raster after load anti-aliased rounded borders differently
+ * between launches (1-3 levels); call this just before each `toHaveScreenshot`.
+ */
+export async function forceRepaint(page: Page) {
+  await page.evaluate(async () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('html { padding-bottom: 1px; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    document.documentElement.getBoundingClientRect();
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet);
+    document.documentElement.getBoundingClientRect();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+}
+
 // Shared accessibility probes (Feature 002, reused by Feature 003).
 export async function checkAxe(page: Page) {
   const scan = await new AxeBuilder({ page })

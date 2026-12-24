@@ -28,7 +28,7 @@ function Brand({ t }: { t: Copy }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/mark-24.png"
-        srcSet="/brand/mark-48.png 2x, /brand/mark-72.png 3x"
+        srcSet="/brand/mark-24.png 1x, /brand/mark-48.png 2x, /brand/mark-72.png 3x"
         width={59}
         height={24}
         alt=""

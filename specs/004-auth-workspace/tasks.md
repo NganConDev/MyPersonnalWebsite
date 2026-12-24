@@ -520,7 +520,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
 
 - [X] T086 [P] Test `[V:H]`: in `e2e/tests/workspace-a11y.spec.ts`, axe on every page and state, in
   EN and VI, Light and Dark, at 320, 768 and 1,280 px (SC-009, SC-010).
-- [ ] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
+- [X] T087 [P] Test `[V:H]`: in `e2e/tests/workspace-visual.spec.ts`, visual references for every
   page. The public references and Lighthouse budgets are unchanged.
 - [X] T088 [P] Test `[V:G]`: the release-artifact check in `Makefile` (`release-check`) and
   `.github/workflows/ci.yml`. The `api` and `web` images contain none of:
@@ -537,9 +537,9 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   Done with the 2026-12-23 refinement (W1–W8); re-check it against the shipped pages at T092.
 - [X] T090 [P] Add an operator runbook to `README.md`: provisioning, reset modes and `--throttle`,
   key backup, restore and loss (R18), and the old-volume upgrade.
-- [ ] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
+- [X] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
   endpoints) and record it in `specs/004-auth-workspace/acceptance.md`.
-- [ ] T092 Run `make check` and `make e2e` in full, and record the commands and their output in
+- [X] T092 Run `make check` and `make e2e` in full, and record the commands and their output in
   `specs/004-auth-workspace/acceptance.md`.
 
 ---

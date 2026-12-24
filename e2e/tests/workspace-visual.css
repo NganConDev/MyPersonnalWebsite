@@ -1,0 +1,10 @@
+/* Screenshot-only (T087): live times sit in a fixed-width masked box, so changing digits never
+   change the layout around them. */
+time.ws-time {
+  display: inline-block;
+  width: 13.5rem;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  vertical-align: bottom;
+}

@@ -55,7 +55,7 @@ export default async function PublicLayout({
               <img
                 className="mark"
                 src="/brand/mark-28.png"
-                srcSet="/brand/mark-56.png 2x, /brand/mark-84.png 3x"
+                srcSet="/brand/mark-28.png 1x, /brand/mark-56.png 2x, /brand/mark-84.png 3x"
                 width={69}
                 height={28}
                 alt=""

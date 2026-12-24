@@ -1,5 +1,9 @@
 // T034 [V:H] (Feature 005 US2): the owner's portfolio editor end to end. UNRUN: authored against the
 // UI copy and the contracts (cms-api.md), not yet executed on a stack; expect selector tuning.
+// QA review against the shipped UI (PublishPanel, ValidationSummary, PreviewPage, actions.ts):
+// new items are private by default, so publish and schedule choose "Public" first; schedule
+// times are in the panel's stated zone (the workspace zone cookie, else UTC), not the browser's;
+// the preview link opens in the same tab.
 // Runs only on an isolated stack with E2E_OWNER_RESET=1 (resets the e2e owner; the owner's own
 // stacks are never touched). The stack's public site must read the API (T038).
 //
@@ -68,6 +72,41 @@ async function fillProject(page: Page, slugValue: string, over: { summaryVi?: st
   await page.getByLabel('Context, Tiếng Việt').fill('Vì sao dự án tồn tại.');
 }
 
+/** New items are private (DB default): choose Public before publishing or scheduling. */
+async function choosePublic(page: Page) {
+  await page.getByRole('radio', { name: /^Public/ }).check();
+}
+
+/** `ms` from now as the panel's date and time fields, in the zone the panel says it uses. */
+async function panelTime(page: Page, ms: number) {
+  const note = (await page.getByText(/^Times are in /).textContent()) ?? '';
+  const named = /^Times are in (.+)\.$/.exec(note.trim())?.[1] ?? 'UTC';
+  let zone = 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: named });
+    zone = named;
+  } catch {
+    throw new Error(`unexpected zone note: ${note}`);
+  }
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date(Date.now() + ms))
+      .map((x) => [x.type, x.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+  };
+}
+
 const publicStatus = async (page: Page, path: string) =>
   (await page.request.get(path, { maxRedirects: 0 })).status();
 
@@ -108,12 +147,9 @@ test('publishing an incomplete project is refused with a problem list', async ({
 test('preview shows the draft under a "not public" bar', async ({ browser }) => {
   const page = await signedIn(browser);
   await page.goto(`/workspace/portfolio/projects/${projectId}`);
-  const popup = page.waitForEvent('popup').catch(() => null);
-  await page
-    .getByRole('link', { name: /Preview/ })
-    .first()
-    .click();
-  const view = (await popup) ?? page;
+  // The panel's Preview link opens in the same tab.
+  await page.getByRole('link', { name: 'Preview', exact: true }).click();
+  const view = page;
   await expect(view).toHaveURL(new RegExp(`/workspace/preview/projects/${projectId}`));
   await expect(view.getByText('Preview — not public')).toBeVisible();
   await expect(view.getByRole('heading', { level: 1, name: `E2E project ${run}` })).toBeVisible();
@@ -128,8 +164,11 @@ test('preview shows the draft under a "not public" bar', async ({ browser }) => 
 test('publish: the project appears on the public site', async ({ browser }) => {
   const page = await signedIn(browser);
   await page.goto(`/workspace/portfolio/projects/${projectId}`);
+  await choosePublic(page);
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText(/^Published\./)).toBeVisible();
+  await expect(
+    page.getByText('Published. It appears on the website within a minute.'),
+  ).toBeVisible();
   // Cache 30 s plus the sweep: visible within 60 s.
   await expect
     .poll(() => publicStatus(page, `/en/projects/${slug}`), { timeout: 70_000, intervals: [3000] })
@@ -142,7 +181,7 @@ test('publish: the project appears on the public site', async ({ browser }) => {
 
 test('two tabs: the second save is a conflict and keeps what was typed', async ({ browser }) => {
   const a = await signedIn(browser);
-  const b = await await a.context().newPage();
+  const b = await a.context().newPage();
   await a.goto(`/workspace/portfolio/projects/${projectId}`);
   await b.goto(`/workspace/portfolio/projects/${projectId}`);
   await a.getByLabel('Role, English').fill('Tech lead');
@@ -209,16 +248,11 @@ test('a scheduled project is public only after its time', async ({ browser }) =>
   await fillProject(page, scheduledSlug);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('Created. You can publish it from the panel.')).toBeVisible();
-  // About 70 seconds ahead, in the browser's own zone (what the panel's note says).
-  const when = await page.evaluate(() => {
-    const d = new Date(Date.now() + 70_000);
-    const p = (n: number) => String(n).padStart(2, '0');
-    return {
-      date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
-      time: `${p(d.getHours())}:${p(d.getMinutes())}`,
-    };
-  });
+  await choosePublic(page);
   await page.getByRole('radio', { name: 'Schedule' }).check();
+  // About 100 seconds ahead (the time field has minute steps, so 40-100 s after truncation), in
+  // the zone the panel's note names.
+  const when = await panelTime(page, 100_000);
   await page.getByLabel('Date').fill(when.date);
   await page.getByLabel('Time').fill(when.time);
   await page.getByRole('button', { name: 'Schedule', exact: true }).click();

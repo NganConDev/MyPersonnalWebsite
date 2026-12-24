@@ -17,6 +17,9 @@ export type Op =
   'publish' | 'unpublish' | 'schedule' | 'cancel-schedule' | 'archive' | 'restore' | 'visibility';
 
 /** `/owner/...` path of a transition; singletons have no id. `id` is already validated. */
+/** The API's verb for a transition: `visibility` is a `PUT`, every other op a `POST` (cms-api.md). */
+export const opMethod = (op: Op): 'PUT' | 'POST' => (op === 'visibility' ? 'PUT' : 'POST');
+
 export function opPath(kind: Kind | 'resumes', id: string, op: Op): string {
   if (kind === 'profile' || kind === 'contact') return `/owner/${kind}/${op}`;
   const api = kind === 'resumes' ? 'resumes' : LIST_TYPES[kind].api;

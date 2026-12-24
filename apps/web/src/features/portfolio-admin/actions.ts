@@ -20,6 +20,7 @@ import {
   intentOf,
   isSingleton,
   itemPath,
+  opMethod,
   opPath,
   planSteps,
   stepBody,
@@ -182,7 +183,12 @@ export async function saveItem(_prev: EditState, form: FormData): Promise<EditSt
   }
   let last: Step | null = null;
   for (const step of plan.steps) {
-    const r = await api('POST', transitionPath(t, id, step.op), csrf, stepBody(step, current));
+    const r = await api(
+      opMethod(step.op),
+      transitionPath(t, id, step.op),
+      csrf,
+      stepBody(step, current),
+    );
     const o = transitionOutcome(r);
     guard(o, list);
     if (o.kind !== 'ok') return failure(o, key, values, current);
@@ -393,7 +399,12 @@ export async function resumeAction(form: FormData): Promise<void> {
   if (rid && 'steps' in plan) {
     for (const step of plan.steps) {
       const o = transitionOutcome(
-        await api('POST', opPath('resumes', rid, step.op), csrf, stepBody(step, version)),
+        await api(
+          opMethod(step.op),
+          opPath('resumes', rid, step.op),
+          csrf,
+          stepBody(step, version),
+        ),
       );
       guard(o, here);
       if (o.kind === 'publishInvalid' || o.kind === 'invalidInput')

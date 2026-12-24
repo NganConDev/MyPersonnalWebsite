@@ -9,6 +9,7 @@ import {
   encodeUsedBy,
   itemPath,
   notice,
+  opMethod,
   opPath,
   planSteps,
   stepBody,
@@ -158,4 +159,17 @@ test('a refused publish survives a redirect and is re-validated', () => {
   assert.deepEqual(decodeProblems('[{"field":1}]'), []);
   assert.deepEqual(decodeProblems(undefined), []);
   assert.equal(notice('refused'), 'refused');
+});
+
+test('visibility is a PUT; every other transition is a POST (cms-api.md)', () => {
+  assert.equal(opMethod('visibility'), 'PUT');
+  for (const op of [
+    'publish',
+    'unpublish',
+    'schedule',
+    'cancel-schedule',
+    'archive',
+    'restore',
+  ] as const)
+    assert.equal(opMethod(op), 'POST');
 });

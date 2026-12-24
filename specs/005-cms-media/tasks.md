@@ -67,7 +67,7 @@ are serialized through the orchestrator. Integration tests run against the isola
   publishers (table + validation callback; portfolio registers its tables, 006 adds posts), 20 s tick, advisory
   lock, validate per row, failed → draft + attention + `content_schedule_failed`; job-published `content_published` events carry `details.trigger = "schedule"` (006A feed). Integration
   tests: on-time publish, two concurrent runners publish once, invalid-at-time path.
-- [ ] T015 [US1] [BE] Impl `publishing/slugs.rs` + 308 on old slugs (FR-009); integration test.
+- [x] T015 [US1] [BE] Impl `publishing/slugs.rs` + 308 on old slugs (FR-009); integration test.
 
 ## Phase 4: US3 — Media (P1)
 
@@ -92,12 +92,12 @@ are serialized through the orchestrator. Integration tests run against the isola
   (FR-018, FR-019).
 - [x] T022 [US3] [FE] Shared components §6.1 StatusBadge, §6.6 States, §6.8 UploadRow/DropZone,
   §6.5 DataTable in `features/admin/` with unit tests and EN/VI strings.
-- [ ] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
+- [x] T023 [US3] [FE] Upload route handler `app/workspace/(shell)/media/upload/route.ts` streaming
   to the API with cookie, the form's own `csrf` field (never a server-fetched token — 004 review
   F2) and Origin (R13); no-JS form post works; negative test for missing/foreign token.
-- [ ] T024 [US3] [FE] Media library and detail pages (call `safeReturnPath(searchParams.return)` — F8; follow the admin-kit page contracts in design-review.md "Applied") (design §5.6, §5.7): grid/list, refusal copy,
+- [x] T024 [US3] [FE] Media library and detail pages (call `safeReturnPath(searchParams.return)` — F8; follow the admin-kit page contracts in design-review.md "Applied") (design §5.6, §5.7): grid/list, refusal copy,
   alt EN/VI, decorative, rights, usage list, replace, delete-refused state (FR-020).
-- [ ] T025 [US3] [QA] Playwright `e2e/tests/workspace-media.spec.ts`: upload accepted/refused,
+- [x] T025 [US3] [QA] Playwright `e2e/tests/workspace-media.spec.ts`: upload accepted/refused,
   metadata gone on served file, headers, delete refused when used.
 
 ## Phase 5: US2 — Portfolio management (P1)
@@ -117,17 +117,17 @@ are serialized through the orchestrator. Integration tests run against the isola
 - [x] T030 [US2] [FE] Shared §6.3 BilingualField (container query, counters), §6.2 PublishPanel,
   §6.4 MediaPicker (dialog + no-JS link), §6.7 ActionBar/UnsavedGuard (C8), ConflictBanner,
   ValidationSummary (C9) with unit tests (FR-011, FR-015).
-- [ ] T031 [US2] [FE] Portfolio overview, per-type lists (move up/down C6), editors for every
+- [x] T031 [US2] [FE] Portfolio overview, per-type lists (move up/down C6), editors for every
   entity, profile/contact singletons, résumé page (design §5.1–§5.4, §5.8), Server Actions via the
   004 forwarder. **004 review F2**: every form renders the session CSRF token in a hidden `csrf`
   field and each action forwards `field(form, 'csrf', 64)`; actions never fetch the token
   themselves. Negative test: an action posted with a missing or foreign `csrf` → 403 `#csrf`.
-- [ ] T032 [US2] [FE] Shared preview route `app/workspace/(shell)/preview/[type]/[id]` (design §4, C12; 006 reuses it): public body components,
+- [x] T032 [US2] [FE] Shared preview route `app/workspace/(shell)/preview/[type]/[id]` (design §4, C12; 006 reuses it): public body components,
   "Preview — not public" bar, EN/VI switch, `noindex`, `no-store`, `frame-ancestors 'none'` (FR-014).
 - [x] T013b [QA] Make `public_queries_use_views.rs` take a list of (file, base tables) entries so
   006/007/008 public modules are added by appending, not rewriting (008 planning). Also remove the
   `slug_history` exemption: it becomes a base table; public code uses `public_slug_redirects` (F4).
-- [ ] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media · (a `nav.test.ts` case documents C2: whichever of 006 New post / 008 Log activity lands takes a
+- [x] T033 [US2] [FE] Navigation: rail "Content" group and phone bar Overview · Portfolio · Media · (a `nav.test.ts` case documents C2: whichever of 006 New post / 008 Log activity lands takes a
   slot and pushes Media, then Portfolio, into More) ·
   More (C1, C2); Overview "Content" panel (C13).
 - [ ] T034 [US2] [QA] Playwright `e2e/tests/workspace-portfolio.spec.ts`: create bilingual
@@ -142,13 +142,13 @@ are serialized through the orchestrator. Integration tests run against the isola
   integration tests (locale omission, 308 old slug).
 - [x] T036 [US4] [FE] `apps/web/scripts/content-export.ts` + `content:export` script (R10);
   unit test proves fixtures are never exported.
-- [ ] T027b [US2] [BE][FE] Follow-up: profile/home preview (`GET /owner/profile/preview`) and its
+- [x] T027b [US2] [BE][FE] Follow-up: profile/home preview (`GET /owner/profile/preview`) and its
   preview page; projects preview shipped in 5886bee.
 - [x] T037 [US4] [BE] `portfolio/import.rs` + `api portfolio import` (contracts/cli.md): mapping,
   `import_key` idempotency, ingest assets, SVG listed not imported, attention on invalid items,
   `--fixtures` only in `APP_ENV=test`. Integration tests: run twice → 0 created (SC-005); edited
   rows untouched; exit 7 outside test **(neg)**.
-- [ ] T038 [US4] [FE] Switch `features/portfolio` data source to the public API (`revalidate: 30`,
+- [x] T038 [US4] [FE] Switch `features/portfolio` data source to the public API (`revalidate: 30`,
   R6, FR-025), `next/image` variant loader (R9, FR-021), sitemap from `/public/sitemap`; remove
   `app/media/[...path]` and the file résumé route; e2e/test stack seeds fixtures via T037.
 - [ ] T039 [US4] [QA] Public no-regression: existing public e2e, the 003 visual references
@@ -156,21 +156,21 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Phase 7: US5 — Audit (P3)
 
-- [ ] T040 [US5] [FE] Security activity "Content" filter with titles looked up at display (expose the lookup as `publishing::registry::describe(kind, id)` — 006A reuses it),
+- [x] T040 [US5] [FE] Security activity "Content" filter with titles looked up at display (expose the lookup as `publishing::registry::describe(kind, id)` — 006A reuses it),
   "Deleted <type>" for gone rows; [BE] lookup endpoint if needed. Playwright check.
 
 ## Phase 8: Polish and gates
 
-- [ ] T041 [P] [QA] axe on every new workspace page and state, EN/VI, Light/Dark, 320/768/1,280
+- [x] T041 [P] [QA] axe on every new workspace page and state, EN/VI, Light/Dark, 320/768/1,280
   (SC-006) — extend `e2e/tests/workspace-a11y.spec.ts`.
-- [ ] T042 [P] [QA] Visual references for new workspace pages only (design §11), pinned container.
+- [x] T042 [P] [QA] Visual references for new workspace pages only (design §11), pinned container.
 - [ ] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
 - [x] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
   sweep; `make artifact-check` still passes (no media or export in images); `.dockerignore`
   excludes `.local/` and nested `.env*` (004 review F11).
 - [x] T045 [P] [FE] DESIGN.md: shared admin components §6 and new icons (Impeccable document step).
-- [ ] T046 [SEC] Security review of the 005 diff (ASVS V5, V12, V13) → `security-review.md`;
+- [x] T046 [SEC] Security review of the 005 diff (ASVS V5, V12, V13) → `security-review.md`;
   fix confirmed findings.
 - [ ] T047 Full `make check` and `make e2e` against the isolated stack; record commands and output
   in `acceptance.md`.

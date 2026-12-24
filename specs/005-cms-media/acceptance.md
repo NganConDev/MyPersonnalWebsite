@@ -690,4 +690,10 @@ from the run of record (`E2E_OWNER_RESET=1 CMS_PERF=1 … cms-perf.spec.ts`).
 - **The margin was already thin,** as the run of record noted. With n = 10, the p95 is the
   single slowest upload, so one slow upload decides the result.
 
-The decision on this result is the team lead's.
+**Decision (team lead, 2026-12-25):**
+
+- T043 stays **open**; it is not ticked.
+- A production-host re-measure of the upload is a **release gate, carried to Feature 010**.
+- backend-005 is profiling ingest, read-only. If a change follows, it gets exactly one new T043
+  run under the same rules after it is deployed: wait for a 1-minute load below 3 (or 30
+  minutes), one run, and it counts.

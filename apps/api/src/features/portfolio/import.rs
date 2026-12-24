@@ -584,6 +584,28 @@ fn asset_path(dir: &Path, a: &Asset) -> Option<PathBuf> {
     Some(dir.join(root).join(rel))
 }
 
+/// Security review N7: `Some(why)` when `path` (below `dir`) is not a plain file reached without
+/// symlinks. Every component from `dir/<root>` down to the file is checked with `lstat`, so a
+/// symlink anywhere under the assets directory cannot pull in a file from outside it. (`dir`
+/// itself, the operator's `--assets`, may be a symlink.)
+fn not_a_plain_file(dir: &Path, path: &Path) -> Option<String> {
+    let rel = path.strip_prefix(dir).ok()?;
+    let mut at = dir.to_path_buf();
+    for c in rel.components() {
+        at.push(c);
+        match std::fs::symlink_metadata(&at) {
+            Ok(m) if m.file_type().is_symlink() => return Some("symlink".into()),
+            Ok(_) => {}
+            Err(e) => return Some(format!("file: {}", e.kind())),
+        }
+    }
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.is_file() => None,
+        Ok(_) => Some("not a file".into()),
+        Err(e) => Some(format!("file: {}", e.kind())),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn import_asset(
     outer: &mut PgConnection,
@@ -632,6 +654,9 @@ async fn import_asset(
     let Some(path) = asset_path(dir, a) else {
         return refuse(report, "unsafe path".into());
     };
+    if let Some(why) = not_a_plain_file(dir, &path) {
+        return refuse(report, why);
+    }
     let bytes = match tokio::fs::read(&path).await {
         Ok(b) => b,
         Err(e) => return refuse(report, format!("file: {}", e.kind())),
@@ -1569,6 +1594,42 @@ mod tests {
         assert_eq!(asset_path(d, &a("other", "y.png")), None);
         assert_eq!(asset_ref("local/a.png"), "local:a.png");
         assert_eq!(asset_ref("images/a.png"), "content:images/a.png");
+    }
+
+    #[test]
+    fn symlinks_below_the_assets_dir_are_refused() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!("nnk-n7-{}", Uuid::new_v4()));
+        let dir = base.join("assets");
+        let outside = base.join("outside");
+        std::fs::create_dir_all(dir.join("local/sub")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("secret.png"), b"x").unwrap();
+        std::fs::write(dir.join("local/sub/ok.png"), b"x").unwrap();
+        symlink(outside.join("secret.png"), dir.join("local/link.png")).unwrap();
+        symlink(&outside, dir.join("local/linkdir")).unwrap();
+        std::fs::create_dir(dir.join("local/dir.png")).unwrap();
+
+        let check = |rel: &str| not_a_plain_file(&dir, &dir.join(rel));
+        assert_eq!(check("local/sub/ok.png"), None);
+        assert_eq!(check("local/link.png").as_deref(), Some("symlink"));
+        assert_eq!(
+            check("local/linkdir/secret.png").as_deref(),
+            Some("symlink")
+        );
+        assert_eq!(check("local/dir.png").as_deref(), Some("not a file"));
+        assert_eq!(
+            check("local/missing.png").as_deref(),
+            Some("file: entity not found")
+        );
+        // The --assets directory itself may be a symlink (the operator chose it).
+        symlink(&dir, base.join("alias")).unwrap();
+        let alias = base.join("alias");
+        assert_eq!(
+            not_a_plain_file(&alias, &alias.join("local/sub/ok.png")),
+            None
+        );
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

@@ -49,7 +49,7 @@
 .ds .adm-filter {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--ws-ctl, 2.25rem);
+  min-block-size: var(--ws-ctl, 2.75rem);
 }
 .ds .adm-filter[aria-current='true'] {
   color: var(--ds-text);

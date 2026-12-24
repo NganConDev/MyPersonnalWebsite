@@ -39,12 +39,24 @@ export async function checkAxe(page: Page) {
     .analyze();
   expect(scan.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
 }
+/** The page has no horizontal scroll. On failure the message names the elements past the edge. */
 export async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    ),
-  ).toBe(0);
+  const { over, culprits } = await page.evaluate(() => {
+    const root = document.documentElement;
+    const edge = root.clientWidth;
+    const past = (el: Element) => el.getBoundingClientRect().right > edge + 0.5;
+    const culprits = Array.from(document.querySelectorAll('body *'))
+      .filter((el) => past(el) && !Array.from(el.children).some(past))
+      .slice(0, 8)
+      .map((el) => {
+        const box = el.getBoundingClientRect();
+        const name = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().replace(/\s+/g, '.') : ''}`;
+        const text = (el.textContent ?? '').trim().slice(0, 40);
+        return `${name} right=${Math.round(box.right)} width=${Math.round(box.width)} "${text}" font=${getComputedStyle(el).fontFamily.slice(0, 60)}`;
+      });
+    return { over: root.scrollWidth - edge, culprits };
+  });
+  expect(over, `horizontal overflow; elements past the edge:\n${culprits.join('\n')}`).toBe(0);
 }
 export async function stateContrast(locator: Locator) {
   const values = await locator.evaluate((el) => {

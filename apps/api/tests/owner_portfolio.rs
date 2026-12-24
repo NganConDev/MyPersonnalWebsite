@@ -836,3 +836,105 @@ async fn the_evidence_note_publishes_and_never_leaves_the_workspace(admin: PgPoo
     let own = o.ok("GET", &format!("/owner/projects/{id}"), None).await;
     assert_eq!(own["caseStudy"]["results"][0]["evidenceNote"], NOTE);
 }
+
+/// Skill positions are per group: per-item skill lists follow group position, then skill position
+/// (qa-004), on every public route and in both previews.
+#[sqlx::test(migrations = false)]
+async fn item_skills_follow_group_then_skill_position(admin: PgPool) {
+    let mut o = Owner::new(&admin).await;
+    let project = o
+        .ok(
+            "POST",
+            "/owner/projects",
+            Some(project(0, "atlas", Some(1), None)),
+        )
+        .await;
+    let exp = o
+        .ok(
+            "POST",
+            "/owner/experiences",
+            Some(experience(0, Some("Kỹ sư"))),
+        )
+        .await;
+    let (pid, eid) = (project["id"].as_str().unwrap(), exp["id"].as_str().unwrap());
+    // The later group is inserted first, and both groups have a skill at position 0.
+    let mut skills = Vec::new();
+    for (gpos, area, names) in [(1, "Later", ["A", "B"]), (0, "First", ["Z", "Y"])] {
+        let g = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO skill_groups (id, area_en, area_vi, position, state, visibility, published_at)
+             VALUES ($1, $2, $2, $3, 'published', 'public', now())",
+        )
+        .bind(g)
+        .bind(area)
+        .bind(gpos)
+        .execute(&admin)
+        .await
+        .unwrap();
+        for (spos, name) in names.iter().enumerate() {
+            let s = Uuid::new_v4();
+            sqlx::query(
+                "INSERT INTO skills (id, group_id, name, position) VALUES ($1, $2, $3, $4)",
+            )
+            .bind(s)
+            .bind(g)
+            .bind(name)
+            .bind(spos as i32)
+            .execute(&admin)
+            .await
+            .unwrap();
+            skills.push(s);
+        }
+    }
+    for s in &skills {
+        for (table, col, id) in [
+            ("project_skills", "project_id", pid),
+            ("experience_skills", "experience_id", eid),
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO {table} ({col}, skill_id) VALUES ($1::uuid, $2)"
+            )))
+            .bind(id)
+            .bind(s)
+            .execute(&admin)
+            .await
+            .unwrap();
+        }
+    }
+    for table in ["projects", "experiences"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} SET state = 'published', visibility = 'public', published_at = now()"
+        )))
+        .execute(&admin)
+        .await
+        .unwrap();
+    }
+
+    let names = |v: &Value| -> Vec<String> {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let want = ["Z", "Y", "A", "B"];
+    for path in [
+        "/public/portfolio?locale=en",
+        "/owner/profile/preview?locale=en",
+    ] {
+        let v = o.ok("GET", path, None).await;
+        assert_eq!(names(&v["projects"][0]["skills"]), want, "{path} project");
+        assert_eq!(
+            names(&v["experience"][0]["skills"]),
+            want,
+            "{path} experience"
+        );
+    }
+    for path in [
+        "/public/projects/atlas?locale=en".to_owned(),
+        format!("/owner/projects/{pid}/preview?locale=en"),
+    ] {
+        let v = o.ok("GET", &path, None).await;
+        assert_eq!(names(&v["skills"]), want, "{path}");
+    }
+}

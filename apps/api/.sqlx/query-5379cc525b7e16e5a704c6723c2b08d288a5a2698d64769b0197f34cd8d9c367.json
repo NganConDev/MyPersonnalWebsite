@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT es.experience_id AS \"owner_id!\", s.id AS \"id!\", s.name AS \"name!\"\n               FROM public_experience_skills es JOIN public_skills s ON s.id = es.skill_id\n               ORDER BY s.position, s.name",
+  "query": "SELECT ps.project_id AS \"owner_id!\", s.id AS \"id!\", s.name AS \"name!\"\n               FROM public_project_skills ps JOIN public_skills s ON s.id = ps.skill_id\n               JOIN public_skill_groups g ON g.id = s.group_id\n               ORDER BY g.position, g.id, s.position, s.name",
   "describe": {
     "columns": [
       {
@@ -9,8 +9,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "public_experience_skills",
-            "name": "experience_id"
+            "table": "public_project_skills",
+            "name": "project_id"
           }
         }
       },
@@ -46,5 +46,5 @@
       true
     ]
   },
-  "hash": "9371039c357cc9b1cc00377784a69948a58a968558e24d59cd5949b2a291f8be"
+  "hash": "5379cc525b7e16e5a704c6723c2b08d288a5a2698d64769b0197f34cd8d9c367"
 }

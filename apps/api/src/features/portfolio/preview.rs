@@ -110,7 +110,8 @@ async fn preview_project(
     .ok_or(ApiError::NotFound)?;
     let skills = sqlx::query!(
         r#"SELECT s.id, s.name FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
-           WHERE ps.project_id = $1 ORDER BY s.position, s.name"#,
+           JOIN skill_groups g ON g.id = s.group_id
+           WHERE ps.project_id = $1 ORDER BY g.position, g.id, s.position, s.name"#,
         p.id
     )
     .fetch_all(&state.pool)
@@ -197,7 +198,8 @@ async fn owner_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
             SkillRefRow,
             "SELECT ps.project_id AS owner_id, s.id, s.name
              FROM project_skills ps JOIN skills s ON s.id = ps.skill_id
-             ORDER BY s.position, s.name"
+             JOIN skill_groups g ON g.id = s.group_id
+             ORDER BY g.position, g.id, s.position, s.name"
         )
         .fetch_all(pool)
         .await
@@ -224,7 +226,8 @@ async fn owner_rows(state: &AppState) -> Result<PortfolioRows, ApiError> {
             SkillRefRow,
             "SELECT es.experience_id AS owner_id, s.id, s.name
              FROM experience_skills es JOIN skills s ON s.id = es.skill_id
-             ORDER BY s.position, s.name"
+             JOIN skill_groups g ON g.id = s.group_id
+             ORDER BY g.position, g.id, s.position, s.name"
         )
         .fetch_all(pool)
         .await

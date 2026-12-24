@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT es.experience_id AS owner_id, s.id, s.name\n             FROM experience_skills es JOIN skills s ON s.id = es.skill_id\n             ORDER BY s.position, s.name",
+  "query": "SELECT ps.project_id AS owner_id, s.id, s.name\n             FROM project_skills ps JOIN skills s ON s.id = ps.skill_id\n             JOIN skill_groups g ON g.id = s.group_id\n             ORDER BY g.position, g.id, s.position, s.name",
   "describe": {
     "columns": [
       {
@@ -9,8 +9,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "experience_skills",
-            "name": "experience_id"
+            "table": "project_skills",
+            "name": "project_id"
           }
         }
       },
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "79864ec0c85d703fc0e45afd8a07952b24121db90b2c74fde158dd1f1b442fee"
+  "hash": "4dbbf5901a7908b7c0396b8656acd68714c22e4b17ce5be95bc2471cc37c6d8f"
 }

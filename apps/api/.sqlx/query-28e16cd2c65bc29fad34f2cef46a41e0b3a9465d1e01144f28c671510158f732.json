@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id AS \"id!\", s.name AS \"name!\" FROM public_project_skills ps\n           JOIN public_skills s ON s.id = ps.skill_id\n           WHERE ps.project_id = $1 ORDER BY s.position, s.name",
+  "query": "SELECT s.id AS \"id!\", s.name AS \"name!\" FROM public_project_skills ps\n           JOIN public_skills s ON s.id = ps.skill_id\n           JOIN public_skill_groups g ON g.id = s.group_id\n           WHERE ps.project_id = $1 ORDER BY g.position, g.id, s.position, s.name",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       true
     ]
   },
-  "hash": "d238c8b86eb91163ada2db8d059914a0e9c70eef82b8ea50a715bc4fc3b5938e"
+  "hash": "28e16cd2c65bc29fad34f2cef46a41e0b3a9465d1e01144f28c671510158f732"
 }

@@ -170,9 +170,9 @@ Notes:
   deterministic regression test), merged in 5612064. Both runs above had no 429. The spec was
   not weakened: no lower concurrency, and no retry on 429.
 
-## T092 Full gate run (2026-12-24, tree 44cb57b plus the design-system test fix below)
+## T092 Full gate run (2026-12-24, tree 44cb57b plus the fixes recorded below)
 
-**Result: not green. T092 stays unticked.** The public visual references fail and need a regeneration decision from the lead. Every other gate passes.
+**Result: green; T092 ticked.** Every `make check` step passes. The full e2e suite passes after one test fix. The public visual references were regenerated with approval (D-092-1, D-092-2) and passed two separate passes, 89 of 89 at 0 diffs; one environmental launch crash in pass 1 was rerun once on its own (D-092-4). The workspace visual references pass 56 of 56 after the shared repaint refactor.
 
 Environment: everything ran by hand. `make check` and `make test` default to the owner's stack (port 5432), so neither target was used. Database steps ran against the isolated stack `personal004t`: DB 127.0.0.1:5433, HTTP 8082, web image sha256:4283bd15d63b, API image sha256:cafe3bd72fa2. Logs are in the QA scratchpad (`gates/NN-*.log`).
 
@@ -210,16 +210,57 @@ Environment: everything ran by hand. `make check` and `make test` default to the
   - workspace-overview 9 (needs `E2E_STATES=1`)
 - **workspace-overview with states:** `E2E_OWNER_RESET=1 E2E_STATES=1 … playwright test workspace-overview` gave **9 passed (20.3s)**.
 - workspace-csrf, including FU-6, passed within the full run.
-- The workspace visual references passed twice at T087 (56/56 at 0 diffs); see above.
+- The workspace visual references passed twice at T087 (56/56 at 0 diffs). After the repaint helper moved to `support.ts` (below), a fresh host setup (1 passed) and one container pass gave **56 passed, 1 skipped (1.6m), 0 diffs, no crash**; no workspace reference changed.
 
-### Public visual references (pinned container, unchanged references)
+### Public visual references (pinned container)
 
-Run: pinned Playwright image, network `personal004t_edge`, port 8082 forwarded to caddy, `DESIGN_VISUAL=1 APP_ENV=development`, `playwright test design-system-visual portfolio-visual --update-snapshots=none`.
-**80 failed, 9 passed (4.3m).** Of the failures, 78 were screenshot diffs and 2 were Chromium launch crashes (`en-dark-dark-390`, `home-vi-light-390`). None were regenerated; both causes are reported to the lead.
+Runner: pinned Playwright image, network `personal004t_edge`, port 8082 forwarded to caddy, `DESIGN_VISUAL=1 APP_ENV=development`, `playwright test design-system-visual portfolio-visual`.
 
-- **D-092-1 portfolio header mark (64 references fail, the 8 résumé references pass).** Every diff is confined to the 28-px brand mark in the public header: x 108–176 at 1440 px, x 16–84 at 390 px, y 20–47. Each page has 1,456–1,470 differing pixels, most of them under 16 levels. Cause: ba5de54 (explicit `1x` candidate, the fix for D-087-4) changed the public layout's srcSet from `mark-56.png 2x, …` to `mark-28.png 1x, …`. At DPR 1 the browser now draws the 28-px file instead of scaling down the 56-px file, so the resampling differs. Side-by-side crops look identical. This is an expected consequence of an approved fix; the references need regenerating if the lead approves.
-- **D-092-2 design-system specimen (24 references fail).** The page is now 5,646 px tall at 1440 px; the references are 5,217 px. The icon inventory specimen now lists the 004 workspace icons (Overview, Sessions, … Info), added by 0d7ea0c and 5aadb21 after the references were last captured (6fd0c8e, 2026-12-22). This content change was introduced in 004 and was never recaptured; it is expected. The references need regenerating if the lead approves.
+**First run against the committed references** (`--update-snapshots=none`): **80 failed, 9 passed (4.3m)**. 78 were screenshot diffs, 2 were Chromium launch crashes (`en-dark-dark-390`, `home-vi-light-390`). A targeted rerun of those two (`-g`, `--update-snapshots=none`) didn't crash, and both failed on the same diffs as their neighbours.
+
+Before regeneration, a script compared every pixel of every failing image with its reference, any channel counting as a difference.
+
+- **D-092-1 portfolio header mark (approved; 56 references changed; the 8 résumé pages have no header and pass).**
+  - Cause: ba5de54, the fix for D-087-4, changed the public layout's srcSet from `mark-56.png 2x, …` to `mark-28.png 1x, …`. At DPR 1 Chromium now draws the 28-px file instead of downscaling the 56-px file. That is the intended effect.
+  - Mark box per width (approved): 1440: x 108–176, y 21–48; 390: x 16–84, y 20–47. The mark sits one row lower at 1440. The box first reported, "y 20–47" for both widths, was a reporting error, and the script caught it.
+  - Result: 55 of 56 images differ only inside that box (1,456–1,470 px each, max delta 25–31). `case-study-vi-light-390` also differed in 33 px (delta ≤2) at the top and bottom rounded corners of the "Sample dashboard" figure (y 1500–1503, 1721–1724). That is first-raster anti-aliasing variance (as in D-087-5) and is unrelated to the mark. The repaint below addresses it.
+- **D-092-2 design-system specimen (approved; 24 references changed).**
+  - The icon inventory specimen now lists the 004 workspace icons (Overview … Info), added by 0d7ea0c and 5aadb21.
+  - Result: on all 24 images, every row above the specimen is byte-identical (en 1440: rows 0–5058; vi 1440: 0–4999; en 390: 0–5113; vi 390: 0–5129), and so is the footer after it (45/158/127 rows). Only the specimen band grew: about 430 px at 1440 and 775 px at 390.
+  - **These references were stale from 0d7ea0c (2026-12-22 15:13 +0700) until this regeneration.** design-system-visual is opt-in, so no gate run between then and now exercised it.
+  - Correction notes: none needed on this branch. The only green record, `specs/003a-brand-and-icons/acceptance.md` ("design-system-visual (Feature 002): 25 of 25 match"), was written at aa94a4d (12:02 +0700, an ancestor of 0d7ea0c) and was true when recorded. No 004 record claimed design-system-visual green. Not searched: feat/005 and nested worktrees.
+- **Capture method (approved, b3).** The D-087-5 forced full repaint moved unchanged from `workspace-visual.spec.ts` into `forceRepaint(page)` in `e2e/tests/support.ts`. All three visual specs now call it just before every screenshot: workspace 1 call, portfolio 1, design-system 4. Each spec header records this. It changes capture only, not product rendering, and thresholds stay at 0.
+
+**Regeneration** (`--update-snapshots=changed`): 89 passed (3.7m), no crash. It rewrote exactly 80 references: 56 portfolio and 24 design-system. None of the résumé pages or the 3 stress captures changed. The same script, run on new versus committed references, gave the same result as above. Reviewed: header crops at 1440 and 390, the case-study figure corners, and the vi-dark-1440 specimen with its footer.
+
+**Verification** (`--update-snapshots=none`, unchanged references, no retries):
+
+| Pass | Result |
+| ---- | ------ |
+| 1 | 88 passed at 0 diffs, 1 failed: `portfolio-visual not-found-vi-light-390` crashed at launch (D-092-4) after 80 ms, before any page loaded, so no comparison ran. As approved, only that test was rerun once (`-g not-found-vi-light-390`): **1 passed (8.1s)**, 0 diffs. Pass 1 total: **89 of 89 at 0 diffs** |
+| 2 | **89 passed (2.2m)**, 0 diffs, no crash |
+
+### D-092-4 Environmental Chromium launch crash (recorded, not fixed)
+
+- **Signature:** `Received signal 11 SI_KERNEL`, "Possibly a General Protection Fault". Frame #0 is always `chrome-headless-shell+0x3ed3349`, often with #3 `+0x3586185`. Only the usual dbus/ALSA warnings come before it.
+- **When:** inside `chromium.launch()`, before `newContext`, so no spec code (including `forceRepaint`) has run.
+- **Rate:** 6 in 1,142 per-test launches across every container run with logs: 3 in T087 workspace runs before its commit, 2 in the first public run (before any spec change), 1 in public pass 1.
+- **Environment:** native x86_64 host (no emulation); Docker VM linuxkit 6.4.16, 6 CPUs, 3.8 GiB. Chromium 161.0.8219.4 r1260 headless shell with `--single-process --no-zygote --disable-dev-shm-usage`.
+- **Time-boxed launch-only test** (300 cycles of launch → newContext → newPage → close, no navigation, in the pinned container; host settings unchanged):
+
+  | Flags | Startup crashes | Renderer crashed at `newPage` |
+  | ----- | --------------- | ----------------------------- |
+  | current: `--disable-dev-shm-usage --no-zygote --single-process` | 1 / 300 (frame `+0x3ed3349`) | 0 |
+  | without `--single-process` | 0 | 283 / 300 |
+  | `--renderer-process-limit=1` instead of `--single-process` | 0 | 287 / 300 |
+
+  Without single-process mode the renderer fails to start on this host, as the specs' comment says. The current flags are the only working configuration, so the test was inconclusive and the flags are unchanged.
+- **Rule applied:** a crashed test produced no evidence, so it doesn't count as a pass. Only that test is rerun, once, with `--update-snapshots=none`. Every reference must show 0 diffs in two separate passes, and a second crash in the targeted rerun stops the gate. The root cause inside Chromium is unknown.
 
 ### Stack side effect found during the run (D-092-3)
 
 `degraded.spec.ts:37` runs `compose('up', '-d', '--wait', 'db')` through `support.ts`, which passes only `-f infra/compose.yaml`. The stack's `db` was created with `infra/compose.deps.yaml`, which publishes `127.0.0.1:${DB_PORT}:5432`. Because the configuration differs, `up` recreates the container without the published port; the named volume is kept. Plain `stop` and `start` (degraded.spec.ts:25 and 34, workspace-overview.spec.ts) don't recreate anything. Restored after the run with `docker compose --env-file .env -f infra/compose.yaml -f infra/compose.deps.yaml -f e2e/compose.states.yaml up -d --no-deps --wait db` (personal004t environment, `DB_PORT=5433`). Checks: ports `127.0.0.1:5433->5432`, volume `personal004t_db-data` kept, owner `e2e.owner` and 4 migrations present, `pg_isready -h 127.0.0.1 -p 5433` reports accepting connections, readiness 200. A separate follow-up commit fixes the spec.
+
+### T089 re-check (DESIGN.md against the shipped pages)
+
+Mechanical check only: all 49 icon names in the shipped inventory (`apps/web/src/features/design-system/icons/inventory.ts`) appear in DESIGN.md, which has an "Owner workspace: Modern SaaS Minimalism" section. The 56 workspace references reviewed at T087 match that direction. A full design review of DESIGN.md's prose against the pages is a ui-ux review and wasn't part of this gate run.

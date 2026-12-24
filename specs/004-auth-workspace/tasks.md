@@ -539,7 +539,7 @@ tested in Phases 4–5. Design: DESIGN.md § Owner workspace and design-proposal
   key backup, restore and loss (R18), and the old-volume upgrade.
 - [X] T091 Measure p95 under the R16 workload (< 200 ms for session endpoints, < 800 ms for Argon2
   endpoints) and record it in `specs/004-auth-workspace/acceptance.md`.
-- [ ] T092 Run `make check` and `make e2e` in full, and record the commands and their output in
+- [X] T092 Run `make check` and `make e2e` in full, and record the commands and their output in
   `specs/004-auth-workspace/acceptance.md`.
 
 ---

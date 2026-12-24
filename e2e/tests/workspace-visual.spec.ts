@@ -11,14 +11,14 @@ import {
   resetThrottles,
   signInPassword,
 } from './owner-support.ts';
-import { isProd } from './support.ts';
+import { forceRepaint, isProd } from './support.ts';
 
 // Feature 004 T087: visual references for every workspace page, in the Feature 002 screenshot
 // profile (see design-system-visual.spec.ts-snapshots/README.md and this file's README).
 // Two passes: `WORKSPACE_VISUAL_SETUP=1` on the host makes the e2e owner, a full session and pins
 // its timestamps, saving the browser state; `WORKSPACE_VISUAL=1` in the pinned container only
 // reads pages with that state.
-// Capture: one forced full repaint just before each screenshot (D-087-5). The first raster after
+// Capture: one forced full repaint (`forceRepaint`) just before each screenshot (D-087-5). The first raster after
 // load anti-aliased rounded card borders differently between launches (1-3 levels); a repaint gave
 // one render in 20 launches.
 // Timing: start the container pass within 1 hour of the setup pass. The saved session ends after
@@ -185,16 +185,7 @@ test.describe('references', () => {
             expect(m!.src).toMatch(mark.files);
             expect(m!.box[0]).toBeCloseTo(mark.box[width]![0], 0);
             expect(m!.box[1]).toBeCloseTo(mark.box[width]![1], 0);
-            // D-087-5: a no-op layout toggle, then two frames, so the capture is a full repaint.
-            await page.evaluate(async () => {
-              const sheet = new CSSStyleSheet();
-              sheet.replaceSync('html { padding-bottom: 1px; }');
-              document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-              document.documentElement.getBoundingClientRect();
-              document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== sheet);
-              document.documentElement.getBoundingClientRect();
-              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            });
+            await forceRepaint(page);
             await expect(page).toHaveScreenshot(id + '.png', {
               ...comparison,
               fullPage: true,

@@ -21,7 +21,11 @@ const test = base.extend({
     }
   },
 });
-import { isProd } from './support.ts';
+import { forceRepaint, isProd } from './support.ts';
+
+// Capture: one forced full repaint (`forceRepaint`, shared with the workspace suite) just before
+// each screenshot (D-087-5, D-092-1): the first raster after load anti-aliased rounded borders
+// differently between launches.
 
 // File-level condition so the host checks in beforeAll are skipped too on ordinary runs.
 test.skip(
@@ -62,6 +66,7 @@ for (const lang of ['en', 'vi'])
           );
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator('.palette code').first()).toHaveText(/^#[A-F0-9]{6}$/);
+          await forceRepaint(page);
           await expect(page).toHaveScreenshot(id + '.png', { ...comparison, fullPage: true });
         });
       }
@@ -70,12 +75,15 @@ test('narrow, keyboard and open menu', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/vi/dev/design-system', { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready);
+  await forceRepaint(page);
   await expect(page).toHaveScreenshot('stress-320.png', comparison);
   await page.keyboard.press('Tab');
   await expect(page.locator('.skip')).toBeFocused();
+  await forceRepaint(page);
   await expect(page).toHaveScreenshot('skip-focus.png', comparison);
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('navigation')).toBeVisible();
+  await forceRepaint(page);
   await expect(page).toHaveScreenshot('menu-open.png', comparison);
 });

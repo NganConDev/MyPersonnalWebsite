@@ -11,10 +11,16 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-.ds .pf-jump {
+/* `.ds .ws-app nav` resets nav to a block: the .ws-app prefix keeps these rows flex. */
+.ds .ws-app .pf-jump {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
+}
+.ds .ws-app .pf-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ws-ctl, 2.75rem);
 }
 .ds .pf-form,
 .ds .pf-fields,

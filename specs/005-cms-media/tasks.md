@@ -203,3 +203,6 @@ T030) ∥ `[QA]` corpus and test scaffolds (T012, T016). Max three workers.
   portfolio-resume.spec.ts L12 (/en/resume/file → viewUrl), L23 (?download=1 → /files URL), L28 (VI);
   grep portfolio-seo/home/a11y specs for /media/ and resume/file. Plain srcset replaces the R9
   next/image loader (deviation; Lighthouse in T039 decides).
+- (orchestrator, T044) Compose and runbook are done in 2dcb5be. The `make artifact-check` on images
+  built from 005 is still open: it ran only against the 1643a53 images. It runs once in T047, which
+  builds the 005 images (disk space is limited, so one build). T044 ticks when that scan is clean.

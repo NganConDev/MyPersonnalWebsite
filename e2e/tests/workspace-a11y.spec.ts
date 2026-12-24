@@ -57,6 +57,20 @@ async function checkAxe(page: Page) {
         .analyze();
       await page.evaluate((top) => window.scrollTo(0, top), y);
       if (again.violations.length) nodes.push(n.target);
+      else {
+        // Every node the exception clears is listed, for the acceptance record.
+        const box = await page.locator(selector).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return `${r.width.toFixed(1)}x${r.height.toFixed(1)}`;
+        });
+        const cut = n.any
+          .concat(n.all, n.none)
+          .map((c) => JSON.stringify(c.data))
+          .join(' ');
+        console.log(
+          `T041-CLEARED ${JSON.stringify({ selector, url: page.url(), lang: await page.locator('html').getAttribute('lang'), width: page.viewportSize()?.width, inView: box, before: cut })}`,
+        );
+      }
     }
     if (nodes.length) violations.push([v.id, nodes]);
   }

@@ -68,15 +68,27 @@ export function seedFixtures(): SeedResult {
     encoding: 'utf8',
     env,
   }).trim();
-  const image = apiId
-    ? execFileSync('docker', ['inspect', '--format', '{{.Config.Image}}', apiId], {
+  // The tag comes from the image the container actually runs (its id), never from the tag it was
+  // created with: that tag may since point elsewhere or be gone, and compose would then BUILD
+  // platform-api:<tag> from the working tree. No tag on the running image → refuse.
+  const imageId = apiId
+    ? execFileSync('docker', ['inspect', '--format', '{{.Image}}', apiId], {
         encoding: 'utf8',
       }).trim()
     : '';
-  const tag = /^platform-api:([\w.-]+)$/.exec(image)?.[1];
+  const tags = imageId
+    ? (JSON.parse(
+        execFileSync('docker', ['image', 'inspect', '--format', '{{json .RepoTags}}', imageId], {
+          encoding: 'utf8',
+        }),
+      ) as string[] | null)
+    : [];
+  const tag = (tags ?? [])
+    .map((t) => /^platform-api:([\w.-]+)$/.exec(t)?.[1])
+    .find((t) => t !== undefined && t !== 'dev');
   if (!tag)
     throw new Error(
-      `refusing to seed: no running platform-api container in ${project} (${image || 'none'})`,
+      `refusing to seed: the running api image in ${project} (${imageId || 'none'}) has no platform-api tag`,
     );
   const run = spawnSync(
     'docker',

@@ -157,6 +157,8 @@ type Entry = {
   path: (i: Ids) => string;
   act?: (page: Page) => Promise<void>;
   crop?: string[];
+  /** Masks for this entry when the page-wide one does not fit (see the picker). */
+  mask?: string;
 };
 /** Below 64rem the publish panel is a collapsed <details> (§5.3): open it. */
 async function openPanel(page: Page) {
@@ -242,6 +244,9 @@ const ENTRIES: Record<string, Entry> = {
     path: editor('sample'),
     // The whole picker dialog.
     crop: ['dialog[open]'],
+    // The modal covers the editor; the editor's masked times behind it would paint their boxes
+    // over the dialog. The dialog itself shows no times.
+    mask: 'dialog[open] time.ws-time',
     act: async (page) => {
       await page.locator('a[href*="pick="]').first().click();
       await expect(page.getByRole('dialog')).toBeVisible();
@@ -314,6 +319,13 @@ test.describe('references', () => {
               );
             await page.evaluate(() => document.fonts.ready);
             await forceRepaint(page);
+            // Sticky bars paint where the viewport ends. For a crop, scroll to the end of the page
+            // so they rest at their natural place (the end of their form) instead of over the
+            // cropped region at a scroll-dependent height; pages keep the top-of-page capture.
+            if (entry.crop) {
+              await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+              await forceRepaint(page);
+            }
             const clip = entry.crop
               ? await page.evaluate((selectors) => {
                   const boxes = selectors.map((sel) => {
@@ -334,7 +346,7 @@ test.describe('references', () => {
               ...comparison,
               fullPage: true,
               ...(clip ? { clip } : {}),
-              mask: [page.locator('time.ws-time')],
+              mask: [page.locator(entry.mask ?? 'time.ws-time')],
             });
           });
         }

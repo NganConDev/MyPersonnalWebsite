@@ -306,6 +306,7 @@ async fn publish_validates_and_also_publishes_used_images(admin: PgPool) {
         )
         .await;
     assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.text);
+    assert_eq!(r.json()["type"], "about:blank#invalid-input");
     assert_eq!(r.json()["problems"][0]["code"], "slug-taken");
 }
 

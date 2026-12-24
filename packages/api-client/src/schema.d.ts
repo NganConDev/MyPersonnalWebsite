@@ -993,47 +993,54 @@ export interface components {
     };
     Contact: components['schemas']['Meta'] & {
       address?: string | null;
-      omitted_locales?: string[];
-      response_time_en?: string | null;
-      response_time_vi?: string | null;
+      omittedLocales?: string[];
+      responseTimeEn?: string | null;
+      responseTimeVi?: string | null;
     };
     ContactInput: {
       /** @description An email address, at most 254 characters. */
       address?: string | null;
-      omitted_locales?: string[];
-      response_time_en?: string | null;
-      response_time_vi?: string | null;
+      omittedLocales?: string[];
+      responseTimeEn?: string | null;
+      responseTimeVi?: string | null;
+      /**
+       * Format: int32
+       * @description `0` for the first save.
+       */
+      version: number;
     };
     /** @enum {string} */
     DatabaseCheck: 'ok' | 'unavailable';
     Education: components['schemas']['Meta'] & {
-      end_month?: string | null;
-      field_en?: string | null;
-      field_vi?: string | null;
+      endMonth?: string | null;
+      fieldEn?: string | null;
+      fieldVi?: string | null;
       id: string;
-      institution_en?: string | null;
-      institution_vi?: string | null;
-      notes_en?: string | null;
-      notes_vi?: string | null;
-      omitted_locales: string[];
+      institutionEn?: string | null;
+      institutionVi?: string | null;
+      notesEn?: string | null;
+      notesVi?: string | null;
+      omittedLocales: string[];
       /** Format: int32 */
       position: number;
-      qualification_en?: string | null;
-      qualification_vi?: string | null;
-      start_month: string;
+      qualificationEn?: string | null;
+      qualificationVi?: string | null;
+      startMonth: string;
     };
     EducationInput: {
-      end_month?: components['schemas']['Month'] | null;
-      field_en?: string | null;
-      field_vi?: string | null;
-      institution_en?: string | null;
-      institution_vi?: string | null;
-      notes_en?: string | null;
-      notes_vi?: string | null;
-      omitted_locales?: string[];
-      qualification_en?: string | null;
-      qualification_vi?: string | null;
-      start_month: components['schemas']['Month'];
+      endMonth?: components['schemas']['Month'] | null;
+      fieldEn?: string | null;
+      fieldVi?: string | null;
+      institutionEn?: string | null;
+      institutionVi?: string | null;
+      notesEn?: string | null;
+      notesVi?: string | null;
+      omittedLocales?: string[];
+      qualificationEn?: string | null;
+      qualificationVi?: string | null;
+      startMonth: components['schemas']['Month'];
+      /** Format: int32 */
+      version: number;
     };
     /**
      * @description data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
@@ -1081,41 +1088,47 @@ export interface components {
       | 'media_upload_refused'
       | 'content_imported';
     Experience: components['schemas']['Meta'] & {
-      contributions_en: string[];
-      contributions_vi: string[];
-      end_month?: string | null;
+      contributionsEn: string[];
+      contributionsVi: string[];
+      endMonth?: string | null;
       id: string;
       kind: components['schemas']['ExperienceKind'];
-      location_en?: string | null;
-      location_vi?: string | null;
-      omitted_locales: string[];
-      organization_en?: string | null;
-      organization_vi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      omittedLocales: string[];
+      organizationEn?: string | null;
+      organizationVi?: string | null;
       /** Format: int32 */
       position: number;
-      project_ids: string[];
+      projectIds: string[];
       remote: boolean;
-      skill_ids: string[];
+      skillIds: string[];
       /** @description `YYYY-MM`. */
-      start_month: string;
-      title_en?: string | null;
-      title_vi?: string | null;
+      startMonth: string;
+      titleEn?: string | null;
+      titleVi?: string | null;
     };
     ExperienceInput: {
       /** @description One to five per locale to publish; each at most 400 characters. */
-      contributions_en?: string[];
-      contributions_vi?: string[];
-      end_month?: components['schemas']['Month'] | null;
+      contributionsEn?: string[];
+      contributionsVi?: string[];
+      endMonth?: components['schemas']['Month'] | null;
       kind: components['schemas']['ExperienceKind'];
-      location_en?: string | null;
-      location_vi?: string | null;
-      omitted_locales?: string[];
-      organization_en?: string | null;
-      organization_vi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      omittedLocales?: string[];
+      organizationEn?: string | null;
+      organizationVi?: string | null;
+      /** @description Related projects. */
+      projectIds?: string[];
       remote?: boolean;
-      start_month: components['schemas']['Month'];
-      title_en?: string | null;
-      title_vi?: string | null;
+      /** @description Skills used (ids from skill groups). */
+      skillIds?: string[];
+      startMonth: components['schemas']['Month'];
+      titleEn?: string | null;
+      titleVi?: string | null;
+      /** Format: int32 */
+      version: number;
     };
     /** @enum {string} */
     ExperienceKind: 'full-time' | 'part-time' | 'contract' | 'freelance' | 'internship';
@@ -1183,14 +1196,14 @@ export interface components {
       /** @description Problems left by a failed schedule or the import (FR-031). */
       attention: Record<string, never>[];
       /** Format: date-time */
-      created_at?: string | null;
+      createdAt?: string | null;
       /** Format: date-time */
-      published_at?: string | null;
+      publishedAt?: string | null;
       /** Format: date-time */
-      scheduled_at?: string | null;
+      scheduledAt?: string | null;
       state: components['schemas']['State'];
       /** Format: date-time */
-      updated_at?: string | null;
+      updatedAt?: string | null;
       /**
        * Format: int32
        * @description Send back on the next save (R4). `0` for a singleton not created yet.
@@ -1310,95 +1323,113 @@ export interface components {
       usedBy?: components['schemas']['UsedBy'][] | null;
     };
     Profile: components['schemas']['Meta'] & {
-      availability_en?: string | null;
-      availability_vi?: string | null;
-      bio_long_en?: string[];
-      bio_long_vi?: string[];
-      bio_short_en?: string | null;
-      bio_short_vi?: string | null;
-      location_en?: string | null;
-      location_vi?: string | null;
-      name_confirmed?: boolean;
-      name_en?: string | null;
-      name_vi?: string | null;
-      omitted_locales?: string[];
-      portrait_id?: string | null;
-      positioning_en?: string | null;
-      positioning_vi?: string | null;
-      role_en?: string | null;
-      role_vi?: string | null;
-      share_image_id?: string | null;
+      availabilityEn?: string | null;
+      availabilityVi?: string | null;
+      bioLongEn?: string[];
+      bioLongVi?: string[];
+      bioShortEn?: string | null;
+      bioShortVi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      nameConfirmed?: boolean;
+      nameEn?: string | null;
+      nameVi?: string | null;
+      omittedLocales?: string[];
+      portraitId?: string | null;
+      positioningEn?: string | null;
+      positioningVi?: string | null;
+      roleEn?: string | null;
+      roleVi?: string | null;
+      shareImageId?: string | null;
     };
     ProfileInput: {
-      availability_en?: string | null;
-      availability_vi?: string | null;
+      availabilityEn?: string | null;
+      availabilityVi?: string | null;
       /** @description Up to 6 paragraphs of at most 1,200 characters. */
-      bio_long_en?: string[];
-      bio_long_vi?: string[];
-      bio_short_en?: string | null;
-      bio_short_vi?: string | null;
-      location_en?: string | null;
-      location_vi?: string | null;
-      name_confirmed?: boolean;
-      name_en?: string | null;
-      name_vi?: string | null;
-      omitted_locales?: string[];
+      bioLongEn?: string[];
+      bioLongVi?: string[];
+      bioShortEn?: string | null;
+      bioShortVi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      nameConfirmed?: boolean;
+      nameEn?: string | null;
+      nameVi?: string | null;
+      omittedLocales?: string[];
       /** @description An image asset. */
-      portrait_id?: string | null;
+      portraitId?: string | null;
       /** @description At most 160 characters. */
-      positioning_en?: string | null;
-      positioning_vi?: string | null;
-      role_en?: string | null;
-      role_vi?: string | null;
+      positioningEn?: string | null;
+      positioningVi?: string | null;
+      roleEn?: string | null;
+      roleVi?: string | null;
       /** @description An image asset for link previews. */
-      share_image_id?: string | null;
+      shareImageId?: string | null;
+      /**
+       * Format: int32
+       * @description `0` for the first save.
+       */
+      version: number;
     };
     Project: components['schemas']['Meta'] & {
-      case_study?: components['schemas']['CaseStudy'] | null;
-      end_month?: string | null;
+      caseStudy?: components['schemas']['CaseStudy'] | null;
+      endMonth?: string | null;
       /** Format: int32 */
       featured?: number | null;
       id: string;
       links: components['schemas']['ProjectLink'][];
-      omitted_locales: string[];
+      omittedLocales: string[];
       /** Format: int32 */
       position: number;
-      role_en?: string | null;
-      role_vi?: string | null;
-      skill_ids: string[];
+      roleEn?: string | null;
+      roleVi?: string | null;
+      skillIds: string[];
       slug: string;
-      start_month: string;
-      summary_en?: string | null;
-      summary_vi?: string | null;
-      title_en?: string | null;
-      title_vi?: string | null;
+      startMonth: string;
+      summaryEn?: string | null;
+      summaryVi?: string | null;
+      titleEn?: string | null;
+      titleVi?: string | null;
     };
     ProjectInput: {
-      end_month?: components['schemas']['Month'] | null;
+      caseStudy?: components['schemas']['CaseStudy'] | null;
+      endMonth?: components['schemas']['Month'] | null;
       /**
        * Format: int32
        * @description 1–3; taking a number another project holds swaps them.
        */
       featured?: number | null;
-      omitted_locales?: string[];
-      role_en?: string | null;
-      role_vi?: string | null;
+      links?: components['schemas']['ProjectLinkInput'][];
+      omittedLocales?: string[];
+      roleEn?: string | null;
+      roleVi?: string | null;
+      skillIds?: string[];
       /** @description Kebab-case, at most 80; changing it keeps the old address as a redirect. */
       slug: string;
-      start_month: components['schemas']['Month'];
-      summary_en?: string | null;
-      summary_vi?: string | null;
-      title_en?: string | null;
-      title_vi?: string | null;
+      startMonth: components['schemas']['Month'];
+      summaryEn?: string | null;
+      summaryVi?: string | null;
+      titleEn?: string | null;
+      titleVi?: string | null;
+      /** Format: int32 */
+      version: number;
     };
     ProjectLink: {
       /** Format: date */
-      checked_on?: string | null;
+      checkedOn?: string | null;
       id: string;
-      label_en?: string | null;
-      label_vi?: string | null;
+      labelEn?: string | null;
+      labelVi?: string | null;
       url: string;
       verified: boolean;
+    };
+    ProjectLinkInput: {
+      /** Format: date */
+      checkedOn?: string | null;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      url: string;
+      verified?: boolean;
     };
     /** @description Case study in one locale. Built from known keys only; media that is not public is left out. */
     PublicCaseStudy: {
@@ -1536,9 +1567,9 @@ export interface components {
     /** @description The publication state after a change. */
     PublishStatus: {
       /** Format: date-time */
-      published_at?: string | null;
+      publishedAt?: string | null;
       /** Format: date-time */
-      scheduled_at?: string | null;
+      scheduledAt?: string | null;
       state: components['schemas']['State'];
       /** Format: int32 */
       version: number;
@@ -1596,9 +1627,9 @@ export interface components {
       filename: string;
       id: string;
       locale: string;
-      media_id: string;
+      mediaId: string;
       /** Format: date */
-      updated_on: string;
+      updatedOn: string;
     };
     ResumeInput: {
       /** @description Download name; normalised to a safe name ending in `.pdf`. */
@@ -1705,28 +1736,38 @@ export interface components {
       name: string;
     };
     SkillGroup: components['schemas']['Meta'] & {
-      area_en?: string | null;
-      area_vi?: string | null;
+      areaEn?: string | null;
+      areaVi?: string | null;
       id: string;
-      omitted_locales: string[];
+      omittedLocales: string[];
       /** Format: int32 */
       position: number;
       skills: components['schemas']['Skill'][];
     };
     SkillGroupInput: {
-      area_en?: string | null;
-      area_vi?: string | null;
-      omitted_locales?: string[];
+      areaEn?: string | null;
+      areaVi?: string | null;
+      omittedLocales?: string[];
+      /** @description The whole list, in order; skills left out are removed. */
+      skills?: components['schemas']['SkillInput'][];
+      /** Format: int32 */
+      version: number;
+    };
+    SkillInput: {
+      /** @description Absent for a new skill. */
+      id?: string | null;
+      /** @description 1–60 characters. */
+      name: string;
     };
     /** @enum {string} */
     SocialPlatform: 'github' | 'linkedin' | 'gitlab' | 'mastodon' | 'website';
     SocialProfile: components['schemas']['Meta'] & {
       /** Format: date */
-      checked_on?: string | null;
+      checkedOn?: string | null;
       id: string;
-      label_en?: string | null;
-      label_vi?: string | null;
-      omitted_locales: string[];
+      labelEn?: string | null;
+      labelVi?: string | null;
+      omittedLocales: string[];
       platform: components['schemas']['SocialPlatform'];
       /** Format: int32 */
       position: number;
@@ -1735,14 +1776,16 @@ export interface components {
     };
     SocialProfileInput: {
       /** Format: date */
-      checked_on?: string | null;
-      label_en?: string | null;
-      label_vi?: string | null;
-      omitted_locales?: string[];
+      checkedOn?: string | null;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      omittedLocales?: string[];
       platform: components['schemas']['SocialPlatform'];
       /** @description `https://…`, at most 2,000 characters. */
       url: string;
       verified?: boolean;
+      /** Format: int32 */
+      version: number;
     };
     /** @enum {string} */
     State: 'draft' | 'scheduled' | 'published' | 'archived';
@@ -2856,7 +2899,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3069,7 +3112,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3257,7 +3300,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -3470,7 +3513,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -4379,7 +4422,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -4592,7 +4635,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5131,7 +5174,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5344,7 +5387,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5532,7 +5575,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -5745,7 +5788,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Field problems (e.g. slug taken) */
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
       422: {
         headers: {
           [name: string]: unknown;

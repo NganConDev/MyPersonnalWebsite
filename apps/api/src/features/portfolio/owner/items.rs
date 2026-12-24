@@ -32,9 +32,8 @@ pub enum SocialPlatform {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SocialProfileInput {
-    #[serde(skip_serializing)]
     pub version: i32,
     pub platform: SocialPlatform,
     /// `https://…`, at most 2,000 characters.
@@ -59,7 +58,7 @@ impl Editable for SocialProfileInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct SocialProfile {
     #[schema(value_type = String)]
     pub id: Uuid,
@@ -116,9 +115,8 @@ pub enum ExperienceKind {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExperienceInput {
-    #[serde(skip_serializing)]
     pub version: i32,
     pub organization_en: Option<String>,
     pub organization_vi: Option<String>,
@@ -139,11 +137,11 @@ pub struct ExperienceInput {
     #[serde(default)]
     pub omitted_locales: Vec<String>,
     /// Skills used (ids from skill groups).
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     #[schema(value_type = Vec<String>)]
     pub skill_ids: Vec<Uuid>,
     /// Related projects.
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     #[schema(value_type = Vec<String>)]
     pub project_ids: Vec<Uuid>,
 }
@@ -211,7 +209,7 @@ impl Editable for ExperienceInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Experience {
     #[schema(value_type = String)]
     pub id: Uuid,
@@ -275,9 +273,8 @@ crud!(
 // --- Education -------------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EducationInput {
-    #[serde(skip_serializing)]
     pub version: i32,
     pub institution_en: Option<String>,
     pub institution_vi: Option<String>,
@@ -303,7 +300,7 @@ impl Editable for EducationInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Education {
     #[schema(value_type = String)]
     pub id: Uuid,

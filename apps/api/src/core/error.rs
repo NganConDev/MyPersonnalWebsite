@@ -47,6 +47,10 @@ pub enum ApiError {
     /// Publish or schedule validation failed; carries every problem (005 FR-006).
     #[error("publish invalid")]
     PublishInvalid { problems: Vec<FieldProblem> },
+    /// A save whose input breaks a rule only the server can check (e.g. a slug in use); same
+    /// `problems` shape as `publish-invalid`.
+    #[error("invalid input")]
+    InvalidInput { problems: Vec<FieldProblem> },
     /// Delete of an item that something still references (005 FR-013).
     #[error("in use")]
     InUse { used_by: Vec<UsedBy> },
@@ -174,6 +178,7 @@ impl ApiError {
             Self::Busy { .. } => "about:blank#busy",
             Self::ContentChangedElsewhere { .. } => "about:blank#content-changed-elsewhere",
             Self::PublishInvalid { .. } => "about:blank#publish-invalid",
+            Self::InvalidInput { .. } => "about:blank#invalid-input",
             Self::InUse { .. } => "about:blank#in-use",
             Self::InvalidTransition { .. } => "about:blank#invalid-transition",
             Self::MediaRefused { .. } => "about:blank#media-refused",
@@ -238,6 +243,11 @@ impl ApiError {
                 "Publish validation failed",
                 "publish_invalid",
             ),
+            Self::InvalidInput { .. } => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Invalid input",
+                "invalid_input",
+            ),
             Self::InUse { .. } => (StatusCode::CONFLICT, "In use", "in_use"),
             Self::InvalidTransition { .. } => (
                 StatusCode::CONFLICT,
@@ -300,7 +310,9 @@ impl IntoResponse for ApiError {
             Self::ContentChangedElsewhere { current_version } => {
                 problem.current_version = Some(*current_version);
             }
-            Self::PublishInvalid { problems } => problem.problems = Some(problems.clone()),
+            Self::PublishInvalid { problems } | Self::InvalidInput { problems } => {
+                problem.problems = Some(problems.clone())
+            }
             Self::InUse { used_by } => problem.used_by = Some(used_by.clone()),
             Self::MediaRefused { reason } => problem.reason = Some(*reason),
             Self::InvalidTransition { state } => problem.state = Some(state),
@@ -429,5 +441,19 @@ mod tests {
             ensure_version_matched(0, None),
             Err(ApiError::NotFound)
         ));
+    }
+
+    #[tokio::test]
+    async fn invalid_input_is_422_with_problems() {
+        let problems = vec![FieldProblem {
+            field: "slug".into(),
+            locale: None,
+            code: "slug-taken",
+            message: "Taken.".into(),
+        }];
+        let (status, v) = body_of(ApiError::InvalidInput { problems }).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(v["type"], "about:blank#invalid-input");
+        assert_eq!(v["problems"][0]["code"], "slug-taken");
     }
 }

@@ -132,7 +132,7 @@ pub struct OrderInput {
 
 /// The publication state after a change.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct PublishStatus {
     pub state: PublishState,
     pub visibility: Visibility,

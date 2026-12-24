@@ -158,7 +158,7 @@ impl CaseStudy {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ProjectLinkInput {
     pub url: String,
     pub label_en: Option<String>,
@@ -170,9 +170,8 @@ pub struct ProjectLinkInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ProjectInput {
-    #[serde(skip_serializing)]
     pub version: i32,
     /// Kebab-case, at most 80; changing it keeps the old address as a redirect.
     pub slug: String,
@@ -188,11 +187,10 @@ pub struct ProjectInput {
     pub featured: Option<i16>,
     #[serde(default)]
     pub omitted_locales: Vec<String>,
-    #[serde(skip_serializing)]
     pub case_study: Option<CaseStudy>,
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     pub links: Vec<ProjectLinkInput>,
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     #[schema(value_type = Vec<String>)]
     pub skill_ids: Vec<Uuid>,
 }
@@ -347,7 +345,7 @@ impl ProjectInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct ProjectLink {
     #[schema(value_type = String)]
     pub id: Uuid,
@@ -360,7 +358,7 @@ pub struct ProjectLink {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Project {
     #[schema(value_type = String)]
     pub id: Uuid,

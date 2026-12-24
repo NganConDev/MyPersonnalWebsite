@@ -1228,7 +1228,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1485,7 +1485,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1702,7 +1702,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1959,7 +1959,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3055,7 +3055,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3312,7 +3312,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3961,7 +3961,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4218,7 +4218,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4435,7 +4435,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4692,7 +4692,7 @@
             }
           },
           "422": {
-            "description": "Field problems (e.g. slug taken)",
+            "description": "Field problems (`invalid-input`, e.g. slug taken)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6277,16 +6277,16 @@
               "address": {
                 "type": ["string", "null"]
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "response_time_en": {
+              "responseTimeEn": {
                 "type": ["string", "null"]
               },
-              "response_time_vi": {
+              "responseTimeVi": {
                 "type": ["string", "null"]
               }
             }
@@ -6295,22 +6295,28 @@
       },
       "ContactInput": {
         "type": "object",
+        "required": ["version"],
         "properties": {
           "address": {
             "type": ["string", "null"],
             "description": "An email address, at most 254 characters."
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "response_time_en": {
+          "responseTimeEn": {
             "type": ["string", "null"]
           },
-          "response_time_vi": {
+          "responseTimeVi": {
             "type": ["string", "null"]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "`0` for the first save."
           }
         },
         "additionalProperties": false
@@ -6326,33 +6332,33 @@
           },
           {
             "type": "object",
-            "required": ["id", "start_month", "position", "omitted_locales"],
+            "required": ["id", "startMonth", "position", "omittedLocales"],
             "properties": {
-              "end_month": {
+              "endMonth": {
                 "type": ["string", "null"]
               },
-              "field_en": {
+              "fieldEn": {
                 "type": ["string", "null"]
               },
-              "field_vi": {
+              "fieldVi": {
                 "type": ["string", "null"]
               },
               "id": {
                 "type": "string"
               },
-              "institution_en": {
+              "institutionEn": {
                 "type": ["string", "null"]
               },
-              "institution_vi": {
+              "institutionVi": {
                 "type": ["string", "null"]
               },
-              "notes_en": {
+              "notesEn": {
                 "type": ["string", "null"]
               },
-              "notes_vi": {
+              "notesVi": {
                 "type": ["string", "null"]
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -6362,13 +6368,13 @@
                 "type": "integer",
                 "format": "int32"
               },
-              "qualification_en": {
+              "qualificationEn": {
                 "type": ["string", "null"]
               },
-              "qualification_vi": {
+              "qualificationVi": {
                 "type": ["string", "null"]
               },
-              "start_month": {
+              "startMonth": {
                 "type": "string"
               }
             }
@@ -6377,9 +6383,9 @@
       },
       "EducationInput": {
         "type": "object",
-        "required": ["start_month"],
+        "required": ["version", "startMonth"],
         "properties": {
-          "end_month": {
+          "endMonth": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Month"
@@ -6389,38 +6395,42 @@
               }
             ]
           },
-          "field_en": {
+          "fieldEn": {
             "type": ["string", "null"]
           },
-          "field_vi": {
+          "fieldVi": {
             "type": ["string", "null"]
           },
-          "institution_en": {
+          "institutionEn": {
             "type": ["string", "null"]
           },
-          "institution_vi": {
+          "institutionVi": {
             "type": ["string", "null"]
           },
-          "notes_en": {
+          "notesEn": {
             "type": ["string", "null"]
           },
-          "notes_vi": {
+          "notesVi": {
             "type": ["string", "null"]
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "qualification_en": {
+          "qualificationEn": {
             "type": ["string", "null"]
           },
-          "qualification_vi": {
+          "qualificationVi": {
             "type": ["string", "null"]
           },
-          "start_month": {
+          "startMonth": {
             "$ref": "#/components/schemas/Month"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -6481,29 +6491,29 @@
             "required": [
               "id",
               "kind",
-              "start_month",
+              "startMonth",
               "remote",
-              "contributions_en",
-              "contributions_vi",
+              "contributionsEn",
+              "contributionsVi",
               "position",
-              "omitted_locales",
-              "skill_ids",
-              "project_ids"
+              "omittedLocales",
+              "skillIds",
+              "projectIds"
             ],
             "properties": {
-              "contributions_en": {
+              "contributionsEn": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "contributions_vi": {
+              "contributionsVi": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "end_month": {
+              "endMonth": {
                 "type": ["string", "null"]
               },
               "id": {
@@ -6512,29 +6522,29 @@
               "kind": {
                 "$ref": "#/components/schemas/ExperienceKind"
               },
-              "location_en": {
+              "locationEn": {
                 "type": ["string", "null"]
               },
-              "location_vi": {
+              "locationVi": {
                 "type": ["string", "null"]
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "organization_en": {
+              "organizationEn": {
                 "type": ["string", "null"]
               },
-              "organization_vi": {
+              "organizationVi": {
                 "type": ["string", "null"]
               },
               "position": {
                 "type": "integer",
                 "format": "int32"
               },
-              "project_ids": {
+              "projectIds": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -6543,20 +6553,20 @@
               "remote": {
                 "type": "boolean"
               },
-              "skill_ids": {
+              "skillIds": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "start_month": {
+              "startMonth": {
                 "type": "string",
                 "description": "`YYYY-MM`."
               },
-              "title_en": {
+              "titleEn": {
                 "type": ["string", "null"]
               },
-              "title_vi": {
+              "titleVi": {
                 "type": ["string", "null"]
               }
             }
@@ -6565,22 +6575,22 @@
       },
       "ExperienceInput": {
         "type": "object",
-        "required": ["kind", "start_month"],
+        "required": ["version", "kind", "startMonth"],
         "properties": {
-          "contributions_en": {
+          "contributionsEn": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "description": "One to five per locale to publish; each at most 400 characters."
           },
-          "contributions_vi": {
+          "contributionsVi": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "end_month": {
+          "endMonth": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Month"
@@ -6593,35 +6603,53 @@
           "kind": {
             "$ref": "#/components/schemas/ExperienceKind"
           },
-          "location_en": {
+          "locationEn": {
             "type": ["string", "null"]
           },
-          "location_vi": {
+          "locationVi": {
             "type": ["string", "null"]
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "organization_en": {
+          "organizationEn": {
             "type": ["string", "null"]
           },
-          "organization_vi": {
+          "organizationVi": {
             "type": ["string", "null"]
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Related projects."
           },
           "remote": {
             "type": "boolean"
           },
-          "start_month": {
+          "skillIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Skills used (ids from skill groups)."
+          },
+          "startMonth": {
             "$ref": "#/components/schemas/Month"
           },
-          "title_en": {
+          "titleEn": {
             "type": ["string", "null"]
           },
-          "title_vi": {
+          "titleVi": {
             "type": ["string", "null"]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -6774,22 +6802,22 @@
             },
             "description": "Problems left by a failed schedule or the import (FR-031)."
           },
-          "created_at": {
+          "createdAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
-          "published_at": {
+          "publishedAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
-          "scheduled_at": {
+          "scheduledAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
           "state": {
             "$ref": "#/components/schemas/State"
           },
-          "updated_at": {
+          "updatedAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
@@ -7147,67 +7175,67 @@
           {
             "type": "object",
             "properties": {
-              "availability_en": {
+              "availabilityEn": {
                 "type": ["string", "null"]
               },
-              "availability_vi": {
+              "availabilityVi": {
                 "type": ["string", "null"]
               },
-              "bio_long_en": {
+              "bioLongEn": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "bio_long_vi": {
+              "bioLongVi": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "bio_short_en": {
+              "bioShortEn": {
                 "type": ["string", "null"]
               },
-              "bio_short_vi": {
+              "bioShortVi": {
                 "type": ["string", "null"]
               },
-              "location_en": {
+              "locationEn": {
                 "type": ["string", "null"]
               },
-              "location_vi": {
+              "locationVi": {
                 "type": ["string", "null"]
               },
-              "name_confirmed": {
+              "nameConfirmed": {
                 "type": "boolean"
               },
-              "name_en": {
+              "nameEn": {
                 "type": ["string", "null"]
               },
-              "name_vi": {
+              "nameVi": {
                 "type": ["string", "null"]
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
                 }
               },
-              "portrait_id": {
+              "portraitId": {
                 "type": ["string", "null"]
               },
-              "positioning_en": {
+              "positioningEn": {
                 "type": ["string", "null"]
               },
-              "positioning_vi": {
+              "positioningVi": {
                 "type": ["string", "null"]
               },
-              "role_en": {
+              "roleEn": {
                 "type": ["string", "null"]
               },
-              "role_vi": {
+              "roleVi": {
                 "type": ["string", "null"]
               },
-              "share_image_id": {
+              "shareImageId": {
                 "type": ["string", "null"]
               }
             }
@@ -7216,73 +7244,79 @@
       },
       "ProfileInput": {
         "type": "object",
+        "required": ["version"],
         "properties": {
-          "availability_en": {
+          "availabilityEn": {
             "type": ["string", "null"]
           },
-          "availability_vi": {
+          "availabilityVi": {
             "type": ["string", "null"]
           },
-          "bio_long_en": {
+          "bioLongEn": {
             "type": "array",
             "items": {
               "type": "string"
             },
             "description": "Up to 6 paragraphs of at most 1,200 characters."
           },
-          "bio_long_vi": {
+          "bioLongVi": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "bio_short_en": {
+          "bioShortEn": {
             "type": ["string", "null"]
           },
-          "bio_short_vi": {
+          "bioShortVi": {
             "type": ["string", "null"]
           },
-          "location_en": {
+          "locationEn": {
             "type": ["string", "null"]
           },
-          "location_vi": {
+          "locationVi": {
             "type": ["string", "null"]
           },
-          "name_confirmed": {
+          "nameConfirmed": {
             "type": "boolean"
           },
-          "name_en": {
+          "nameEn": {
             "type": ["string", "null"]
           },
-          "name_vi": {
+          "nameVi": {
             "type": ["string", "null"]
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "portrait_id": {
+          "portraitId": {
             "type": ["string", "null"],
             "description": "An image asset."
           },
-          "positioning_en": {
+          "positioningEn": {
             "type": ["string", "null"],
             "description": "At most 160 characters."
           },
-          "positioning_vi": {
+          "positioningVi": {
             "type": ["string", "null"]
           },
-          "role_en": {
+          "roleEn": {
             "type": ["string", "null"]
           },
-          "role_vi": {
+          "roleVi": {
             "type": ["string", "null"]
           },
-          "share_image_id": {
+          "shareImageId": {
             "type": ["string", "null"],
             "description": "An image asset for link previews."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "`0` for the first save."
           }
         },
         "additionalProperties": false
@@ -7297,14 +7331,14 @@
             "required": [
               "id",
               "slug",
-              "start_month",
+              "startMonth",
               "position",
-              "omitted_locales",
+              "omittedLocales",
               "links",
-              "skill_ids"
+              "skillIds"
             ],
             "properties": {
-              "case_study": {
+              "caseStudy": {
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/CaseStudy"
@@ -7314,7 +7348,7 @@
                   }
                 ]
               },
-              "end_month": {
+              "endMonth": {
                 "type": ["string", "null"]
               },
               "featured": {
@@ -7330,7 +7364,7 @@
                   "$ref": "#/components/schemas/ProjectLink"
                 }
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -7340,13 +7374,13 @@
                 "type": "integer",
                 "format": "int32"
               },
-              "role_en": {
+              "roleEn": {
                 "type": ["string", "null"]
               },
-              "role_vi": {
+              "roleVi": {
                 "type": ["string", "null"]
               },
-              "skill_ids": {
+              "skillIds": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -7355,19 +7389,19 @@
               "slug": {
                 "type": "string"
               },
-              "start_month": {
+              "startMonth": {
                 "type": "string"
               },
-              "summary_en": {
+              "summaryEn": {
                 "type": ["string", "null"]
               },
-              "summary_vi": {
+              "summaryVi": {
                 "type": ["string", "null"]
               },
-              "title_en": {
+              "titleEn": {
                 "type": ["string", "null"]
               },
-              "title_vi": {
+              "titleVi": {
                 "type": ["string", "null"]
               }
             }
@@ -7376,9 +7410,19 @@
       },
       "ProjectInput": {
         "type": "object",
-        "required": ["slug", "start_month"],
+        "required": ["version", "slug", "startMonth"],
         "properties": {
-          "end_month": {
+          "caseStudy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CaseStudy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endMonth": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Month"
@@ -7393,36 +7437,52 @@
             "format": "int32",
             "description": "1–3; taking a number another project holds swaps them."
           },
-          "omitted_locales": {
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectLinkInput"
+            }
+          },
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "role_en": {
+          "roleEn": {
             "type": ["string", "null"]
           },
-          "role_vi": {
+          "roleVi": {
             "type": ["string", "null"]
+          },
+          "skillIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "slug": {
             "type": "string",
             "description": "Kebab-case, at most 80; changing it keeps the old address as a redirect."
           },
-          "start_month": {
+          "startMonth": {
             "$ref": "#/components/schemas/Month"
           },
-          "summary_en": {
+          "summaryEn": {
             "type": ["string", "null"]
           },
-          "summary_vi": {
+          "summaryVi": {
             "type": ["string", "null"]
           },
-          "title_en": {
+          "titleEn": {
             "type": ["string", "null"]
           },
-          "title_vi": {
+          "titleVi": {
             "type": ["string", "null"]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -7431,17 +7491,17 @@
         "type": "object",
         "required": ["id", "url", "verified"],
         "properties": {
-          "checked_on": {
+          "checkedOn": {
             "type": ["string", "null"],
             "format": "date"
           },
           "id": {
             "type": "string"
           },
-          "label_en": {
+          "labelEn": {
             "type": ["string", "null"]
           },
-          "label_vi": {
+          "labelVi": {
             "type": ["string", "null"]
           },
           "url": {
@@ -7451,6 +7511,29 @@
             "type": "boolean"
           }
         }
+      },
+      "ProjectLinkInput": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "checkedOn": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "labelEn": {
+            "type": ["string", "null"]
+          },
+          "labelVi": {
+            "type": ["string", "null"]
+          },
+          "url": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       },
       "PublicCaseStudy": {
         "type": "object",
@@ -7928,11 +8011,11 @@
         "description": "The publication state after a change.",
         "required": ["state", "visibility", "version"],
         "properties": {
-          "published_at": {
+          "publishedAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
-          "scheduled_at": {
+          "scheduledAt": {
             "type": ["string", "null"],
             "format": "date-time"
           },
@@ -8058,7 +8141,7 @@
           },
           {
             "type": "object",
-            "required": ["id", "locale", "media_id", "filename", "updated_on"],
+            "required": ["id", "locale", "mediaId", "filename", "updatedOn"],
             "properties": {
               "filename": {
                 "type": "string"
@@ -8069,10 +8152,10 @@
               "locale": {
                 "type": "string"
               },
-              "media_id": {
+              "mediaId": {
                 "type": "string"
               },
-              "updated_on": {
+              "updatedOn": {
                 "type": "string",
                 "format": "date"
               }
@@ -8345,18 +8428,18 @@
           },
           {
             "type": "object",
-            "required": ["id", "position", "omitted_locales", "skills"],
+            "required": ["id", "position", "omittedLocales", "skills"],
             "properties": {
-              "area_en": {
+              "areaEn": {
                 "type": ["string", "null"]
               },
-              "area_vi": {
+              "areaVi": {
                 "type": ["string", "null"]
               },
               "id": {
                 "type": "string"
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -8378,18 +8461,45 @@
       },
       "SkillGroupInput": {
         "type": "object",
+        "required": ["version"],
         "properties": {
-          "area_en": {
+          "areaEn": {
             "type": ["string", "null"]
           },
-          "area_vi": {
+          "areaVi": {
             "type": ["string", "null"]
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillInput"
+            },
+            "description": "The whole list, in order; skills left out are removed."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SkillInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "id": {
+            "type": ["string", "null"],
+            "description": "Absent for a new skill."
+          },
+          "name": {
+            "type": "string",
+            "description": "1–60 characters."
           }
         },
         "additionalProperties": false
@@ -8405,22 +8515,22 @@
           },
           {
             "type": "object",
-            "required": ["id", "platform", "url", "verified", "position", "omitted_locales"],
+            "required": ["id", "platform", "url", "verified", "position", "omittedLocales"],
             "properties": {
-              "checked_on": {
+              "checkedOn": {
                 "type": ["string", "null"],
                 "format": "date"
               },
               "id": {
                 "type": "string"
               },
-              "label_en": {
+              "labelEn": {
                 "type": ["string", "null"]
               },
-              "label_vi": {
+              "labelVi": {
                 "type": ["string", "null"]
               },
-              "omitted_locales": {
+              "omittedLocales": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -8445,19 +8555,19 @@
       },
       "SocialProfileInput": {
         "type": "object",
-        "required": ["platform", "url"],
+        "required": ["version", "platform", "url"],
         "properties": {
-          "checked_on": {
+          "checkedOn": {
             "type": ["string", "null"],
             "format": "date"
           },
-          "label_en": {
+          "labelEn": {
             "type": ["string", "null"]
           },
-          "label_vi": {
+          "labelVi": {
             "type": ["string", "null"]
           },
-          "omitted_locales": {
+          "omittedLocales": {
             "type": "array",
             "items": {
               "type": "string"
@@ -8472,6 +8582,10 @@
           },
           "verified": {
             "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false

@@ -70,7 +70,7 @@ pub(crate) fn write_error(context: &'static str) -> impl FnOnce(sqlx::Error) -> 
             if db.code().as_deref() == Some("23505")
                 && db.constraint() == Some("projects_slug_key") =>
         {
-            ApiError::PublishInvalid {
+            ApiError::InvalidInput {
                 problems: vec![crate::core::error::FieldProblem {
                     field: "slug".into(),
                     locale: None,
@@ -94,7 +94,7 @@ pub(crate) fn sqlstate(e: &sqlx::Error) -> Option<String> {
 
 /// The publishable columns every owner item carries (data model § Publishable columns).
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Meta {
     pub state: State,
     pub visibility: Visibility,
@@ -220,11 +220,60 @@ pub(crate) trait Editable: DeserializeOwned + Send + Sync {
     }
 }
 
+/// The request as a row for `jsonb_populate_record`: camelCase keys become column names. Keys
+/// that are not columns (`version`, child lists) are ignored there, because a save writes only
+/// [`Spec::columns`].
 pub(crate) fn row_of<T: Serialize>(input: &T, omitted: &[String]) -> Result<Value, ApiError> {
     if !omitted_ok(omitted) {
         return Err(ApiError::BadRequest);
     }
-    serde_json::to_value(input).map_err(|_| ApiError::BadRequest)
+    match serde_json::to_value(input).map_err(|_| ApiError::BadRequest)? {
+        Value::Object(map) => Ok(Value::Object(
+            map.into_iter().map(|(k, v)| (snake(&k), v)).collect(),
+        )),
+        _ => Err(ApiError::BadRequest),
+    }
+}
+
+/// `titleEn` → `title_en`.
+pub(crate) fn snake(key: &str) -> String {
+    let mut out = String::with_capacity(key.len() + 4);
+    for c in key.chars() {
+        if c.is_ascii_uppercase() {
+            out.push('_');
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `title_en` → `titleEn`, for every object key at any depth (rows come from `to_jsonb`).
+pub(crate) fn camel_keys(v: Value) -> Value {
+    match v {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(k, v)| {
+                    let mut out = String::with_capacity(k.len());
+                    let mut upper = false;
+                    for c in k.chars() {
+                        if c == '_' {
+                            upper = true;
+                        } else if upper {
+                            out.push(c.to_ascii_uppercase());
+                            upper = false;
+                        } else {
+                            out.push(c);
+                        }
+                    }
+                    (out, camel_keys(v))
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(camel_keys).collect()),
+        other => other,
+    }
 }
 
 pub(crate) async fn read_one<O: DeserializeOwned>(
@@ -259,8 +308,9 @@ pub(crate) async fn read_all<O: DeserializeOwned>(
     rows.into_iter().map(decode).collect()
 }
 
+/// A database row (snake_case keys) as an API type (camelCase, as in the OpenAPI document).
 pub(crate) fn decode<O: DeserializeOwned>(v: Value) -> Result<O, ApiError> {
-    serde_json::from_value(v).map_err(|e| ApiError::internal("owner decode", e))
+    serde_json::from_value(camel_keys(v)).map_err(|e| ApiError::internal("owner decode", e))
 }
 
 /// Inserts a draft at the end of the order.
@@ -572,7 +622,7 @@ macro_rules! crud {
                     (status = 400, description = "Invalid input", body = Problem, content_type = "application/problem+json"),
                     (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
                     (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
-                    (status = 422, description = "Field problems (e.g. slug taken)", body = Problem, content_type = "application/problem+json"),
+                    (status = 422, description = "Field problems (`invalid-input`, e.g. slug taken)", body = Problem, content_type = "application/problem+json"),
                     (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
                 ))]
             pub async fn create(
@@ -617,7 +667,7 @@ macro_rules! crud {
                     (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
                     (status = 404, description = "No such item", body = Problem, content_type = "application/problem+json"),
                     (status = 409, description = "Changed elsewhere (`currentVersion`) or a removed child is in use", body = Problem, content_type = "application/problem+json"),
-                    (status = 422, description = "Field problems (e.g. slug taken)", body = Problem, content_type = "application/problem+json"),
+                    (status = 422, description = "Field problems (`invalid-input`, e.g. slug taken)", body = Problem, content_type = "application/problem+json"),
                     (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
                 ))]
             pub async fn put(
@@ -686,6 +736,17 @@ pub(crate) use crud;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keys_convert_both_ways() {
+        assert_eq!(snake("bioLongEn"), "bio_long_en");
+        assert_eq!(snake("slug"), "slug");
+        let v = camel_keys(serde_json::json!({"start_month": "2024-01",
+            "links": [{"label_en": "x"}], "case_study": {"results": [{"evidence_url": "u"}]}}));
+        assert_eq!(v["startMonth"], "2024-01");
+        assert_eq!(v["links"][0]["labelEn"], "x");
+        assert_eq!(v["caseStudy"]["results"][0]["evidenceUrl"], "u");
+    }
 
     #[test]
     fn months_parse_strictly_and_store_as_dates() {

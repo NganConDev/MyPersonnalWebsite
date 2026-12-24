@@ -102,10 +102,9 @@ async fn save<I: Editable, O: DeserializeOwned>(
 // --- Profile ---------------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ProfileInput {
     /// `0` for the first save.
-    #[serde(skip_serializing)]
     pub version: i32,
     pub name_en: Option<String>,
     pub name_vi: Option<String>,
@@ -166,7 +165,7 @@ impl Editable for ProfileInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Profile {
     pub name_en: Option<String>,
     pub name_vi: Option<String>,
@@ -249,10 +248,9 @@ async fn put_profile(
 // --- Contact ---------------------------------------------------------------------------------
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ContactInput {
     /// `0` for the first save.
-    #[serde(skip_serializing)]
     pub version: i32,
     /// An email address, at most 254 characters.
     pub address: Option<String>,
@@ -272,7 +270,7 @@ impl Editable for ContactInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Contact {
     pub address: Option<String>,
     pub response_time_en: Option<String>,

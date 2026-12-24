@@ -38,7 +38,7 @@ pub struct ResumeInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct Resume {
     #[schema(value_type = String)]
     pub id: Uuid,

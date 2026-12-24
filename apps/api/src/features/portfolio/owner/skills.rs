@@ -19,7 +19,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SkillInput {
     /// Absent for a new skill.
     #[schema(value_type = Option<String>)]
@@ -29,16 +29,15 @@ pub struct SkillInput {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(deserialize = "camelCase"), deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SkillGroupInput {
-    #[serde(skip_serializing)]
     pub version: i32,
     pub area_en: Option<String>,
     pub area_vi: Option<String>,
     #[serde(default)]
     pub omitted_locales: Vec<String>,
     /// The whole list, in order; skills left out are removed.
-    #[serde(default, skip_serializing)]
+    #[serde(default)]
     pub skills: Vec<SkillInput>,
 }
 
@@ -128,7 +127,7 @@ pub struct Skill {
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all(serialize = "camelCase"))]
+#[serde(rename_all = "camelCase")]
 pub struct SkillGroup {
     #[schema(value_type = String)]
     pub id: Uuid,

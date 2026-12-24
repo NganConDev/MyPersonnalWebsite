@@ -133,10 +133,17 @@ One single run of `/vi/projects` scored Performance 88 (its pass median was 99).
 
 ### SC-007 re-measure protocol (fixed before the run)
 
-This protocol was committed before any re-measure run. The re-measure runs on the 7aabcbd
-deploy and its result is final, whichever way it goes.
+This protocol was committed before any re-measure run, and its result is final, whichever way
+it goes.
 
-1. **Stacks.** 005 is `personal004t` at api and web 7aabcbd, on `http://localhost:8082`. The
+**Amendment, before any run:** the stack changed from 7aabcbd to 448c1a8. SC-007 must measure
+the code that ships, and 448c1a8 is the web that ships: it adds frontend-005c's parallel fetch
+(the project listing and the project read start together; the metadata and layout reads run in
+parallel). Nothing else in the protocol changed.
+
+1. **Stacks.** 005 is `personal004t` at `platform-api:448c1a8` and `platform-web:448c1a8`, on
+   `http://localhost:8082`. The api image is the same as 7aabcbd: nothing under `apps/api` or
+   `packages` changed between the two. The
    base is the `platform` stack at 1643a53, on `http://localhost:8080`, read-only (page GETs
    only).
 2. **Content.** Before the warm-up, the 005 content is reset and reseeded with the fixture set,

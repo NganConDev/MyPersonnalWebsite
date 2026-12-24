@@ -276,3 +276,72 @@ No public path changed since 448c1a8, so this result also stands for 94d32e0.
 | Host | macOS 13.7.5, Intel i5-1038NG7, Docker 24.0.6 (VM: 6 CPUs, 3.8 GiB) |
 | Tools | Lighthouse 13.9.1, Chrome 159, Node 24.24.0 |
 | Content | fixture reseed: 10 projects, 4 media, 2 experience entries |
+
+## T041 — Accessibility (axe, WCAG 2.2 AA) on the content pages
+
+**Result: pass.** 8 passed (8.9 min).
+
+- **Stack:** `personal004t` with api and web 33df4bd (api 4d4f2e87ece4, web 4f087bd86e1c), on
+  `http://localhost:8082`. The fixtures were reseeded first: 10 projects and 4 assets, shown on the
+  public site after 115 ms.
+- **Run:** host Chrome, ending 2026-12-24 14:03Z.
+- **Coverage:** every workspace page and state in EN and VI, Light and Dark, at 320, 768 and
+  1,280 px. That is the 004 pages plus the 005 content pages and states.
+- **Picker tiles:** a new test per language pins the exact accessible names in the library picker
+  (links) and in the editor's picker dialog (buttons) (13ff306).
+  - An image without alt text: `Use <file> No alt text` / `Dùng <file> Chưa có văn bản thay thế`.
+  - An image with alt text: `Use <file>` / `Dùng <file>`.
+
+```sh
+cd e2e && E2E_OWNER_RESET=1 E2E_SEED_FIXTURES=1 E2E_BASE_URL=http://localhost:8082 \
+  COMPOSE_PROJECT_NAME=personal004t PW_CHANNEL=chrome pnpm exec playwright test workspace-a11y.spec.ts
+```
+
+**Product defects found by T041 and fixed before this run:**
+
+- Filter links below the 24 px target size.
+- An image-row overflow at 320 px in VI.
+- Picker tiles whose `aria-label` left out the visible "No alt text" (WCAG 2.5.3).
+
+**Method note: viewport-cut targets (f01a14e, accepted).** Before axe runs, the sweep scrolls to
+the bottom of the page (the 004 approach for the sticky phone bar). On the taller VI media detail
+page this leaves the Save button ("Lưu thay đổi") across the top edge of the viewport, at
+y = −16.8. axe reads the cut-off part as covered: `partiallyObscured`, 146.5 × 16.8. The button
+itself is 146.5 × 44. In EN it sits at y = 3.3 and passes.
+
+T041's check now handles one case differently:
+
+- **What changes:** a target-size node that the viewport edge cuts off is scrolled fully into
+  view and measured again. It counts if it still fails there.
+- **What stays the same:** every other rule and every target fully in view, exactly as before.
+- **Shared code:** `support.ts` is unchanged.
+
+The run lists every node the exception cleared (10800c3). There were exactly two, both this
+button:
+
+| Selector | Page | Language | Width | Before (axe) | In view |
+| --- | --- | --- | ---: | --- | --- |
+| `button[value="save"]` | `/workspace/media/{id}` (delete confirm open) | vi | 320 (light) | partiallyObscured 146.5 × 16.8 | 146.5 × 44.0 |
+| `button[value="save"]` | `/workspace/media/{id}` (delete confirm open) | vi | 320 (dark) | partiallyObscured 146.5 × 16.8 | 146.5 × 44.0 |
+
+**Environmental retry.** The previous full run (10800c3) ended with 4 passed, 1 failed and
+3 did not run.
+
+- **What failed:** VI enrollment. The recovery codes were not visible within 5 s of the code
+  being submitted.
+- **Why:** `POST /auth/totp/enrollment/verify` took **5,432 ms** at 13:53:44Z, against 361–796 ms
+  for every other enrollment verify that day. The cause of the host slowdown was not identified.
+- **What was done:** the timeout was not raised, and the run was repeated once in full (above).
+
+## T025 — Media workflow on the final build
+
+**Result: pass.** On 33df4bd, 10 passed (5.2 min).
+
+- **What it covers:** upload, refusal, metadata stripping, alt text, public serving, PDF download
+  and view, replace, the picker and delete.
+- **Under T046 N2:** a file is served only while a published, public item uses it (85ac317).
+  - **Image test:** checks that a published but unused photo has `publicUrl: null`, then shows
+    the photo on a live project.
+  - **PDF test:** puts the PDF on the published English résumé. Its view carries the résumé's
+    name (`inline; filename=…; filename*=…`, as in 003 and T039; e6dba75).
+- **Under N6:** no T025 URL uses a non-canonical résumé name. The URLs come from `publicUrl`.

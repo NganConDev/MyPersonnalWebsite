@@ -145,10 +145,13 @@ compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
 RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
-artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential (run after make up)
+artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential, and the api media dir is nonroot-owned (run after make up)
 	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-api:$(GIT_SHA)); \
-	  docker export $$cid | tar -x -C $$dir; docker rm $$cid >/dev/null; \
-	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir
+	  docker export $$cid > $$dir.tar; docker rm $$cid >/dev/null; \
+	  tar -tvf $$dir.tar var/lib/platform/media/ | grep -Eq '^d.* (65532|nonroot)/(65532|nonroot) ' \
+	    || { echo "artifact-check: /var/lib/platform/media must exist and be owned by the nonroot runtime user (65532)"; rm -rf $$dir $$dir.tar; exit 1; }; \
+	  tar -x -C $$dir -f $$dir.tar; \
+	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir $$dir.tar
 	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-web:$(GIT_SHA)); \
 	  docker cp $$cid:/app - | tar -x -C $$dir; docker rm $$cid >/dev/null; \
 	  node scripts/release-scan.mjs $$dir/app --no-fixtures --secrets-from .env; rm -rf $$dir

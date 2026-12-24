@@ -9,9 +9,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     GIT_SHA="$GIT_SHA" cargo build --release --locked \
     && cp target/release/api /api
+# The distroless final stage has no shell: stage the media mount point here (005: a new named
+# volume copies this directory's owner, so the nonroot API can create tmp/ and objects/).
+RUN mkdir -p /out/media
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 COPY --from=build /api /usr/local/bin/api
+COPY --from=build --chown=nonroot:nonroot /out/media /var/lib/platform/media
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/api"]

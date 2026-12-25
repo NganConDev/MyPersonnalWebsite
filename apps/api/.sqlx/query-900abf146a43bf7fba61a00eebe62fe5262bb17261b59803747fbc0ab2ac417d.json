@@ -18,7 +18,8 @@
                 "authenticator_replaced",
                 "recovery_used",
                 "operator_reset",
-                "rotated"
+                "rotated",
+                "authenticator_enrolled"
               ]
             }
           }

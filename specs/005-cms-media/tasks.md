@@ -189,9 +189,11 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 - [x] G001 Owner review of the delegated decisions (spec Clarifications, design C1–C14). Approved
   2026-12-25, with C3 corrected; see [acceptance.md](acceptance.md) § G001.
-- [ ] G002 Run the real import on the owner's stack (`personal002`) — touches owner data.
+- G002 Dropped by the owner on 2026-12-25: there is no real content to import. The owner enters
+  content in the workspace; see [acceptance.md](acceptance.md) § G002 and G004.
 - [ ] G003 Manual keyboard + screen-reader pass of editor, publish panel, media picker, upload.
-- [ ] G004 004's open gates (G001–G005) still block the merge to `main`.
+- [ ] G004 005 contains 004's security fixes. Reworded by the owner on 2026-12-25; 004's own open
+  gates stay in 004's `tasks.md`.
 
 ## Dependencies and parallelism
 

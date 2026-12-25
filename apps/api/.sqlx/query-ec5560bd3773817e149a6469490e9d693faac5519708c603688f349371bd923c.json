@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT max(t) AS \"t\" FROM (\n             SELECT updated_at AS t FROM public_profile\n             UNION ALL SELECT updated_at FROM public_experiences\n             UNION ALL SELECT updated_at FROM public_education\n             UNION ALL SELECT updated_at FROM public_skill_groups\n             UNION ALL SELECT updated_at FROM public_social_profiles\n             UNION ALL SELECT updated_at FROM public_projects) u",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ec5560bd3773817e149a6469490e9d693faac5519708c603688f349371bd923c"
+}

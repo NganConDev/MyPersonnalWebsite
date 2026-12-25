@@ -42,6 +42,10 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/health/live"), public),
         (("get", "/health/ready"), public),
         (("get", "/auth/csrf"), public),
+        // Feature 005 public reads (cms-api.md): anonymous, unchanged by any credential.
+        (("get", "/public/portfolio"), public),
+        (("get", "/public/projects/{slug}"), public),
+        (("get", "/public/sitemap"), public),
         (("post", "/auth/sign-in"), public),
         (("get", "/auth/challenge"), &[Challenge][..]),
         (("post", "/auth/second-factor"), &[Challenge][..]),
@@ -71,6 +75,65 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("get", "/owner/account"), full),
         (("put", "/owner/account/password"), &[Recent][..]),
         (("post", "/owner/account/recovery-codes"), &[Recent][..]),
+        // Feature 005 owner media (cms-api.md § Owner): a full session. Allowed means "not
+        // refused": an empty form answers 400 and an unknown id 404, never a denial.
+        (("get", "/owner/media"), full),
+        (("post", "/owner/media"), full),
+        (("get", "/owner/media/{id}"), full),
+        (("put", "/owner/media/{id}"), full),
+        (("delete", "/owner/media/{id}"), full),
+        (("post", "/owner/media/{id}/replace"), full),
+        (("get", "/owner/media/{id}/raw/{variant}"), full),
+        // Feature 005 owner portfolio: a full session (unknown ids and types answer 404).
+        (("delete", "/owner/education/{id}"), full),
+        (("delete", "/owner/experiences/{id}"), full),
+        (("delete", "/owner/projects/{id}"), full),
+        (("delete", "/owner/skill-groups/{id}"), full),
+        (("delete", "/owner/social-profiles/{id}"), full),
+        (("get", "/owner/contact"), full),
+        (("get", "/owner/education"), full),
+        (("get", "/owner/education/{id}"), full),
+        (("get", "/owner/experiences"), full),
+        (("get", "/owner/experiences/{id}"), full),
+        (("get", "/owner/portfolio"), full),
+        (("get", "/owner/profile"), full),
+        (("get", "/owner/projects"), full),
+        (("get", "/owner/projects/{id}"), full),
+        (("get", "/owner/projects/{id}/preview"), full),
+        (("get", "/owner/profile/preview"), full),
+        (("get", "/owner/resumes"), full),
+        (("get", "/owner/skill-groups"), full),
+        (("get", "/owner/skill-groups/{id}"), full),
+        (("get", "/owner/social-profiles"), full),
+        (("get", "/owner/social-profiles/{id}"), full),
+        (("post", "/owner/education"), full),
+        (("post", "/owner/experiences"), full),
+        (("post", "/owner/projects"), full),
+        (("post", "/owner/skill-groups"), full),
+        (("post", "/owner/social-profiles"), full),
+        (("post", "/owner/{type}/publish"), full),
+        (("post", "/owner/{type}/unpublish"), full),
+        (("post", "/owner/{type}/{id}/archive"), full),
+        (("post", "/owner/{type}/{id}/cancel-schedule"), full),
+        (("post", "/owner/{type}/{id}/publish"), full),
+        (("post", "/owner/{type}/{id}/restore"), full),
+        (("post", "/owner/{type}/{id}/schedule"), full),
+        (("post", "/owner/{type}/{id}/unpublish"), full),
+        (("put", "/owner/contact"), full),
+        (("put", "/owner/education/{id}"), full),
+        (("put", "/owner/experiences/{id}"), full),
+        (("put", "/owner/profile"), full),
+        (("put", "/owner/projects/{id}"), full),
+        (("put", "/owner/resumes/{locale}"), full),
+        (("put", "/owner/skill-groups/{id}"), full),
+        (("put", "/owner/social-profiles/{id}"), full),
+        (("put", "/owner/social-profiles/order"), full),
+        (("put", "/owner/experiences/order"), full),
+        (("put", "/owner/education/order"), full),
+        (("put", "/owner/skill-groups/order"), full),
+        (("put", "/owner/projects/order"), full),
+        (("put", "/owner/{type}/visibility"), full),
+        (("put", "/owner/{type}/{id}/visibility"), full),
     ])
 }
 
@@ -90,7 +153,11 @@ async fn holder(
     owner: uuid::Uuid,
     n: usize,
 ) -> (Browser, Option<String>) {
-    let mut b = Browser::new(pool.clone(), &format!("192.0.2.{}:4000", 10 + n));
+    // One peer per request (198.18.0.0/15, benchmarking range), so no source throttle interferes.
+    let mut b = Browser::new(
+        pool.clone(),
+        &format!("198.18.{}.{}:4000", n / 250, n % 250 + 1),
+    );
     let csrf = match cred {
         Cred::None => None,
         Cred::Challenge => {
@@ -179,7 +246,19 @@ async fn every_route_is_allowed_only_at_its_contract_level(admin: PgPool) {
             .fetch_one(&admin)
             .await
             .unwrap();
-            let target = path.replace("{id}", &uuid::Uuid::new_v4().to_string());
+            let target = path
+                .replace("{id}", &uuid::Uuid::new_v4().to_string())
+                .replace("{variant}", "original")
+                // Singleton routes (`/owner/{type}/publish`) take profile; item routes projects.
+                .replace(
+                    "{type}",
+                    if path.matches('/').count() == 3 {
+                        "profile"
+                    } else {
+                        "projects"
+                    },
+                )
+                .replace("{locale}", "en");
             let r = b
                 .request(
                     &method.to_uppercase(),

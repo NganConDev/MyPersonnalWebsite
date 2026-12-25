@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT kind::text AS \"kind!\", decorative, alt_en, alt_vi, caption_en, caption_vi,\n                  omitted_locales\n           FROM media_assets WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "decorative",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "decorative"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "alt_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "alt_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "caption_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "caption_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "9a652783744f74d19c4eb4fdb5b63dd25b40bf19028184beff8a5b50973c85dc"
+}

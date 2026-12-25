@@ -1,3 +1,5 @@
+import type { components } from '@platform/api-client';
+
 /** Plain-language names for data-model.md `security_events.event_type` (US7, §5.5). */
 export const EVENT_TYPES = [
   'sign_in_succeeded',
@@ -27,8 +29,70 @@ export const EVENT_TYPES = [
   'hash_capacity_exceeded',
   'throttle_cleared',
   'retention_purge',
+  // Feature 005: content and media activity (the "Content" filter).
+  'content_published',
+  'content_unpublished',
+  'content_scheduled',
+  'content_archived',
+  'content_restored',
+  'content_deleted',
+  'content_schedule_failed',
+  'content_visibility_changed',
+  'media_uploaded',
+  'media_replaced',
+  'media_deleted',
+  'media_upload_refused',
+  'content_imported',
 ] as const;
-export type EventType = (typeof EVENT_TYPES)[number];
+export type EventType = components['schemas']['EventType'];
+// The list above must be exactly the generated enum: a type error here means they drifted.
+type Missing = Exclude<EventType, (typeof EVENT_TYPES)[number]>;
+type Extra = Exclude<(typeof EVENT_TYPES)[number], EventType>;
+const _inSync: [Missing, Extra] extends [never, never] ? true : never = true;
+void _inSync;
+
+/** `publishing::registry::ContentKind::as_str()`; what an audit row can be about. */
+export const CONTENT_KINDS = [
+  'profile',
+  'contact_channel',
+  'social_profile',
+  'experience',
+  'education',
+  'skill_group',
+  'project',
+  'resume',
+  'media',
+] as const;
+export type ContentKindName = components['schemas']['ContentKind'];
+const _kindsInSync: Exclude<ContentKindName, (typeof CONTENT_KINDS)[number]> extends never
+  ? true
+  : never = true;
+void _kindsInSync;
+
+export const kindNames: Record<'en' | 'vi', Record<ContentKindName, string>> = {
+  en: {
+    profile: 'profile',
+    contact_channel: 'contact',
+    social_profile: 'social profile',
+    experience: 'experience',
+    education: 'education',
+    skill_group: 'skill group',
+    project: 'project',
+    resume: 'résumé',
+    media: 'image or file',
+  },
+  vi: {
+    profile: 'hồ sơ',
+    contact_channel: 'liên hệ',
+    social_profile: 'hồ sơ mạng xã hội',
+    experience: 'kinh nghiệm',
+    education: 'học vấn',
+    skill_group: 'nhóm kỹ năng',
+    project: 'dự án',
+    resume: 'sơ yếu lý lịch',
+    media: 'hình hoặc tệp',
+  },
+};
 
 export const eventNames: Record<'en' | 'vi', Record<EventType, string>> = {
   en: {
@@ -59,6 +123,19 @@ export const eventNames: Record<'en' | 'vi', Record<EventType, string>> = {
     hash_capacity_exceeded: 'Sign-in busy',
     throttle_cleared: 'Attempt limits cleared',
     retention_purge: 'Old events removed',
+    content_published: 'Published',
+    content_unpublished: 'Unpublished',
+    content_scheduled: 'Scheduled to publish',
+    content_archived: 'Archived',
+    content_restored: 'Restored to draft',
+    content_deleted: 'Deleted',
+    content_schedule_failed: 'Scheduled publish failed',
+    content_visibility_changed: 'Visibility changed',
+    media_uploaded: 'Image or file uploaded',
+    media_replaced: 'Image or file replaced',
+    media_deleted: 'Image or file deleted',
+    media_upload_refused: 'Upload refused',
+    content_imported: 'Content imported',
   },
   vi: {
     sign_in_succeeded: 'Đã đăng nhập',
@@ -88,5 +165,18 @@ export const eventNames: Record<'en' | 'vi', Record<EventType, string>> = {
     hash_capacity_exceeded: 'Đăng nhập đang bận',
     throttle_cleared: 'Đã xóa giới hạn số lần thử',
     retention_purge: 'Đã xóa sự kiện cũ',
+    content_published: 'Đã xuất bản',
+    content_unpublished: 'Đã gỡ xuất bản',
+    content_scheduled: 'Đã lên lịch xuất bản',
+    content_archived: 'Đã lưu trữ',
+    content_restored: 'Đã khôi phục về bản nháp',
+    content_deleted: 'Đã xóa',
+    content_schedule_failed: 'Xuất bản theo lịch không thành công',
+    content_visibility_changed: 'Đã đổi chế độ hiển thị',
+    media_uploaded: 'Đã tải lên hình hoặc tệp',
+    media_replaced: 'Đã thay hình hoặc tệp',
+    media_deleted: 'Đã xóa hình hoặc tệp',
+    media_upload_refused: 'Tệp tải lên bị từ chối',
+    content_imported: 'Đã nhập nội dung',
   },
 };

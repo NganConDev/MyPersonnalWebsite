@@ -261,6 +261,335 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/contact': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getContact'];
+    put: operations['updateContact'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/education': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listEducation'];
+    put?: never;
+    post: operations['createEducation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/education/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['orderEducation'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/education/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getEducation'];
+    put: operations['updateEducation'];
+    post?: never;
+    delete: operations['deleteEducation'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/experiences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listExperiences'];
+    put?: never;
+    post: operations['createExperience'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/experiences/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['orderExperiences'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/experiences/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getExperience'];
+    put: operations['updateExperience'];
+    post?: never;
+    delete: operations['deleteExperience'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The media library, newest first, 50 per page (R15). `q` matches the name and alt text. */
+    get: operations['listOwnerMedia'];
+    put?: never;
+    /** Uploads an image or PDF (R7, R12). It starts as a private draft. */
+    post: operations['uploadMedia'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One asset with `usedBy`. */
+    get: operations['getOwnerMedia'];
+    /** Saves alt text, captions, rights and omitted locale (R4: `version` must match). */
+    put: operations['updateOwnerMedia'];
+    post?: never;
+    /** Deletes an unused draft or archived asset; its files go to trash for 48 h (FR-013). */
+    delete: operations['deleteOwnerMedia'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}/raw/{variant}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner-only bytes for previews: `original` or a variant width. Any asset state. */
+    get: operations['getOwnerMediaRaw'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/media/{id}/replace': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Replaces the file, keeping the id and every usage; the hash and public URLs change. */
+    post: operations['replaceMedia'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/portfolio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getPortfolioOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getProfile'];
+    put: operations['updateProfile'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/profile/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The home page as it will look once published: the profile and every item, in any state. */
+    get: operations['previewOwnerProfile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/projects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listProjects'];
+    put?: never;
+    post: operations['createProject'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/projects/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['orderProjects'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/projects/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getProject'];
+    put: operations['updateProject'];
+    post?: never;
+    delete: operations['deleteProject'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/projects/{id}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project as its public page would show it, in any state (owner only). */
+    get: operations['previewOwnerProject'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/resumes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listResumes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/resumes/{locale}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['updateResume'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/owner/security-events': {
     parameters: {
       query?: never;
@@ -332,6 +661,323 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/owner/skill-groups': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listSkillGroups'];
+    put?: never;
+    post: operations['createSkillGroup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/skill-groups/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['orderSkillGroups'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/skill-groups/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getSkillGroup'];
+    put: operations['updateSkillGroup'];
+    post?: never;
+    delete: operations['deleteSkillGroup'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/social-profiles': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listSocialProfiles'];
+    put?: never;
+    post: operations['createSocialProfile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/social-profiles/order': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['orderSocialProfiles'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/social-profiles/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getSocialProfile'];
+    put: operations['updateSocialProfile'];
+    post?: never;
+    delete: operations['deleteSocialProfile'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/publish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publishes the profile or contact. */
+    post: operations['publishSingleton'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/unpublish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Unpublishes the profile or contact. */
+    post: operations['unpublishSingleton'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/visibility': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Changes who can see the profile or contact. */
+    put: operations['setSingletonVisibility'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archives (a project also loses its featured number). */
+    post: operations['archiveItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/cancel-schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Cancels a schedule; back to draft. */
+    post: operations['cancelSchedule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/publish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publishes now (FR-006 validation first). */
+    post: operations['publishItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/restore': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restores an archived item to draft. */
+    post: operations['restoreItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publishes at `at` (validated now and again at that time). */
+    post: operations['scheduleItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/unpublish': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Back to draft; visibility kept. */
+    post: operations['unpublishItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/owner/{type}/{id}/visibility': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Changes who can see an item; only `published` and `public` items are shown (FR-007). */
+    put: operations['setItemVisibility'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/portfolio': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public portfolio in one locale. */
+    get: operations['getPublicPortfolio'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/projects/{slug}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One public project with its case study, or `308` from an old slug. */
+    get: operations['getPublicProject'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/sitemap': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public pages and projects for `sitemap.xml`. */
+    get: operations['getPublicSitemap'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -346,13 +992,133 @@ export interface components {
       totp: components['schemas']['TotpStatus'];
       username: string;
     };
+    Architecture: {
+      /** @description Image asset ids. */
+      diagrams?: string[];
+      text?: components['schemas']['Loc'][];
+    };
+    AttentionItem: components['schemas']['ItemRef'] & {
+      /** @description The stored problems (`field`, `locale?`, `code`, `message`). */
+      problems: Record<string, never>[];
+    };
+    CaseResult: {
+      /**
+       * @description Private evidence note (003 `evidence`): owner-only, never in a public view, the public
+       *     API or a preview.
+       */
+      evidenceNote?: string | null;
+      /** @description Public evidence link, `https://…`. Publishing needs this or `evidenceNote`. */
+      evidenceUrl?: string | null;
+      text: components['schemas']['Loc'];
+    };
+    /** @description data-model.md `case_study` (R5): read and written whole, at most 64 KB stored. */
+    CaseStudy: {
+      architecture?: components['schemas']['Architecture'] | null;
+      challenges?: components['schemas']['Challenge'][];
+      context?: components['schemas']['Loc'][];
+      overview?: components['schemas']['Overview'] | null;
+      results?: components['schemas']['CaseResult'][];
+      /** @description Image asset ids. */
+      screenshots?: string[];
+    };
+    Challenge: {
+      challenge: components['schemas']['Loc'];
+      solution: components['schemas']['Loc'];
+    };
     /** @description The pending code step, so the sign-in page can render its form after a redirect. */
     ChallengeView: {
       /** @description The challenge's CSRF token for the code form (R7). Secret-bearing: `no-store` body only. */
       csrfToken: string;
     };
+    Contact: components['schemas']['Meta'] & {
+      address?: string | null;
+      omittedLocales?: string[];
+      responseTimeEn?: string | null;
+      responseTimeVi?: string | null;
+    };
+    ContactInput: {
+      /** @description An email address, at most 254 characters. */
+      address?: string | null;
+      omittedLocales?: string[];
+      responseTimeEn?: string | null;
+      responseTimeVi?: string | null;
+      /**
+       * Format: int32
+       * @description `0` for the first save.
+       */
+      version: number;
+    };
+    /**
+     * @description Every kind of publishable content. Serialized into audit `details.kind` and `media_usages`.
+     * @enum {string}
+     */
+    ContentKind:
+      | 'profile'
+      | 'contact_channel'
+      | 'social_profile'
+      | 'experience'
+      | 'education'
+      | 'skill_group'
+      | 'project'
+      | 'resume'
+      | 'media';
     /** @enum {string} */
     DatabaseCheck: 'ok' | 'unavailable';
+    /** @description data-model.md `security_events.details`: every field is a number or a closed enum. */
+    Details: {
+      /** Format: int64 */
+      count?: number | null;
+      csrf?: string | null;
+      id?: string | null;
+      kind?: components['schemas']['ContentKind'] | null;
+      /** Format: int64 */
+      recoveryCodesRemaining?: number | null;
+      /** Format: int64 */
+      retryAfterSecs?: number | null;
+      scope?: components['schemas']['ThrottleScope'] | null;
+      step?: components['schemas']['Step'] | null;
+      trigger?: components['schemas']['Trigger'] | null;
+    };
+    Education: components['schemas']['Meta'] & {
+      endMonth?: string | null;
+      fieldEn?: string | null;
+      fieldVi?: string | null;
+      id: string;
+      institutionEn?: string | null;
+      institutionVi?: string | null;
+      notesEn?: string | null;
+      notesVi?: string | null;
+      omittedLocales: string[];
+      /** Format: int32 */
+      position: number;
+      qualificationEn?: string | null;
+      qualificationVi?: string | null;
+      startMonth: string;
+    };
+    EducationInput: {
+      endMonth?: components['schemas']['Month'] | null;
+      fieldEn?: string | null;
+      fieldVi?: string | null;
+      institutionEn?: string | null;
+      institutionVi?: string | null;
+      notesEn?: string | null;
+      notesVi?: string | null;
+      omittedLocales?: string[];
+      qualificationEn?: string | null;
+      qualificationVi?: string | null;
+      startMonth: components['schemas']['Month'];
+      /** Format: int32 */
+      version: number;
+    };
+    /**
+     * @description The content an event is about. `title` is looked up when the page is read (never stored, so
+     *     renames show and no text is kept in the log), at most 300 characters; absent when the item is
+     *     gone (the page shows "Deleted <kind>").
+     */
+    EventSubject: {
+      kind: components['schemas']['ContentKind'];
+      title?: string | null;
+    };
     /**
      * @description data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
      * @enum {string}
@@ -384,7 +1150,81 @@ export interface components {
       | 'totp_decrypt_failed'
       | 'hash_capacity_exceeded'
       | 'throttle_cleared'
-      | 'retention_purge';
+      | 'retention_purge'
+      | 'content_published'
+      | 'content_unpublished'
+      | 'content_scheduled'
+      | 'content_archived'
+      | 'content_restored'
+      | 'content_deleted'
+      | 'content_schedule_failed'
+      | 'content_visibility_changed'
+      | 'media_uploaded'
+      | 'media_replaced'
+      | 'media_deleted'
+      | 'media_upload_refused'
+      | 'content_imported';
+    Experience: components['schemas']['Meta'] & {
+      contributionsEn: string[];
+      contributionsVi: string[];
+      endMonth?: string | null;
+      id: string;
+      kind: components['schemas']['ExperienceKind'];
+      locationEn?: string | null;
+      locationVi?: string | null;
+      omittedLocales: string[];
+      organizationEn?: string | null;
+      organizationVi?: string | null;
+      /** Format: int32 */
+      position: number;
+      projectIds: string[];
+      remote: boolean;
+      skillIds: string[];
+      /** @description `YYYY-MM`. */
+      startMonth: string;
+      titleEn?: string | null;
+      titleVi?: string | null;
+    };
+    ExperienceInput: {
+      /** @description One to five per locale to publish; each at most 400 characters. */
+      contributionsEn?: string[];
+      contributionsVi?: string[];
+      endMonth?: components['schemas']['Month'] | null;
+      kind: components['schemas']['ExperienceKind'];
+      locationEn?: string | null;
+      locationVi?: string | null;
+      omittedLocales?: string[];
+      organizationEn?: string | null;
+      organizationVi?: string | null;
+      /** @description Related projects. */
+      projectIds?: string[];
+      remote?: boolean;
+      /** @description Skills used (ids from skill groups). */
+      skillIds?: string[];
+      startMonth: components['schemas']['Month'];
+      titleEn?: string | null;
+      titleVi?: string | null;
+      /** Format: int32 */
+      version: number;
+    };
+    /** @enum {string} */
+    ExperienceKind: 'full-time' | 'part-time' | 'contract' | 'freelance' | 'internship';
+    /**
+     * @description One publish-validation problem, shared by the `publish-invalid` response and the stored
+     *     `attention` list (005 data model).
+     */
+    FieldProblem: {
+      /** @description Stable kebab-case code, e.g. `missing-locale`. */
+      code: string;
+      field: string;
+      locale?: string | null;
+      message: string;
+    };
+    ItemRef: {
+      id: string;
+      title: string;
+      type: string;
+    };
     /**
      * @description DM `sessions.level`.
      * @enum {string}
@@ -397,16 +1237,132 @@ export interface components {
     };
     /** @enum {string} */
     LivenessStatus: 'alive';
+    /** @description A localized text of the case study. */
+    Loc: {
+      en?: string | null;
+      vi?: string | null;
+    };
+    /** @enum {string} */
+    Locale: 'en' | 'vi';
+    /** @enum {string} */
+    MediaKind: 'image' | 'document';
+    /** @description `PUT /owner/media/{id}`: the descriptive metadata. */
+    MediaMetadata: {
+      altEn?: string | null;
+      altVi?: string | null;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      decorative?: boolean;
+      omittedLocales?: string[];
+      rights: string;
+      /** Format: int32 */
+      version: number;
+    };
+    /**
+     * @description Why an upload was refused (`media-refused` problem `reason`).
+     * @enum {string}
+     */
+    MediaRefusal: 'type' | 'size' | 'dimensions' | 'pdf-unsafe' | 'corrupt';
+    MediaVariant: {
+      url: string;
+      /** Format: int32 */
+      width: number;
+    };
+    /** @description The publishable columns every owner item carries (data model § Publishable columns). */
+    Meta: {
+      /** @description Problems left by a failed schedule or the import (FR-031). */
+      attention: Record<string, never>[];
+      /** Format: date-time */
+      createdAt?: string | null;
+      /** Format: date-time */
+      publishedAt?: string | null;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+      state: components['schemas']['State'];
+      /** Format: date-time */
+      updatedAt?: string | null;
+      /**
+       * Format: int32
+       * @description Send back on the next save (R4). `0` for a singleton not created yet.
+       */
+      version: number;
+      visibility: components['schemas']['Visibility'];
+    };
     /**
      * @description Schema compatibility reported by readiness (research R17).
      * @enum {string}
      */
     MigrationState: 'pending' | 'ok' | 'failed' | 'incompatible';
+    /** @example 2024-03 */
+    Month: string;
+    OrderInput: {
+      /** @description Every id of the type, in the new order. */
+      ids: string[];
+    };
     /**
      * @description data-model.md `security_events.outcome`.
      * @enum {string}
      */
     Outcome: 'success' | 'failure' | 'info';
+    Overview: {
+      team?: components['schemas']['Loc'] | null;
+    };
+    /** @description A media asset as the owner sees it. */
+    OwnerMedia: {
+      altEn?: string | null;
+      altVi?: string | null;
+      /** @description Problems left by a failed schedule or the import (FR-031); empty otherwise. */
+      attention: Record<string, never>[];
+      /** Format: int64 */
+      bytes: number;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      contentType: string;
+      /** Format: date-time */
+      createdAt: string;
+      decorative: boolean;
+      /** Format: int32 */
+      height?: number | null;
+      id: string;
+      kind: components['schemas']['MediaKind'];
+      omittedLocales: string[];
+      /** @description The sanitized upload name (owner only; never public). */
+      originalName: string;
+      /**
+       * @description The public address; null when no published public item uses the file (it is then not
+       *     served, security review N2).
+       */
+      publicUrl?: string | null;
+      /** Format: date-time */
+      publishedAt?: string | null;
+      /** @description Owner-only preview of the stored master. */
+      rawUrl: string;
+      rights: string;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+      state: components['schemas']['State'];
+      /** @description Owner-only preview of the smallest variant (images). */
+      thumbnailUrl?: string | null;
+      /** Format: date-time */
+      updatedAt: string;
+      /** @description WebP widths produced for an image. */
+      variants: number[];
+      /** Format: int32 */
+      version: number;
+      visibility: components['schemas']['Visibility'];
+      /** Format: int32 */
+      width?: number | null;
+    };
+    /** @description One asset with the items that use it (FR-020). */
+    OwnerMediaDetail: components['schemas']['OwnerMedia'] & {
+      usedBy: components['schemas']['UsedBy'][];
+    };
+    /** @description One page of the media library, newest first (R15). */
+    OwnerMediaPage: {
+      items: components['schemas']['OwnerMedia'][];
+      /** @description Pass as `cursor` for the next page; absent on the last page. */
+      nextCursor?: string | null;
+    };
     PasswordChange: {
       newPassword: string;
     };
@@ -420,18 +1376,305 @@ export interface components {
       type: string;
       violations: components['schemas']['Violation'][];
     };
+    PortfolioOverview: {
+      /** @description At most 50, oldest change first. */
+      attention: components['schemas']['AttentionItem'][];
+      counts: components['schemas']['TypeCount'][];
+      nextScheduled?: components['schemas']['ScheduledItem'] | null;
+    };
     /** @description RFC 9457 Problem Details, returned as `application/problem+json` for every error. */
     Problem: {
       /** @description Stable machine-readable snake_case code. */
       code: string;
+      /** Format: int32 */
+      currentVersion?: number | null;
       detail?: string | null;
+      problems?: components['schemas']['FieldProblem'][] | null;
+      reason?: components['schemas']['MediaRefusal'] | null;
       /** @description Equals the `x-request-id` response header. */
       request_id: string;
+      /** @description `invalid-transition`: the item's current state. */
+      state?: string | null;
       /** Format: int32 */
       status: number;
       title: string;
       /** @description `about:blank`, or `about:blank#<code>` for identity errors (contracts/auth-api.md). */
       type: string;
+      usedBy?: components['schemas']['UsedBy'][] | null;
+    };
+    Profile: components['schemas']['Meta'] & {
+      availabilityEn?: string | null;
+      availabilityVi?: string | null;
+      bioLongEn?: string[];
+      bioLongVi?: string[];
+      bioShortEn?: string | null;
+      bioShortVi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      nameConfirmed?: boolean;
+      nameEn?: string | null;
+      nameVi?: string | null;
+      omittedLocales?: string[];
+      portraitId?: string | null;
+      positioningEn?: string | null;
+      positioningVi?: string | null;
+      roleEn?: string | null;
+      roleVi?: string | null;
+      shareImageId?: string | null;
+    };
+    ProfileInput: {
+      availabilityEn?: string | null;
+      availabilityVi?: string | null;
+      /** @description Up to 6 paragraphs of at most 1,200 characters. */
+      bioLongEn?: string[];
+      bioLongVi?: string[];
+      bioShortEn?: string | null;
+      bioShortVi?: string | null;
+      locationEn?: string | null;
+      locationVi?: string | null;
+      nameConfirmed?: boolean;
+      nameEn?: string | null;
+      nameVi?: string | null;
+      omittedLocales?: string[];
+      /** @description An image asset. */
+      portraitId?: string | null;
+      /** @description At most 160 characters. */
+      positioningEn?: string | null;
+      positioningVi?: string | null;
+      roleEn?: string | null;
+      roleVi?: string | null;
+      /** @description An image asset for link previews. */
+      shareImageId?: string | null;
+      /**
+       * Format: int32
+       * @description `0` for the first save.
+       */
+      version: number;
+    };
+    Project: components['schemas']['Meta'] & {
+      caseStudy?: components['schemas']['CaseStudy'] | null;
+      endMonth?: string | null;
+      /** Format: int32 */
+      featured?: number | null;
+      id: string;
+      links: components['schemas']['ProjectLink'][];
+      omittedLocales: string[];
+      /** Format: int32 */
+      position: number;
+      roleEn?: string | null;
+      roleVi?: string | null;
+      skillIds: string[];
+      slug: string;
+      startMonth: string;
+      summaryEn?: string | null;
+      summaryVi?: string | null;
+      titleEn?: string | null;
+      titleVi?: string | null;
+    };
+    ProjectInput: {
+      caseStudy?: components['schemas']['CaseStudy'] | null;
+      endMonth?: components['schemas']['Month'] | null;
+      /**
+       * Format: int32
+       * @description 1–3; taking a number another project holds swaps them.
+       */
+      featured?: number | null;
+      links?: components['schemas']['ProjectLinkInput'][];
+      omittedLocales?: string[];
+      roleEn?: string | null;
+      roleVi?: string | null;
+      skillIds?: string[];
+      /** @description Kebab-case, at most 80; changing it keeps the old address as a redirect. */
+      slug: string;
+      startMonth: components['schemas']['Month'];
+      summaryEn?: string | null;
+      summaryVi?: string | null;
+      titleEn?: string | null;
+      titleVi?: string | null;
+      /** Format: int32 */
+      version: number;
+    };
+    ProjectLink: {
+      /** Format: date */
+      checkedOn?: string | null;
+      id: string;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      url: string;
+      verified: boolean;
+    };
+    ProjectLinkInput: {
+      /** Format: date */
+      checkedOn?: string | null;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      url: string;
+      verified?: boolean;
+    };
+    /** @description Case study in one locale. Built from known keys only; media that is not public is left out. */
+    PublicCaseStudy: {
+      architecture: string[];
+      challenges: components['schemas']['PublicChallenge'][];
+      context: string[];
+      diagrams: components['schemas']['PublicMediaObject'][];
+      results: components['schemas']['PublicResult'][];
+      screenshots: components['schemas']['PublicMediaObject'][];
+      team?: string | null;
+    };
+    PublicChallenge: {
+      challenge: string;
+      solution: string;
+    };
+    PublicContact: {
+      address?: string | null;
+      responseTime?: string | null;
+    };
+    PublicEducation: {
+      endMonth?: string | null;
+      field?: string | null;
+      id: string;
+      institution?: string | null;
+      notes?: string | null;
+      qualification?: string | null;
+      startMonth: string;
+    };
+    PublicExperience: {
+      contributions: string[];
+      /** @description `YYYY-MM`; absent while ongoing. */
+      endMonth?: string | null;
+      id: string;
+      kind: string;
+      location?: string | null;
+      organization?: string | null;
+      /** @description Slugs of public projects done in this role. */
+      projects: string[];
+      remote: boolean;
+      /** @description `{id, name}`: ids are the skill group entries' ids, so equal names cannot collide. */
+      skills: components['schemas']['PublicSkill'][];
+      /** @description `YYYY-MM`. */
+      startMonth: string;
+      title?: string | null;
+    };
+    PublicLink: {
+      label?: string | null;
+      url: string;
+    };
+    /** @description A published, public image or document (contract § Media object JSON). */
+    PublicMediaObject: {
+      /** @description Empty when the image is decorative. */
+      alt?: string | null;
+      caption?: string | null;
+      /** Format: int32 */
+      height?: number | null;
+      id: string;
+      url: string;
+      variants: components['schemas']['MediaVariant'][];
+      /** Format: int32 */
+      width?: number | null;
+    };
+    PublicPortfolio: {
+      contact?: components['schemas']['PublicContact'] | null;
+      education: components['schemas']['PublicEducation'][];
+      experience: components['schemas']['PublicExperience'][];
+      /** @description Featured projects in slot order. */
+      featured: components['schemas']['PublicProjectSummary'][];
+      locale: components['schemas']['Locale'];
+      profile?: components['schemas']['PublicProfile'] | null;
+      projects: components['schemas']['PublicProjectSummary'][];
+      /** @description Every public résumé (each locale), whatever the requested locale. */
+      resumes: components['schemas']['PublicResume'][];
+      /**
+       * @description The content is fixture-imported (the site labels it "Sample content"); never true in
+       *     production.
+       */
+      sample: boolean;
+      skills: components['schemas']['PublicSkillGroup'][];
+      social: components['schemas']['PublicSocial'][];
+    };
+    PublicProfile: {
+      availability?: string | null;
+      bioLong: string[];
+      bioShort?: string | null;
+      location?: string | null;
+      name?: string | null;
+      nameConfirmed: boolean;
+      portrait?: components['schemas']['PublicMediaObject'] | null;
+      positioning?: string | null;
+      role?: string | null;
+      shareImage?: components['schemas']['PublicMediaObject'] | null;
+      updatedAt: string;
+    };
+    PublicProject: components['schemas']['PublicProjectSummary'] & {
+      caseStudy: components['schemas']['PublicCaseStudy'];
+    };
+    PublicProjectSummary: {
+      endMonth?: string | null;
+      /**
+       * Format: int32
+       * @description 1–3 when featured.
+       */
+      featured?: number | null;
+      /**
+       * @description The case study has content in this locale. Without it there is no detail page: the
+       *     project is listed, but `/public/projects/{slug}` is `404` and the sitemap leaves it out
+       *     (003 behaviour).
+       */
+      hasCaseStudy: boolean;
+      /** @description Verified public links (also on the list, so the site needs no request per project). */
+      links: components['schemas']['PublicLink'][];
+      role?: string | null;
+      skills: components['schemas']['PublicSkill'][];
+      slug: string;
+      startMonth: string;
+      summary?: string | null;
+      title?: string | null;
+      updatedAt: string;
+    };
+    PublicResult: {
+      /** @description `https` only. */
+      evidenceUrl?: string | null;
+      text: string;
+    };
+    PublicResume: {
+      /**
+       * Format: int64
+       * @description File size in bytes.
+       */
+      bytes: number;
+      filename: string;
+      locale: string;
+      /** @description `YYYY-MM-DD`. */
+      updatedOn: string;
+      /** @description Download (`Content-Disposition: attachment`). */
+      url: string;
+      /** @description The same PDF inline, for the browser's viewer (`/files/{id}/{sha8}/view/{name}`). */
+      viewUrl: string;
+    };
+    PublicSkill: {
+      id: string;
+      name: string;
+    };
+    PublicSkillGroup: {
+      area?: string | null;
+      id: string;
+      skills: components['schemas']['PublicSkill'][];
+    };
+    PublicSocial: {
+      id: string;
+      label?: string | null;
+      platform: string;
+      url: string;
+    };
+    /** @description The publication state after a change. */
+    PublishStatus: {
+      /** Format: date-time */
+      publishedAt?: string | null;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+      state: components['schemas']['State'];
+      /** Format: int32 */
+      version: number;
+      visibility: components['schemas']['Visibility'];
     };
     /**
      * @description A QR code as a row-major string of `0` (light) and `1` (dark) modules (R5); the web draws it
@@ -468,9 +1711,47 @@ export interface components {
       /** Format: int64 */
       total: number;
     };
+    /** @description `multipart/form-data` of `POST /owner/media/{id}/replace` (documentation only). */
+    ReplaceForm: {
+      /**
+       * Format: binary
+       * @description A file of the same kind (image for an image, PDF for a document).
+       */
+      file: string;
+      /**
+       * Format: int32
+       * @description The version the owner edited.
+       */
+      version: number;
+    };
+    Resume: components['schemas']['Meta'] & {
+      filename: string;
+      id: string;
+      locale: string;
+      mediaId: string;
+      /** Format: date */
+      updatedOn: string;
+    };
+    ResumeInput: {
+      /** @description Download name; normalised to a safe name ending in `.pdf`. */
+      filename: string;
+      /** @description A PDF document asset. */
+      mediaId: string;
+      /** Format: date */
+      updatedOn: string;
+      /**
+       * Format: int32
+       * @description `0` when the locale has no résumé yet.
+       */
+      version: number;
+    };
     RevokedSessions: {
       /** Format: int64 */
       revokedSessions: number;
+    };
+    ScheduledItem: components['schemas']['ItemRef'] & {
+      /** Format: date-time */
+      at: string;
     };
     /** @enum {string} */
     SecondFactorNext: 'workspace' | 'enroll';
@@ -496,12 +1777,14 @@ export interface components {
      */
     SecurityEventView: {
       browser?: string | null;
-      details: Record<string, never>;
+      /** @description Typed numbers and closed enums only; the keys of [`events::Details`]. */
+      details: components['schemas']['Details'];
       id: string;
       /** Format: date-time */
       occurredAt: string;
       outcome: components['schemas']['Outcome'];
       source?: string | null;
+      subject?: components['schemas']['EventSubject'] | null;
       type: components['schemas']['EventType'];
     };
     /** @description A live session of the owner (contracts: `SessionSummary`). */
@@ -545,6 +1828,80 @@ export interface components {
       csrfToken?: string | null;
       next: components['schemas']['SignInNext'];
     };
+    SitemapEntry: {
+      locales: components['schemas']['Locale'][];
+      /** @description Locale-less site path; the web app prefixes `/en` or `/vi`. */
+      path: string;
+      updatedAt: string;
+    };
+    Skill: {
+      id: string;
+      name: string;
+    };
+    SkillGroup: components['schemas']['Meta'] & {
+      areaEn?: string | null;
+      areaVi?: string | null;
+      id: string;
+      omittedLocales: string[];
+      /** Format: int32 */
+      position: number;
+      skills: components['schemas']['Skill'][];
+    };
+    SkillGroupInput: {
+      areaEn?: string | null;
+      areaVi?: string | null;
+      omittedLocales?: string[];
+      /** @description The whole list, in order; skills left out are removed. */
+      skills?: components['schemas']['SkillInput'][];
+      /** Format: int32 */
+      version: number;
+    };
+    SkillInput: {
+      /** @description Absent for a new skill. */
+      id?: string | null;
+      /** @description 1–60 characters. */
+      name: string;
+    };
+    /** @enum {string} */
+    SocialPlatform: 'github' | 'linkedin' | 'gitlab' | 'mastodon' | 'website';
+    SocialProfile: components['schemas']['Meta'] & {
+      /** Format: date */
+      checkedOn?: string | null;
+      id: string;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      omittedLocales: string[];
+      platform: components['schemas']['SocialPlatform'];
+      /** Format: int32 */
+      position: number;
+      url: string;
+      verified: boolean;
+    };
+    SocialProfileInput: {
+      /** Format: date */
+      checkedOn?: string | null;
+      labelEn?: string | null;
+      labelVi?: string | null;
+      omittedLocales?: string[];
+      platform: components['schemas']['SocialPlatform'];
+      /** @description `https://…`, at most 2,000 characters. */
+      url: string;
+      verified?: boolean;
+      /** Format: int32 */
+      version: number;
+    };
+    /** @enum {string} */
+    State: 'draft' | 'scheduled' | 'published' | 'archived';
+    /**
+     * @description Which step an event refers to.
+     * @enum {string}
+     */
+    Step: 'sign_in' | 'second_factor' | 'recovery_code' | 'enrollment' | 'reauthentication';
+    /**
+     * @description Which throttle stopped an attempt (R6).
+     * @enum {string}
+     */
+    ThrottleScope: 'source' | 'account' | 'ceiling' | 'media_upload';
     /** @description A pending authenticator for the enrollment page (R5). Secret-bearing: `no-store` body only. */
     TotpEnrollment: {
       /** Format: date-time */
@@ -558,6 +1915,55 @@ export interface components {
       /** Format: date-time */
       verifiedAt?: string | null;
     };
+    /** @description Body of every transition. */
+    TransitionInput: {
+      /** @description Publish: also publish (as public) the draft images the item uses. Default `true`. */
+      alsoPublishMedia?: boolean | null;
+      /** @description Schedule only: an RFC 3339 time in the future. */
+      at?: string | null;
+      /** Format: int32 */
+      version: number;
+      visibility?: components['schemas']['Visibility'] | null;
+    };
+    /**
+     * @description What caused a content event (audit `details.trigger`; the 006A feed filters on `schedule`).
+     * @enum {string}
+     */
+    Trigger: 'owner' | 'schedule' | 'import';
+    TypeCount: {
+      /** Format: int64 */
+      archived: number;
+      /** Format: int64 */
+      draft: number;
+      /** Format: int64 */
+      published: number;
+      /** Format: int64 */
+      scheduled: number;
+      /** @description The type's path segment, e.g. `projects`. */
+      type: string;
+    };
+    /** @description `multipart/form-data` of `POST /owner/media` (documentation only). */
+    UploadForm: {
+      altEn?: string | null;
+      altVi?: string | null;
+      captionEn?: string | null;
+      captionVi?: string | null;
+      /** @description `true` for a purely decorative image (no alt text needed). */
+      decorative?: boolean | null;
+      /**
+       * Format: binary
+       * @description JPEG, PNG, WebP or PDF, at most 10 MB.
+       */
+      file: string;
+      /** @description Who holds the rights (1–200 characters). */
+      rights: string;
+    };
+    /** @description An item that references something being deleted. */
+    UsedBy: {
+      id: string;
+      kind: string;
+      title: string;
+    };
     VerifyRequest: {
       code: string;
     };
@@ -566,6 +1972,13 @@ export interface components {
      * @enum {string}
      */
     Violation: 'too_short' | 'too_long' | 'common';
+    /** @enum {string} */
+    Visibility: 'private' | 'public';
+    VisibilityInput: {
+      /** Format: int32 */
+      version: number;
+      visibility: components['schemas']['Visibility'];
+    };
   };
   responses: never;
   parameters: never;
@@ -1386,6 +2799,2346 @@ export interface operations {
       };
     };
   };
+  getContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The contact channel (`version` 0 before the first save) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Contact'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateContact: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ContactInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Contact'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listEducation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every item, in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Education'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createEducation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EducationInput'];
+      };
+    };
+    responses: {
+      /** @description Created as a private draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Education'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  orderEducation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not exactly the items of the type */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getEducation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Education'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateEducation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EducationInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Education'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) or a removed child is in use */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteEducation: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listExperiences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every item, in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Experience'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createExperience: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExperienceInput'];
+      };
+    };
+    responses: {
+      /** @description Created as a private draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Experience'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  orderExperiences: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not exactly the items of the type */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getExperience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Experience'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateExperience: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ExperienceInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Experience'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) or a removed child is in use */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteExperience: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listOwnerMedia: {
+    parameters: {
+      query?: {
+        /** @description `nextCursor` of the previous page */
+        cursor?: string;
+        /** @description Only images or only documents */
+        kind?: components['schemas']['MediaKind'];
+        /** @description Text in the name or alt text (max 100) */
+        q?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page, newest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMediaPage'];
+        };
+      };
+      /** @description Malformed cursor, kind or query */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  uploadMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['UploadForm'];
+      };
+    };
+    responses: {
+      /** @description Stored */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Malformed form */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: size or dimensions (`reason`) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: type, unsafe PDF or corrupt (`reason`) */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Upload limit reached; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ingest capacity busy; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getOwnerMedia: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The asset */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMediaDetail'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateOwnerMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MediaMetadata'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Invalid metadata */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The asset is published or scheduled and the edit would fail its publish checks, or would break a live item that uses it (fields `<kind>[<id>].…`) (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteOwnerMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or published or scheduled (`invalid-transition`: unpublish first) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getOwnerMediaRaw: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The asset id */
+        id: string;
+        /** @description `original` or a WebP variant width */
+        variant: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The bytes (image or PDF) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/octet-stream': number[];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset or variant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  replaceMedia: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The asset id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['ReplaceForm'];
+      };
+    };
+    responses: {
+      /** @description Replaced */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OwnerMedia'];
+        };
+      };
+      /** @description Malformed form */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such asset */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: size or dimensions (`reason`) */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Refused: type (incl. another kind), unsafe PDF or corrupt */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Upload limit reached; see Retry-After */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ingest capacity busy; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPortfolioOverview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Counts, next scheduled and attention items */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PortfolioOverview'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getProfile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The profile (`version` 0 before the first save) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Profile'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateProfile: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProfileInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Profile'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewOwnerProfile: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The public portfolio shape with every item in any state; media and résumé URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicPortfolio'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listProjects: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every item, in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Project'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createProject: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProjectInput'];
+      };
+    };
+    responses: {
+      /** @description Created as a private draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Project'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  orderProjects: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not exactly the items of the type */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getProject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Project'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateProject: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProjectInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Project'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) or a removed child is in use */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteProject: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewOwnerProject: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path: {
+        /** @description The project id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The public project shape; media URLs are owner raw URLs. Cache-Control: no-store, X-Robots-Tag: noindex */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicProject'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such project */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listResumes: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The résumés that exist, by locale */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Resume'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateResume: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description `en` or `vi` */
+        locale: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ResumeInput'];
+      };
+    };
+    responses: {
+      /** @description Saved (a new résumé starts as a private draft) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Resume'];
+        };
+      };
+      /** @description Invalid input or not a PDF asset */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Unknown locale */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description The item is published or scheduled and the save would fail its publish checks (`publish-invalid`, `problems` as for publish) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   listSecurityEvents: {
     parameters: {
       query?: {
@@ -1395,6 +5148,8 @@ export interface operations {
         after?: string;
         /** @description 1 to 50; 25 by default */
         limit?: number;
+        /** @description `content`: only the content and media events (the page and its cursors) */
+        group?: string;
       };
       header?: never;
       path?: never;
@@ -1411,7 +5166,7 @@ export interface operations {
           'application/json': components['schemas']['SecurityEventPage'];
         };
       };
-      /** @description Malformed cursor or limit */
+      /** @description Malformed cursor or limit, or an unknown group */
       400: {
         headers: {
           [name: string]: unknown;
@@ -1602,6 +5357,1801 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listSkillGroups: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every item, in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SkillGroup'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createSkillGroup: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SkillGroupInput'];
+      };
+    };
+    responses: {
+      /** @description Created as a private draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SkillGroup'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  orderSkillGroups: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not exactly the items of the type */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSkillGroup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SkillGroup'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSkillGroup: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SkillGroupInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SkillGroup'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) or a removed child is in use */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteSkillGroup: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listSocialProfiles: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Every item, in order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SocialProfile'][];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createSocialProfile: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SocialProfileInput'];
+      };
+    };
+    responses: {
+      /** @description Created as a private draft */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SocialProfile'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems (`invalid-input`, e.g. slug taken) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  orderSocialProfiles: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not exactly the items of the type */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSocialProfile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The item */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SocialProfile'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSocialProfile: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SocialProfileInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SocialProfile'];
+        };
+      };
+      /** @description Invalid input */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) or a removed child is in use */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Field problems: `invalid-input` (e.g. slug taken, a non-https evidence link), or `publish-invalid` when the item is published or scheduled and the save would fail its publish checks */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  deleteSocialProfile: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description In use (`usedBy`), or not a draft or archived item (`invalid-transition`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  publishSingleton: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description profile or contact */
+        type: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Not a singleton, or not saved yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  unpublishSingleton: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description profile or contact */
+        type: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Not a singleton, or not saved yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setSingletonVisibility: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description profile or contact */
+        type: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VisibilityInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Not a singleton, or not saved yet */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  archiveItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  cancelSchedule: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  publishItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  restoreItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  scheduleItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  unpublishItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionInput'];
+      };
+    };
+    responses: {
+      /** @description Done */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description Missing, past or unexpected `at` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`), or not allowed from the current state (`invalid-transition`, `state`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Publish validation failed (`problems`) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  setItemVisibility: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description The session's token */
+        'x-csrf-token': string;
+      };
+      path: {
+        /** @description social-profiles, experiences, education, skill-groups, projects, resumes or media */
+        type: string;
+        /** @description The item id */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VisibilityInput'];
+      };
+    };
+    responses: {
+      /** @description Saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublishStatus'];
+        };
+      };
+      /** @description No valid session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description CSRF, Origin or level check failed */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description No such type or item */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Changed elsewhere (`currentVersion`) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Error */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicPortfolio: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published, public content in the requested locale; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicPortfolio'];
+        };
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicProject: {
+    parameters: {
+      query?: {
+        /** @description `en` (default) or `vi`. */
+        locale?: components['schemas']['Locale'];
+      };
+      header?: never;
+      path: {
+        /** @description Current or old project slug */
+        slug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The project; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicProject'];
+        };
+      };
+      /** @description Old slug of a public project; Location is the current URL */
+      308: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unknown locale */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Unknown, not public, or without case-study content (indistinguishable) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPublicSitemap: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published, public pages; Cache-Control: public, max-age=30 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SitemapEntry'][];
         };
       };
     };

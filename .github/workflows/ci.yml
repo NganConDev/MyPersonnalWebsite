@@ -192,6 +192,15 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # An isolated project name for every compose command in this job (up, artifact-check, e2e,
+      # down, prod-up, logs): the e2e fixture seeding refuses an unset name, `platform` and
+      # `personal002`, so it can never reset a stack that holds real content.
+      COMPOSE_PROJECT_NAME: nnk-ci
+      # Only the api runs as APP_ENV=test (the content reset and the fixture import require it);
+      # web stays `development`, so the development-only specs still run. `make prod-up` forces
+      # the api to production through infra/compose.prod.yaml.
+      API_APP_ENV: test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,8 +216,17 @@ jobs:
       - run: make up
       # Feature 004 T088: no .env, e2e content, test key or local credential in either image.
       - run: make artifact-check
+      # The public site reads the API, which starts empty: seed the fictional fixtures (005 T038)
+      # into this isolated stack before the specs run. The seed is in e2e/global-setup.ts.
       - run: make e2e
-      - run: make down && make prod-up && make trust
+        env:
+          E2E_SEED_FIXTURES: '1'
+      # The production run checks a site with nothing published, so it starts from empty volumes:
+      # this job's throwaway project (COMPOSE_PROJECT_NAME above) still holds the e2e fixtures.
+      - run: >-
+          docker compose --env-file .env -f infra/compose.yaml -f infra/compose.deps.yaml
+          -f infra/compose.prod.yaml down --volumes --remove-orphans
+      - run: make prod-up && make trust
       - run: make e2e-prod
       - if: failure()
         run: docker compose --env-file .env -f infra/compose.yaml logs --no-color --tail 200

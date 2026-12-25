@@ -33,6 +33,13 @@ pub struct AppState {
     pub migrator: &'static Migrator,
     /// Origin, cookie, proxy and key settings for the identity module (Feature 004).
     pub identity: Arc<features::identity::Settings>,
+    /// Media byte store and ingest limiter (Feature 005 R7, R8).
+    pub media: Arc<features::media::Media>,
+    /// Publishers of every content module (Feature 005 R3): titles for `usedBy`, audit and the
+    /// overview, so lower modules (media) never import content modules.
+    pub registry: Arc<features::publishing::registry::Registry>,
+    /// The environment the API runs in (main: from config). Tests default to development.
+    pub app_env: config::AppEnv,
 }
 
 impl AppState {
@@ -41,7 +48,28 @@ impl AppState {
             pool,
             migrator: &MIGRATOR,
             identity: Arc::new(identity),
+            media: Arc::new(features::media::Media::on_disk(config::DEFAULT_MEDIA_ROOT)),
+            registry: Arc::new(features::portfolio::registry()),
+            app_env: config::AppEnv::Development,
         }
+    }
+
+    /// The environment from configuration (main only).
+    pub fn with_app_env(mut self, app_env: config::AppEnv) -> Self {
+        self.app_env = app_env;
+        self
+    }
+
+    /// The publishing registry (main and tests: every content module's publishers).
+    pub fn with_registry(mut self, registry: features::publishing::registry::Registry) -> Self {
+        self.registry = Arc::new(registry);
+        self
+    }
+
+    /// The media store and ingest limit to use (main: from config; tests: a temp directory).
+    pub fn with_media(mut self, media: features::media::Media) -> Self {
+        self.media = Arc::new(media);
+        self
     }
 
     /// Readiness against another migration set (tests use fixture migrations).
@@ -58,6 +86,8 @@ pub fn build_app(state: AppState) -> Router {
     layers(
         Router::new()
             .nest("/api/v1", api)
+            // Public media bytes (Caddy routes /media/* and /files/* here; Feature 005 R8).
+            .merge(features::media::serve::router())
             .fallback(error::not_found)
             .method_not_allowed_fallback(error::method_not_allowed)
             .with_state(state),

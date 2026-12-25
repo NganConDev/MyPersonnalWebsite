@@ -24,6 +24,7 @@ struct ApiDoc;
 pub fn split() -> (Router<AppState>, utoipa::openapi::OpenApi) {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .nest("/health", features::health::router())
+        .nest("/public", features::portfolio::public::router())
         .nest(
             "/auth",
             features::identity::routes::router().layer(axum::extract::DefaultBodyLimit::max(
@@ -32,9 +33,16 @@ pub fn split() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         )
         .nest(
             "/owner",
-            features::identity::routes::owner_router().layer(axum::extract::DefaultBodyLimit::max(
-                features::identity::routes::BODY_LIMIT,
-            )),
+            features::identity::routes::owner_router()
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    features::identity::routes::BODY_LIMIT,
+                ))
+                // Feature 005 owner media (its own 10 MB body limit).
+                .merge(features::media::routes::router())
+                // Feature 005 owner portfolio (case studies need more than 4 KiB).
+                .merge(features::portfolio::owner::router().layer(
+                    axum::extract::DefaultBodyLimit::max(features::portfolio::owner::BODY_LIMIT),
+                )),
         )
         .split_for_parts()
 }

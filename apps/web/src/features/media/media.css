@@ -1,0 +1,122 @@
+/* Media library and detail (Feature 005 T024). Existing tokens and admin-kit classes only. */
+.ds .med-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ds .med-views {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.ds .med-views a[aria-current='true'] {
+  border-color: var(--ds-accent);
+  color: var(--ds-accent);
+}
+.ds .med-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1rem;
+}
+.ds .med-search {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: end;
+  gap: 0.5rem;
+  max-inline-size: 28rem;
+}
+.ds .med-search .ws-field {
+  flex: 1;
+}
+.ds .med-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, calc(50% - 0.375rem)), 1fr));
+}
+.ds .med-tile {
+  text-decoration: none;
+}
+.ds .med-thumb {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+}
+.ds .med-thumb img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
+.ds .med-pick {
+  margin-block: 0.75rem;
+}
+.ds .med-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+.ds .med-detail {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (min-width: 64rem) {
+  .ds .med-detail {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+.ds .med-preview {
+  display: grid;
+  place-items: center;
+  min-block-size: 12rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ds-rule);
+  border-radius: var(--ws-r-card);
+  background: var(--ws-sunken);
+  color: var(--ds-muted);
+}
+.ds .med-preview img {
+  max-inline-size: 100%;
+  max-block-size: 28rem;
+  block-size: auto;
+  object-fit: contain;
+}
+.ds .med-facts {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+}
+.ds .med-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.ds .med-facts dt {
+  min-inline-size: 7rem;
+  color: var(--ds-muted);
+  font-size: 0.8125rem;
+}
+.ds .med-facts dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--ds-mono);
+  font-size: 0.8125rem;
+}
+.ds .med-form {
+  display: grid;
+  gap: 1.25rem;
+}
+.ds .med-used {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds .med-section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.ds .med-section > h2 {
+  margin: 0;
+  font-size: 1rem;
+}

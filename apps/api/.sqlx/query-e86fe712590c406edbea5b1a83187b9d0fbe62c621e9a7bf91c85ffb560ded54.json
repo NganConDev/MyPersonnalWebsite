@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO skills (id, group_id, name, position)\n           SELECT i, $3, n, (p - 1)::int FROM unnest($1::uuid[], $2::text[]) WITH ORDINALITY AS u(i, n, p)\n           ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, position = EXCLUDED.position,\n                                          updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e86fe712590c406edbea5b1a83187b9d0fbe62c621e9a7bf91c85ffb560ded54"
+}

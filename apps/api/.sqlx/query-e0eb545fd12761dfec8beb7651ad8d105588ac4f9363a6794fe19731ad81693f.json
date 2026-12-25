@@ -1,0 +1,182 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", slug AS \"slug!\", title_en, title_vi, summary_en, summary_vi,\n                  role_en, role_vi, start_month AS \"start_month!\", end_month, featured,\n                  case_study, updated_at AS \"updated_at!\", omitted_locales AS \"omitted_locales!\"\n           FROM public_projects ORDER BY position, start_month DESC, slug",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "title_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "title_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "summary_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "summary_en"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "summary_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "summary_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "role_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "role_en"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "role_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "role_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "start_month!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "start_month"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "end_month",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "end_month"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "featured",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "featured"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "case_study",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "case_study"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "omitted_locales!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "public_projects",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "e0eb545fd12761dfec8beb7651ad8d105588ac4f9363a6794fe19731ad81693f"
+}

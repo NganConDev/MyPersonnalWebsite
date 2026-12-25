@@ -41,12 +41,91 @@ pub enum ApiError {
     PayloadTooLarge,
     #[error("invalid request")]
     BadRequest,
+    /// `version` mismatch on an update (005 R4).
+    #[error("content changed elsewhere")]
+    ContentChangedElsewhere { current_version: i32 },
+    /// Publish or schedule validation failed; carries every problem (005 FR-006).
+    #[error("publish invalid")]
+    PublishInvalid { problems: Vec<FieldProblem> },
+    /// A save whose input breaks a rule only the server can check (e.g. a slug in use); same
+    /// `problems` shape as `publish-invalid`.
+    #[error("invalid input")]
+    InvalidInput { problems: Vec<FieldProblem> },
+    /// Delete of an item that something still references (005 FR-013).
+    #[error("in use")]
+    InUse { used_by: Vec<UsedBy> },
+    /// The action is not allowed from the item's current state (005 data model § State
+    /// transitions); `state` is that state (`draft`, `scheduled`, `published`, `archived`).
+    #[error("invalid transition")]
+    InvalidTransition { state: &'static str },
+    /// An upload was refused (005 FR-016, FR-017).
+    #[error("media refused")]
+    MediaRefused { reason: MediaRefusal },
     #[error("internal error: {context}")]
     Internal {
         context: &'static str,
         #[source]
         source: Box<dyn std::error::Error + Send + Sync>,
     },
+}
+
+/// One publish-validation problem, shared by the `publish-invalid` response and the stored
+/// `attention` list (005 data model).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct FieldProblem {
+    pub field: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    /// Stable kebab-case code, e.g. `missing-locale`.
+    pub code: &'static str,
+    pub message: String,
+}
+
+/// An item that references something being deleted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+pub struct UsedBy {
+    pub kind: String,
+    #[schema(value_type = String)]
+    pub id: uuid::Uuid,
+    pub title: String,
+}
+
+/// Why an upload was refused (`media-refused` problem `reason`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum MediaRefusal {
+    Type,
+    Size,
+    Dimensions,
+    PdfUnsafe,
+    Corrupt,
+}
+
+impl MediaRefusal {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Type => "type",
+            Self::Size => "size",
+            Self::Dimensions => "dimensions",
+            Self::PdfUnsafe => "pdf-unsafe",
+            Self::Corrupt => "corrupt",
+        }
+    }
+}
+
+/// Optimistic-lock check (005 R4) for `UPDATE … WHERE id=$1 AND version=$2`: pass the rows
+/// affected and, when none were, the row's current version (`None` if the row is gone).
+pub fn ensure_version_matched(
+    rows_affected: u64,
+    current_version: Option<i32>,
+) -> Result<(), ApiError> {
+    if rows_affected > 0 {
+        return Ok(());
+    }
+    match current_version {
+        Some(current_version) => Err(ApiError::ContentChangedElsewhere { current_version }),
+        None => Err(ApiError::NotFound),
+    }
 }
 
 /// RFC 9457 Problem Details, returned as `application/problem+json` for every error.
@@ -63,6 +142,17 @@ pub struct Problem {
     pub code: &'static str,
     /// Equals the `x-request-id` response header.
     pub request_id: String,
+    #[serde(rename = "currentVersion", skip_serializing_if = "Option::is_none")]
+    pub current_version: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problems: Option<Vec<FieldProblem>>,
+    #[serde(rename = "usedBy", skip_serializing_if = "Option::is_none")]
+    pub used_by: Option<Vec<UsedBy>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<MediaRefusal>,
+    /// `invalid-transition`: the item's current state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<&'static str>,
 }
 
 impl ApiError {
@@ -86,6 +176,12 @@ impl ApiError {
             Self::Csrf => "about:blank#csrf",
             Self::RateLimited { .. } => "about:blank#rate-limited",
             Self::Busy { .. } => "about:blank#busy",
+            Self::ContentChangedElsewhere { .. } => "about:blank#content-changed-elsewhere",
+            Self::PublishInvalid { .. } => "about:blank#publish-invalid",
+            Self::InvalidInput { .. } => "about:blank#invalid-input",
+            Self::InUse { .. } => "about:blank#in-use",
+            Self::InvalidTransition { .. } => "about:blank#invalid-transition",
+            Self::MediaRefused { .. } => "about:blank#media-refused",
             _ => "about:blank",
         }
     }
@@ -137,6 +233,39 @@ impl ApiError {
                 "Payload Too Large",
                 "payload_too_large",
             ),
+            Self::ContentChangedElsewhere { .. } => (
+                StatusCode::CONFLICT,
+                "Content changed elsewhere",
+                "content_changed_elsewhere",
+            ),
+            Self::PublishInvalid { .. } => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Publish validation failed",
+                "publish_invalid",
+            ),
+            Self::InvalidInput { .. } => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Invalid input",
+                "invalid_input",
+            ),
+            Self::InUse { .. } => (StatusCode::CONFLICT, "In use", "in_use"),
+            Self::InvalidTransition { .. } => (
+                StatusCode::CONFLICT,
+                "Not allowed in this state",
+                "invalid_transition",
+            ),
+            Self::MediaRefused { reason } => match reason {
+                MediaRefusal::Size | MediaRefusal::Dimensions => (
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                    "Upload refused",
+                    "media_refused",
+                ),
+                _ => (
+                    StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                    "Upload refused",
+                    "media_refused",
+                ),
+            },
             Self::BadRequest => (StatusCode::BAD_REQUEST, "Bad Request", "bad_request"),
             Self::NotFound => (StatusCode::NOT_FOUND, "Not Found", "not_found"),
             Self::MethodNotAllowed => (
@@ -164,14 +293,31 @@ impl IntoResponse for ApiError {
             tracing::error!(context = *context, "internal error");
         }
         let (status, title, code) = self.parts();
-        let problem = Problem {
+        let mut problem = Problem {
             kind: self.kind(),
             title,
             status: status.as_u16(),
             detail: None,
             code,
             request_id: telemetry::current_request_id(),
+            current_version: None,
+            problems: None,
+            used_by: None,
+            reason: None,
+            state: None,
         };
+        match &self {
+            Self::ContentChangedElsewhere { current_version } => {
+                problem.current_version = Some(*current_version);
+            }
+            Self::PublishInvalid { problems } | Self::InvalidInput { problems } => {
+                problem.problems = Some(problems.clone())
+            }
+            Self::InUse { used_by } => problem.used_by = Some(used_by.clone()),
+            Self::MediaRefused { reason } => problem.reason = Some(*reason),
+            Self::InvalidTransition { state } => problem.state = Some(state),
+            _ => {}
+        }
         let mut res = (status, axum::Json(problem)).into_response();
         res.headers_mut()
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(PROBLEM_JSON));
@@ -209,5 +355,105 @@ mod tests {
             !text.contains("hunter2") && !text.contains("10.0.0.5"),
             "{text}"
         );
+    }
+
+    async fn body_of(err: ApiError) -> (StatusCode, serde_json::Value) {
+        let res = err.into_response();
+        let status = res.status();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap())
+    }
+
+    #[tokio::test]
+    async fn content_changed_elsewhere_reports_current_version() {
+        let (status, v) = body_of(ApiError::ContentChangedElsewhere { current_version: 7 }).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(v["type"], "about:blank#content-changed-elsewhere");
+        assert_eq!(v["currentVersion"], 7);
+    }
+
+    #[tokio::test]
+    async fn publish_invalid_lists_every_problem() {
+        let problems = vec![
+            FieldProblem {
+                field: "title".into(),
+                locale: Some("vi".into()),
+                code: "missing-locale",
+                message: "m".into(),
+            },
+            FieldProblem {
+                field: "summary".into(),
+                locale: None,
+                code: "required",
+                message: "m".into(),
+            },
+        ];
+        let (status, v) = body_of(ApiError::PublishInvalid { problems }).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(v["type"], "about:blank#publish-invalid");
+        assert_eq!(v["problems"].as_array().unwrap().len(), 2);
+        assert_eq!(v["problems"][0]["locale"], "vi");
+        assert!(v["problems"][1].get("locale").is_none());
+    }
+
+    #[tokio::test]
+    async fn in_use_lists_referrers() {
+        let used_by = vec![UsedBy {
+            kind: "project".into(),
+            id: uuid::Uuid::nil(),
+            title: "T".into(),
+        }];
+        let (status, v) = body_of(ApiError::InvalidTransition { state: "published" }).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(v["type"], "about:blank#invalid-transition");
+        assert_eq!(v["state"], "published");
+        let (status, v) = body_of(ApiError::InUse { used_by }).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(v["type"], "about:blank#in-use");
+        assert_eq!(v["usedBy"][0]["kind"], "project");
+    }
+
+    #[tokio::test]
+    async fn media_refused_maps_reason_to_status() {
+        for (reason, status, text) in [
+            (MediaRefusal::Type, 415, "type"),
+            (MediaRefusal::Corrupt, 415, "corrupt"),
+            (MediaRefusal::PdfUnsafe, 415, "pdf-unsafe"),
+            (MediaRefusal::Size, 413, "size"),
+            (MediaRefusal::Dimensions, 413, "dimensions"),
+        ] {
+            let (got, v) = body_of(ApiError::MediaRefused { reason }).await;
+            assert_eq!(got.as_u16(), status);
+            assert_eq!(v["type"], "about:blank#media-refused");
+            assert_eq!(v["reason"], text);
+            assert_eq!(reason.as_str(), text);
+        }
+    }
+
+    #[test]
+    fn optimistic_lock_helper() {
+        assert!(ensure_version_matched(1, None).is_ok());
+        assert!(matches!(
+            ensure_version_matched(0, Some(3)),
+            Err(ApiError::ContentChangedElsewhere { current_version: 3 })
+        ));
+        assert!(matches!(
+            ensure_version_matched(0, None),
+            Err(ApiError::NotFound)
+        ));
+    }
+
+    #[tokio::test]
+    async fn invalid_input_is_422_with_problems() {
+        let problems = vec![FieldProblem {
+            field: "slug".into(),
+            locale: None,
+            code: "slug-taken",
+            message: "Taken.".into(),
+        }];
+        let (status, v) = body_of(ApiError::InvalidInput { problems }).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(v["type"], "about:blank#invalid-input");
+        assert_eq!(v["problems"][0]["code"], "slug-taken");
     }
 }

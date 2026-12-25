@@ -116,8 +116,18 @@ audit: ## Dependency audit: cargo-deny (advisories, licenses, bans) + pnpm audit
 	$(PNPM) audit --audit-level=high
 
 GITLEAKS_IMAGE := zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+# In a git worktree, .git is a file pointing into the main repository's git directory: mount that
+# directory at its own path so the pointer resolves, and fail if no commit was scanned (a scan of
+# nothing must never read as "no leaks found").
+GIT_COMMON_DIR := $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 secrets: ## Scan the full git history for committed secrets
-	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore
+	@mkdir -p .local; set -o pipefail; status=0; \
+	docker run --rm -v "$(CURDIR):/repo:ro" -v "$(GIT_COMMON_DIR):$(GIT_COMMON_DIR):ro" \
+	  $(GITLEAKS_IMAGE) git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore 2>&1 \
+	  | tee .local/secrets.log || status=$$?; \
+	if grep -Eq '(^|[^0-9])0 commits scanned' .local/secrets.log || ! grep -q 'commits scanned' .local/secrets.log; then \
+	  echo "secrets: no commits were scanned; refusing to report a pass" >&2; exit 1; fi; \
+	exit $$status
 
 PERF_URL ?= https://localhost:8443
 PERF_P95_MS ?= 50
@@ -148,10 +158,13 @@ compose-check: ## Resolved dev/deps/prod configs: only caddy publishes, loopback
 	@node --test scripts/compose-exposure.test.mjs >/dev/null && echo "compose exposure tests: ok"
 
 RELEASE_IMAGE := platform-web:release-$(GIT_SHA)
-artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential (run after make up)
+artifact-check: ## Feature 004 T088: the built api and web images hold no .env, e2e content, test key or local credential, and the api media dir is nonroot-owned (run after make up)
 	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-api:$(GIT_SHA)); \
-	  docker export $$cid | tar -x -C $$dir; docker rm $$cid >/dev/null; \
-	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir
+	  docker export $$cid > $$dir.tar; docker rm $$cid >/dev/null; \
+	  tar -tvf $$dir.tar var/lib/platform/media/ | grep -Eq '^d.* (65532|nonroot)[/ ]+(65532|nonroot) ' \
+	    || { echo "artifact-check: /var/lib/platform/media must exist and be owned by the nonroot runtime user (65532)"; rm -rf $$dir $$dir.tar; exit 1; }; \
+	  tar -x -C $$dir -f $$dir.tar; \
+	  node scripts/release-scan.mjs $$dir --all-files --no-fixtures --secrets-from .env; rm -rf $$dir $$dir.tar
 	set -e; dir=$$(mktemp -d); cid=$$(docker create platform-web:$(GIT_SHA)); \
 	  docker cp $$cid:/app - | tar -x -C $$dir; docker rm $$cid >/dev/null; \
 	  node scripts/release-scan.mjs $$dir/app --no-fixtures --secrets-from .env; rm -rf $$dir

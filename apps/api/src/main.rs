@@ -1,4 +1,5 @@
-//! Entry point. Subcommands: `serve` (default), `migrate`, `healthcheck [--ready]`, `openapi`.
+//! Entry point. Subcommands: `serve` (default), `migrate`, `owner …`, `portfolio import …`,
+//! `healthcheck [--ready]`, `openapi`.
 
 use std::process::ExitCode;
 use std::time::Duration;
@@ -34,10 +35,11 @@ fn main() -> ExitCode {
         }
         Some("migrate") => runtime.block_on(migrate()),
         Some("owner") => runtime.block_on(api::features::identity::cli::owner(&args[1..])),
+        Some("portfolio") => runtime.block_on(api::features::portfolio::import::cli(&args[1..])),
         Some("healthcheck") => runtime.block_on(healthcheck(args.iter().any(|a| a == "--ready"))),
         Some(other) => {
             eprintln!(
-                "unknown command `{other}`; expected serve | migrate | owner | healthcheck [--ready] | openapi"
+                "unknown command `{other}`; expected serve | migrate | owner | portfolio import | healthcheck [--ready] | openapi"
             );
             ExitCode::from(2)
         }
@@ -78,10 +80,16 @@ async fn serve() -> ExitCode {
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
-    let app = build_app(AppState::new(
-        pool.clone(),
-        api::features::identity::Settings::from_config(&config),
-    ));
+    let media = api::features::media::Media::from_config(&config);
+    let media_store = media.store.clone();
+    let app = build_app(
+        AppState::new(
+            pool.clone(),
+            api::features::identity::Settings::from_config(&config),
+        )
+        .with_media(media)
+        .with_app_env(config.app_env),
+    );
     tracing::info!(addr = %config.bind_addr, version = api::VERSION, "api listening");
 
     let retention = match config
@@ -98,6 +106,12 @@ async fn serve() -> ExitCode {
     };
     let cleanup =
         api::features::identity::jobs::spawn(pool.clone(), retention, shutdown_rx.clone());
+    let sweep = api::features::media::sweep::spawn(pool.clone(), media_store, shutdown_rx.clone());
+    let scheduler = api::features::publishing::scheduler::spawn(
+        pool.clone(),
+        api::features::portfolio::registry(),
+        shutdown_rx.clone(),
+    );
     let server = tokio::spawn(api::run(listener, app, pool, shutdown_rx));
 
     shutdown_signal().await;
@@ -106,6 +120,8 @@ async fn serve() -> ExitCode {
 
     // The cleanup stops at the signal; a run in progress rolls back.
     cleanup.abort();
+    sweep.abort();
+    scheduler.abort();
     match tokio::time::timeout(SHUTDOWN_DEADLINE, server).await {
         Ok(Ok(Ok(()))) => {
             tracing::info!("shutdown complete");

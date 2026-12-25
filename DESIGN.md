@@ -295,6 +295,31 @@ check the wide layout for heading wrap and line length.
 | `Time`             | `clock`                      | visible   | `ws.checkedAt`            |
 | `Info`             | `info`                       | visible   | `ws.recoveryIntro`        |
 | `Back`             | `arrow-left`                 | visible   | `ws.backToWebsite`        |
+| `Portfolio`        | `briefcase-business`         | visible   | `admin.portfolio`         |
+| `Media`            | `images`                     | visible   | `admin.media`             |
+| `Draft`            | `circle-dashed`              | visible   | `admin.stateDraft`        |
+| `Scheduled`        | `calendar-clock`             | visible   | `admin.stateScheduled`    |
+| `Archived`         | `archive`                    | visible   | `admin.stateArchived`     |
+| `Restore`          | `rotate-ccw`                 | visible   | `admin.restore`           |
+| `Public`           | `earth`                      | visible   | `admin.visPublic`         |
+| `VisibilityPrivate`| `lock`                       | visible   | `admin.visPrivate`        |
+| `Preview`          | `scan-eye`                   | visible   | `admin.preview`           |
+| `Upload`           | `upload`                     | visible   | `admin.upload`            |
+| `DropFile`         | `file-up`                    | visible   | `admin.chooseFiles`       |
+| `GridView`         | `layout-grid`                | visible   | `admin.gridView`          |
+| `ListView`         | `list`                       | visible   | `admin.listView`          |
+| `Reorder`          | `grip-vertical`              | icon-only | `admin.orderCol`          |
+| `MoveUp`           | `arrow-up`                   | icon-only | `admin.moveUp`            |
+| `MoveDown`         | `arrow-down`                 | icon-only | `admin.moveDown`          |
+| `Featured`         | `star`                       | visible   | `admin.featured`          |
+| `Delete`           | `trash`                      | visible   | `admin.delete`            |
+| `Save`             | `save`                       | visible   | `admin.saveDraft`         |
+| `Publish`          | `send-horizontal`            | visible   | `admin.publish`           |
+| `More`             | `ellipsis`                   | icon-only | `admin.moreActions`       |
+| `Link`             | `link`                       | visible   | `admin.link`              |
+| `ExternalLink`     | `external-link`              | visible   | `admin.publicLink`        |
+| `Offline`          | `cloud-off`                  | visible   | `admin.offline`           |
+| `MissingImage`     | `image-off`                  | visible   | `admin.missingImage`      |
 
 ## Owner workspace: Modern SaaS Minimalism
 
@@ -333,8 +358,14 @@ The public site keeps Editorial Minimalism unchanged. The workspace reuses every
   with language, appearance and the account menu; content on Canvas, up to 1,120 px, centred.
   - The sidebar collapses by a form post that sets `ws_sidebar`, so it works without
     JavaScript. Collapsed items keep their accessible names and show a tooltip.
-  - Navigation lists only modules whose pages work. Below 48 rem a menu button opens the
-    navigation sheet; once three or more primary modules work, a labelled bottom bar returns.
+  - Navigation lists only modules whose pages work, in groups: Overview, then Content
+    (Portfolio, Media), then Settings (Account, Sessions, Security). A group's caption shows only
+    when it has two or more working modules; a collapsed sidebar shows a rule instead.
+  - Below 48 rem a labelled bottom bar shows Overview · Portfolio · Media · More. More opens a
+    native disclosure sheet with everything else (the other modules, preferences, the website,
+    sign out). Daily-task modules take bar slots first and push the rest into More. While the bar
+    shows, the header menu button is hidden; editors replace the bar with their action bar and
+    bring the menu button back.
   - The header shows no page title on desktop; the page's `h1` names it.
 - **Type** — Fixed sizes: page title 24 px/650, section 15–16 px/600, body 15 px, captions 13 px,
   code 13.5 px with tabular figures.
@@ -343,3 +374,66 @@ The public site keeps Editorial Minimalism unchanged. The workspace reuses every
   without it, times are shown in UTC and labelled "UTC".
 - **Data** — Every value comes from a live API response. A module without an API is hidden, not
   greyed out or mocked.
+
+### Shared admin components
+
+Built once in `features/admin/` for every content module (Portfolio and Media now; later modules
+reuse them). They add no tokens: they use the workspace layer above and the `adm-*` classes in
+`admin.css`. Every control posts the session CSRF token in a hidden `csrf` field that the caller
+passes in; none fetches it.
+
+- **StatusBadge** — A pill with the state icon and "State · Visibility". Draft `circle-dashed`,
+  Scheduled `calendar-clock` with its time, zone and language, Published `circle-check`, Archived
+  `archive`; visibility `earth` Public or `lock` Private. Only Published · Public takes the success
+  tint. Every other combination is neutral (Scheduled: info) and carries the hidden text "not on the
+  website". The badge wraps onto a second line instead of truncating, which Vietnamese needs.
+- **PublishPanel** — Beside the form from 64 rem, above it (as a collapsible summary line, open
+  without JavaScript) below that. It holds state, visibility, when (now or scheduled, with the
+  zone note), the slug with its redirect note, dependent media, the validation summary and the
+  lifecycle actions. It follows the form in the DOM at every width. Its controls belong to the
+  editor form through `form=`, so one form posts everything. Unpublish, archive, delete and cancel
+  schedule each confirm inline, with focus on the safe choice. A compact variant shows state and
+  visibility only, for cards.
+- **BilingualField** — One label over two columns, English and Tiếng Việt, never language tabs.
+  Each input is `lang`-tagged with the accessible name "Title, English". Side by side when the
+  field's container is 640 px or wider, stacked English then Vietnamese below. A counter under each
+  is announced politely only at 90 % and at the limit; over the limit is an inline error. An
+  omitted language collapses its column to a note, and its text is kept and still saved so
+  re-including the language brings it back. Both languages cannot be omitted.
+- **MediaPicker** — An image field. With JavaScript, "Choose image" opens a native `<dialog>`
+  (focus trapped; Escape and Cancel return focus to the trigger) with the image grid, a name filter
+  and an inline upload. Without it, the trigger is a link to the media library in pick mode, which
+  returns the chosen id. Images only.
+- **DataTable** — A semantic table with a caption, a linked title column, the StatusBadge column,
+  filter links with counts, an optional order column whose Move up and Move down are form posts
+  (focus stays on the moved row's button; the order is changeable only in the unfiltered view), a
+  pager, and stacked rows below 48 rem.
+- **States** — EmptyState (one sentence about what goes here and the primary action; no
+  illustration), Skeleton at the final row height, ErrorState (alert with Retry; nothing
+  half-rendered), OfflineState (edits stay in the page), RefusedState (reasons or references as
+  links, used for a refused delete and a refused upload) and SuccessNote (a live-region info alert
+  that stays until the next action).
+- **ActionBar and UnsavedGuard** — A sticky save bar with a polite status line, Discard and
+  Save draft. There is no autosave. The guard warns browser navigation with the native
+  `beforeunload` prompt and in-app links with an inline leave bar ("Leave without saving" or
+  "Stay"), focus on Stay, Escape stays.
+- **ValidationSummary and ConflictBanner** — A refused publish shows an error alert at the top of
+  the panel, focused when it appears: "Publishing refused: 3 problems", one link per problem that
+  moves focus to its field, plus inline errors. "Changed elsewhere" shows when a save loses to a
+  newer version: Reload latest (discards, confirmed inline) or Keep editing; what was typed stays
+  in the form so it can be copied.
+- **UploadRow and DropZone** — A labelled multiple file input styled as a dashed well. Without
+  JavaScript it posts the form; with it, files upload one by one with a native determinate
+  `<progress>`, the percentage and size, Cancel, and a polite live region that reports started,
+  half, done and refused rather than every percent. Refusals use the media API's reason codes.
+- **Preview** — The owner's preview is the public page body under a Chrome bar reading "Preview —
+  not public", with the EN and VI switch and a link back to the editor. It uses the same
+  case-study component as the public site, so what the owner previews is what visitors get. It is
+  never indexed, cached or framed.
+- **Security activity filter** — "All activity" and "Content" filter links (the DataTable filter
+  style, `aria-current`). A content event names the item and its current title, or "Deleted
+  <type>" when it is gone.
+
+Sizes and states: controls 44 px; loading, empty, error, offline, refused and success each have a
+state above; reduced motion removes all transitions and the loader stands still. The icons these
+components use are in the inventory above (`Draft` through `MissingImage`).

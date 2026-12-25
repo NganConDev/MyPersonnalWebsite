@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM slug_history WHERE kind = 'project' AND old_slug = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b6b1351ed730b0e520a9f6a377e1b8eca3c190f68879fd3db238d760cba0fd16"
+}

@@ -29,6 +29,8 @@ export type Forwarded = {
 
 export type ForwardOptions = {
   body?: unknown;
+  /** Multipart body (uploads); the `content-type` boundary is set by `fetch`. Wins over `body`. */
+  formData?: FormData;
   csrfToken?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -36,14 +38,17 @@ export type ForwardOptions = {
 
 // The identity routes, plus the two read-only health checks the Overview shows (FR-045).
 // A query, where one is needed (event paging), is limited to plain names and values.
-const ALLOWED = /^(\/(auth|owner)\/[A-Za-z0-9/_-]*(\?[A-Za-z0-9=&._-]*)?|\/health\/(live|ready))$/;
+// Percent-escapes are allowed in the query (media search: spaces, Vietnamese letters) except
+// `%2F`, `%5C` and `%00`, so an escape can never smuggle a path separator or a NUL.
+const ALLOWED =
+  /^(\/(auth|owner)\/[A-Za-z0-9/_-]*(\?(?:[A-Za-z0-9=&._-]|%(?!2[Ff]|5[Cc]|00)[0-9A-Fa-f]{2})*)?|\/health\/(live|ready))$/;
 
 export async function forward(
   internalBase: string,
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   incoming: Incoming,
-  { body, csrfToken, fetchImpl = fetch, timeoutMs = 5000 }: ForwardOptions = {},
+  { body, formData, csrfToken, fetchImpl = fetch, timeoutMs = 5000 }: ForwardOptions = {},
 ): Promise<Forwarded> {
   if (!ALLOWED.test(path) || path.includes('..') || path.includes('//')) {
     throw new Error(`refused forward path: ${path}`);
@@ -55,14 +60,14 @@ export async function forward(
   if (incoming.forwardedFor) headers.set('x-forwarded-for', incoming.forwardedFor);
   if (incoming.userAgent) headers.set('user-agent', incoming.userAgent);
   if (csrfToken) headers.set('x-csrf-token', csrfToken);
-  if (body !== undefined) headers.set('content-type', 'application/json');
+  if (body !== undefined && !formData) headers.set('content-type', 'application/json');
 
   let response: Response;
   try {
     response = await fetchImpl(new URL(`/api/v1${path}`, internalBase).toString(), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: formData ?? (body === undefined ? undefined : JSON.stringify(body)),
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(timeoutMs),

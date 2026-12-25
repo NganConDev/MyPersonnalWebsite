@@ -20,7 +20,7 @@ type Params = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale: raw } = await params;
-  const s = site(validLocale(raw) ? raw : 'en');
+  const s = await site(validLocale(raw) ? raw : 'en');
   const name = s.name?.text ?? s.copy.homeTitle;
   return {
     title: { default: name, template: `%s · ${name}` },
@@ -38,8 +38,7 @@ export default async function PublicLayout({
   const { locale: raw } = await params;
   // Unknown locales render the English 404 inside the same frame.
   const locale = validLocale(raw) ? raw : 'en';
-  const mode = await initialAppearance();
-  const s = site(locale);
+  const [mode, s] = await Promise.all([initialAppearance(), site(locale)]);
   const { copy } = s;
   const contact = s.set.contact;
   return (

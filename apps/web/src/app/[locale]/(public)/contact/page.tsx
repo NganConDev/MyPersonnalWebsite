@@ -14,14 +14,14 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!validLocale(locale)) return {};
-  const { copy } = site(locale);
+  const { copy } = await site(locale);
   return meta(locale, '/contact', { title: copy.contact, description: copy.contactIntro });
 }
 
 export default async function Contact({ params }: Props) {
   const { locale } = await params;
   if (!validLocale(locale)) notFound();
-  const { set, copy } = site(locale);
+  const { set, copy } = await site(locale);
   const contact = set.contact;
   if (!contact) notFound();
   const profiles = set.social.filter((p) => p.link.verified);

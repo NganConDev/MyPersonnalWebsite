@@ -7,7 +7,16 @@ import { Icon } from '@/features/design-system/icons';
 import { Prefs } from '../components/Prefs';
 import { ZonedTime } from '../components/ZonedTime';
 import { TimezoneSync } from '../components/TimezoneSync';
-import { MODULES, SIDEBAR_COOKIE, current, hasBottomBar, sidebarState, working } from '../nav';
+import {
+  SIDEBAR_COOKIE,
+  barCells,
+  current,
+  hasBottomBar,
+  moreModules,
+  sections,
+  sidebarState,
+  type Module,
+} from '../nav';
 import { fill, type Copy, type SessionView as Session } from '../server';
 import { zoned } from '../time';
 import { AccountMenu } from './AccountMenu';
@@ -29,11 +38,21 @@ function Brand({ t }: { t: Copy }) {
   );
 }
 
-function NavList({ t, path, tooltips }: { t: Copy; path: string; tooltips?: boolean }) {
+function NavLinks({
+  t,
+  path,
+  modules,
+  tooltips,
+}: {
+  t: Copy;
+  path: string;
+  modules: readonly Module[];
+  tooltips?: boolean;
+}) {
   const here = current(path);
   return (
-    <ul className="ws-navlist">
-      {working(MODULES).map((m) => (
+    <>
+      {modules.map((m) => (
         <li key={m.key}>
           <Link
             href={m.href}
@@ -48,7 +67,74 @@ function NavList({ t, path, tooltips }: { t: Copy; path: string; tooltips?: bool
           </Link>
         </li>
       ))}
-    </ul>
+    </>
+  );
+}
+
+/** C1: grouped rail. A group's label is a caption; collapsed, it becomes a Rule (CSS). */
+function NavList({ t, path, tooltips }: { t: Copy; path: string; tooltips?: boolean }) {
+  return (
+    <>
+      {sections().map((s) => (
+        <div key={s.group} className="ws-navgroup">
+          {s.labelled && (
+            <p className="ws-navcaption" id={`ws-nav-${s.group}`}>
+              <span className="ws-collapsible">
+                {s.group === 'content' ? t.content : t.settings}
+              </span>
+            </p>
+          )}
+          <ul className="ws-navlist" aria-labelledby={s.labelled ? `ws-nav-${s.group}` : undefined}>
+            <NavLinks t={t} path={path} modules={s.modules} tooltips={tooltips} />
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** C2: Overview, Portfolio, Media and More; More is a native disclosure (works without JavaScript). */
+function BottomBar({
+  t,
+  path,
+  lang,
+  site,
+  csrf,
+}: {
+  t: Copy;
+  path: string;
+  lang: 'en' | 'vi';
+  site: string;
+  csrf: string;
+}) {
+  const more = moreModules();
+  const here = current(path);
+  const moreCurrent = more.some((m) => m.key === here?.key);
+  return (
+    <nav className="ws-bottombar" aria-label={t.bottomNav}>
+      <ul className="ws-navlist">
+        <NavLinks t={t} path={path} modules={barCells()} />
+        <li className="ws-morecell">
+          <details className="ws-more">
+            <summary aria-current={moreCurrent ? 'page' : undefined}>
+              <Icon name="More" />
+              <span>{t.more}</span>
+            </summary>
+            <div className="ws-morepanel" role="group" aria-label={t.moreNav}>
+              <ul className="ws-navlist">
+                <NavLinks t={t} path={path} modules={more} />
+              </ul>
+              <Prefs lang={lang} t={t} compact />
+              <a className="ws-navitem" href={site}>
+                <Icon name="Back" />
+                {t.backToWebsite}
+              </a>
+              <SignOut t={t} csrf={csrf} className="ws-navitem" />
+            </div>
+          </details>
+        </li>
+      </ul>
+    </nav>
   );
 }
 
@@ -185,9 +271,7 @@ export async function WorkspaceShell({
         </header>
         {children}
         {hasBottomBar() && (
-          <nav className="ws-bottombar" aria-label={t.bottomNav}>
-            <NavList t={t} path={path} />
-          </nav>
+          <BottomBar t={t} path={path} lang={lang} site={site} csrf={session.csrfToken} />
         )}
       </div>
     </div>

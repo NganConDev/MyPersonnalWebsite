@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE projects SET featured = $3, version = version + 1, updated_at = now()\n             WHERE featured = $1 AND id <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Uuid",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25d7f4de89add4f9f1552833f971e16562858bd1286c0f0984671c8d29afc532"
+}

@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::net::{IpAddr, SocketAddr};
+use std::path::{Path, PathBuf};
 
 /// A value that must never appear in logs or `Debug` output.
 #[derive(Clone)]
@@ -120,6 +121,9 @@ impl Cidr {
     }
 }
 
+/// Default `MEDIA_ROOT`: the Compose `media` volume mount point.
+pub const DEFAULT_MEDIA_ROOT: &str = "/var/lib/platform/media";
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub app_env: AppEnv,
@@ -134,6 +138,10 @@ pub struct Config {
     pub site_origin: String,
     /// Peers whose `X-Forwarded-For` is trusted (R6). Empty: none.
     pub trusted_proxies: Vec<Cidr>,
+    /// Directory holding media bytes (Feature 005 R8). Absolute; the `media` volume in Compose.
+    pub media_root: PathBuf,
+    /// Concurrent media ingests (005 security review F3): `MEDIA_INGEST_PERMITS`, 1–8, default 2.
+    pub media_ingest_permits: usize,
 }
 
 /// Every problem found while reading the environment, reported together.
@@ -295,6 +303,26 @@ impl Config {
             },
         };
 
+        let media_root = match get("MEDIA_ROOT") {
+            None => Some(PathBuf::from(DEFAULT_MEDIA_ROOT)),
+            Some(v) if Path::new(v).is_absolute() && !v.contains('\0') => Some(PathBuf::from(v)),
+            Some(_) => {
+                invalid.push(("MEDIA_ROOT", "an absolute directory path"));
+                None
+            }
+        };
+
+        let media_ingest_permits = match get("MEDIA_INGEST_PERMITS") {
+            None => Some(crate::features::media::pool::DEFAULT_INGEST_PERMITS),
+            Some(v) => match v.parse::<usize>() {
+                Ok(n) if (1..=8).contains(&n) => Some(n),
+                _ => {
+                    invalid.push(("MEDIA_INGEST_PERMITS", "a whole number from 1 to 8"));
+                    None
+                }
+            },
+        };
+
         let retention_database_url = match get("RETENTION_DATABASE_URL") {
             None if production => {
                 missing.push("RETENTION_DATABASE_URL");
@@ -319,6 +347,8 @@ impl Config {
             key_id,
             site_origin,
             trusted_proxies,
+            media_root,
+            media_ingest_permits,
             retention_database_url,
         ) {
             (
@@ -330,6 +360,8 @@ impl Config {
                 Some(key_id),
                 Some(site_origin),
                 Some(trusted_proxies),
+                Some(media_root),
+                Some(media_ingest_permits),
                 Some(retention_database_url),
             ) if missing.is_empty() && invalid.is_empty() => Ok(Self {
                 app_env,
@@ -341,6 +373,8 @@ impl Config {
                 totp_key: TotpKey::new(key_id, key),
                 site_origin,
                 trusted_proxies,
+                media_root,
+                media_ingest_permits,
             }),
             _ => Err(ConfigError { missing, invalid }),
         }
@@ -424,6 +458,35 @@ mod tests {
         assert!(
             msg.contains("APP_ENV") && msg.contains("DATABASE_URL"),
             "{msg}"
+        );
+    }
+
+    #[test]
+    fn media_ingest_permits_default_to_two_and_are_bounded() {
+        let cfg = Config::from_map(&base(&[])).unwrap();
+        assert_eq!(cfg.media_ingest_permits, 2);
+        let cfg = Config::from_map(&base(&[("MEDIA_INGEST_PERMITS", "1")])).unwrap();
+        assert_eq!(cfg.media_ingest_permits, 1);
+        for bad in ["0", "9", "two", "-1"] {
+            let err = Config::from_map(&base(&[("MEDIA_INGEST_PERMITS", bad)])).unwrap_err();
+            assert_eq!(
+                err.invalid,
+                vec![("MEDIA_INGEST_PERMITS", "a whole number from 1 to 8")],
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn media_root_defaults_and_requires_an_absolute_path() {
+        let cfg = Config::from_map(&base(&[])).unwrap();
+        assert_eq!(cfg.media_root, Path::new(DEFAULT_MEDIA_ROOT));
+        let cfg = Config::from_map(&base(&[("MEDIA_ROOT", "/tmp/media")])).unwrap();
+        assert_eq!(cfg.media_root, Path::new("/tmp/media"));
+        let err = Config::from_map(&base(&[("MEDIA_ROOT", "media/relative")])).unwrap_err();
+        assert_eq!(
+            err.invalid,
+            vec![("MEDIA_ROOT", "an absolute directory path")]
         );
     }
 

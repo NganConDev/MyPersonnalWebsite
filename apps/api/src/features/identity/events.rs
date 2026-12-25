@@ -5,6 +5,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::extract::CsrfFailure;
+use crate::features::publishing::registry::{ContentKind, Trigger};
 
 /// data-model.md `security_events.event_type` (the FR-028 list plus R4–R11 additions).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type, utoipa::ToSchema)]
@@ -38,10 +39,52 @@ pub enum EventType {
     HashCapacityExceeded,
     ThrottleCleared,
     RetentionPurge,
+    ContentPublished,
+    ContentUnpublished,
+    ContentScheduled,
+    ContentArchived,
+    ContentRestored,
+    ContentDeleted,
+    ContentScheduleFailed,
+    ContentVisibilityChanged,
+    MediaUploaded,
+    MediaReplaced,
+    MediaDeleted,
+    MediaUploadRefused,
+    ContentImported,
 }
 
 impl EventType {
-    pub const ALL: [Self; 27] = [
+    /// Feature 005 R11: the content and media events (the activity page's "Content" filter).
+    pub const CONTENT: [Self; 13] = [
+        Self::ContentPublished,
+        Self::ContentUnpublished,
+        Self::ContentScheduled,
+        Self::ContentArchived,
+        Self::ContentRestored,
+        Self::ContentDeleted,
+        Self::ContentScheduleFailed,
+        Self::ContentVisibilityChanged,
+        Self::MediaUploaded,
+        Self::MediaReplaced,
+        Self::MediaDeleted,
+        Self::MediaUploadRefused,
+        Self::ContentImported,
+    ];
+
+    pub fn is_content(self) -> bool {
+        Self::CONTENT.contains(&self)
+    }
+
+    /// The database label (`security_event_type`), as serialized.
+    pub fn as_str(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+
+    pub const ALL: [Self; 40] = [
         Self::SignInSucceeded,
         Self::PasswordFailed,
         Self::CodeFailed,
@@ -69,6 +112,19 @@ impl EventType {
         Self::HashCapacityExceeded,
         Self::ThrottleCleared,
         Self::RetentionPurge,
+        Self::ContentPublished,
+        Self::ContentUnpublished,
+        Self::ContentScheduled,
+        Self::ContentArchived,
+        Self::ContentRestored,
+        Self::ContentDeleted,
+        Self::ContentScheduleFailed,
+        Self::ContentVisibilityChanged,
+        Self::MediaUploaded,
+        Self::MediaReplaced,
+        Self::MediaDeleted,
+        Self::MediaUploadRefused,
+        Self::ContentImported,
     ];
 }
 
@@ -89,6 +145,8 @@ pub enum ThrottleScope {
     Source,
     Account,
     Ceiling,
+    /// Feature 005 R12: uploads per session.
+    MediaUpload,
 }
 
 /// Which step an event refers to.
@@ -119,6 +177,14 @@ pub struct Details {
     pub csrf: Option<CsrfFailure>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recovery_codes_remaining: Option<i64>,
+    /// Feature 005 R11: which content an event is about (`{kind, id}`), and what caused it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<ContentKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>)]
+    pub id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trigger: Option<Trigger>,
 }
 
 /// One event to record. `source` is the validated client address and `browser` the summary.
@@ -218,6 +284,9 @@ mod tests {
             step: Some(Step::RecoveryCode),
             csrf: Some(CsrfFailure::ForeignOrigin),
             recovery_codes_remaining: Some(9),
+            kind: Some(ContentKind::SkillGroup),
+            id: Some(Uuid::nil()),
+            trigger: Some(Trigger::Schedule),
         }
     }
 
@@ -255,14 +324,20 @@ mod tests {
             [
                 "count",
                 "csrf",
+                "id",
+                "kind",
                 "recoveryCodesRemaining",
                 "retryAfterSecs",
                 "scope",
-                "step"
+                "step",
+                "trigger"
             ]
         );
         for (k, v) in obj {
-            let closed = v.is_number()
+            // `id` is a content uuid (005 R11): an identifier, never user text.
+            let uuid = k == "id" && v.as_str().is_some_and(|s| Uuid::try_parse(s).is_ok());
+            let closed = uuid
+                || v.is_number()
                 || v.as_str().is_some_and(|s| {
                     s.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') && s.len() <= 32
                 });
@@ -341,12 +416,15 @@ pub enum Page {
 
 /// One page of events, newest first, and whether more exist beyond each end it was read toward.
 /// Reads `limit + 1` rows to learn whether there is a further page.
+/// `only`: restrict the page (and so its cursors) to these types; `None` is every type.
 pub async fn page(
     pool: &sqlx::PgPool,
     which: Page,
     limit: i64,
+    only: Option<&[EventType]>,
 ) -> Result<(Vec<Row>, bool), sqlx::Error> {
     let take = limit + 1;
+    let only: Option<Vec<String>> = only.map(|t| t.iter().map(|e| e.as_str()).collect());
     let mut rows = match which {
         Page::Newest => {
             sqlx::query_as!(
@@ -355,9 +433,11 @@ pub async fn page(
                           outcome AS "outcome: Outcome", source, browser,
                           details::text AS "details!"
                    FROM security_events
+                   WHERE ($2::text[] IS NULL OR event_type::text = ANY($2))
                    ORDER BY occurred_at DESC, id DESC
                    LIMIT $1"#,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?
@@ -370,11 +450,13 @@ pub async fn page(
                           details::text AS "details!"
                    FROM security_events
                    WHERE (occurred_at, id) < ($1, $2)
+                     AND ($4::text[] IS NULL OR event_type::text = ANY($4))
                    ORDER BY occurred_at DESC, id DESC
                    LIMIT $3"#,
                 c.at,
                 c.id,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?
@@ -387,11 +469,13 @@ pub async fn page(
                           details::text AS "details!"
                    FROM security_events
                    WHERE (occurred_at, id) > ($1, $2)
+                     AND ($4::text[] IS NULL OR event_type::text = ANY($4))
                    ORDER BY occurred_at ASC, id ASC
                    LIMIT $3"#,
                 c.at,
                 c.id,
                 take,
+                only.as_deref(),
             )
             .fetch_all(pool)
             .await?

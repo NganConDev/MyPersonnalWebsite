@@ -3,10 +3,10 @@ import 'server-only';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
-import { appEnv } from '@/content';
 import { localize } from '@/content/load';
 import type { Locale } from '@/content/model';
 
+import { appEnv } from '../env';
 import { site } from '../site';
 import { canonicalOrigin, indexable, pageMeta } from './index';
 
@@ -31,17 +31,19 @@ export async function meta(
     type?: 'website' | 'profile' | 'article';
   },
 ): Promise<Metadata> {
-  const s = site(locale);
+  const s = await site(locale);
   const base = await origin();
   const share = s.set.profile?.shareImage;
   return pageMeta({
     origin: base,
-    image: share && {
-      url: `${base}/media/${share.file}`,
-      width: share.width,
-      height: share.height,
-      alt: localize(share.alt, locale).text ?? '',
-    },
+    image: share?.url
+      ? {
+          url: `${base}${share.url}`,
+          width: share.width,
+          height: share.height,
+          alt: localize(share.alt, locale).text ?? '',
+        }
+      : undefined,
     locale,
     path,
     siteName: s.name?.text ?? s.copy.homeTitle,

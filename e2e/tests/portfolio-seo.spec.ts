@@ -94,8 +94,13 @@ test.describe('production with nothing published', () => {
     for (const path of [
       ...PUBLIC,
       '/vi/contact',
+      // 005 T039: the 003 Next file routes are gone; the API's byte routes serve public media
+      // only, and nothing is published here.
       '/en/resume/file',
       '/media/fixtures/assets/architecture.svg',
+      '/media/00000000-0000-4000-8000-000000000000/00000000/original.png',
+      '/files/00000000-0000-4000-8000-000000000000/00000000/resume.pdf',
+      '/files/00000000-0000-4000-8000-000000000000/00000000/view/resume.pdf',
     ]) {
       const response = await request.get(path);
       expect(response.status(), path).toBe(404);

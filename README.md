@@ -129,6 +129,66 @@ code step leads straight to enrolling a new authenticator.
 **Old volumes**: a database created before Feature 004 needs the one-time `make db-roles` upgrade
 described under [Run it](#run-it) before `make up`; nothing is deleted.
 
+## Media and content import: operator runbook
+
+Uploaded media (Feature 005) lives on the Docker volume `media`, mounted at
+`/var/lib/platform/media` in the `api` container only. It is never written to an image, and
+the database holds only metadata, so **a database backup alone does not restore the files**.
+The `api` service restarts on failure (`restart: unless-stopped`) and is capped at `mem_limit: 2g`;
+`MEDIA_INGEST_PERMITS` (1–8, default 2) bounds concurrent ingests, so an overrun restarts `api`
+and never touches Postgres.
+
+**Back up** media and the database together, from the same moment. Archive the volume read-only:
+
+```sh
+docker run --rm -v personal002_media:/m:ro -v "$PWD/.local/backup":/b alpine \
+  tar -C /m -czf /b/media-$(date +%Y%m%d).tar.gz .
+```
+
+(Replace the project prefix with your compose project. Reading the owner's volume read-only is
+safe; never write to it for a test.)
+
+**Restore** only into a throwaway or freshly created volume, then start the stack on it:
+
+```sh
+docker volume create restore_media
+docker run --rm -v restore_media:/m -v "$PWD/.local/backup":/b:ro alpine \
+  tar -C /m -xzf /b/media-YYYYMMDD.tar.gz
+```
+
+Restoring over the owner's live volume is an owner decision, not a test step. Verify a backup by
+restoring it into a copy and opening a few `/media/…` URLs there.
+
+**Trash sweep**: deleting an asset moves its files to `trash/` rather than removing them. The
+hourly sweep removes `trash/` entries older than **48 hours**, `tmp/` leftovers older than an
+hour, and `objects/` directories with no database row. A backup taken within 48 hours of a delete
+therefore still finds every file its database rows reference. Take the database dump and the
+media archive back to back.
+
+**Export and import** of the existing portfolio content (one time, then keyed by `import_key`, so
+re-runs skip what exists and never update it):
+
+```sh
+pnpm --filter web content:export --out .local/005/export.json
+# 1. Dry run: prints the per-type summary and writes nothing.
+docker compose --env-file .env -f infra/compose.yaml run --rm -v "$PWD/.local/005:/import:ro" \
+  api portfolio import /import/export.json --assets /import --dry-run
+# 2. The real run: --confirm-real-import instead of --dry-run (a second run must report 0 created).
+```
+
+- **Owner-gated.** Every real import refuses (exit 7) without `--confirm-real-import`, on any
+  stack: inside compose every stack reaches its database as `db:5432`, so the port tells nothing.
+  `--dry-run` needs no flag. On the owner's stack the real import is an owner decision; do the
+  dry run first and review its summary.
+- **Fixtures are for test stacks only.** `content:export --fixtures` and `portfolio import
+--fixtures` use synthetic content on the isolated stack (`personal004t`), never real content.
+  `portfolio import --fixtures` needs `APP_ENV=test` and refuses (exit 7) a database holding any
+  row it did not create (fixture keys are `fixture:<key>`).
+- Exit codes: 0 done (even with drafted items), 2 invalid export file, 7 refused (confirmation
+  missing, or `--fixtures` outside a test environment or onto real content),
+  1 other errors. Export files and `.local/` stay out of git and out of every image
+  (`.dockerignore`); `make artifact-check` verifies the images.
+
 ## Status
 
 - Acceptance evidence: [`specs/001-platform-foundation/acceptance.md`](specs/001-platform-foundation/acceptance.md),

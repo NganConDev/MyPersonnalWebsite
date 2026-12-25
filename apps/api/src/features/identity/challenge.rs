@@ -28,7 +28,11 @@ pub enum CreateError {
     Database(#[from] sqlx::Error),
 }
 
-pub async fn create(pool: &PgPool, source: &str, browser: &str) -> Result<Issued, CreateError> {
+pub async fn create<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
     let token = NewToken::generate()?;
     let id = Uuid::new_v4();
     sqlx::query!(
@@ -41,7 +45,7 @@ pub async fn create(pool: &PgPool, source: &str, browser: &str) -> Result<Issued
         truncate(source),
         truncate(browser),
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(Issued { id, token })
 }

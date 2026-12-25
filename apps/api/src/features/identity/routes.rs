@@ -415,9 +415,17 @@ async fn sign_in(
             .map_err(internal("rehash"))?;
     }
 
-    // Decided under the identity lock: an enrollment finishing now either ends the session made
-    // here or is already seen, so no password-only session outlives it.
+    // Decided under the identity lock: a password change, reset or enrollment finishing now either
+    // ends what is made here or is already seen, so nothing earned from a password outlives it.
     let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    if !owner::password_unchanged(&mut *tx, &owner)
+        .await
+        .map_err(internal("password recheck"))?
+    {
+        // The password checked above is no longer the owner's: a wrong password.
+        tx.rollback().await.map_err(internal("rollback"))?;
+        return Err(fail(&state, &client, EventType::PasswordFailed, Step::SignIn).await);
+    }
     let verified = totp::has_verified(&mut *tx, owner.id)
         .await
         .map_err(internal("totp lookup"))?;
@@ -456,11 +464,11 @@ async fn sign_in(
         };
         return Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response());
     }
-    tx.rollback().await.map_err(internal("rollback"))?;
 
-    let issued = challenge::create(&state.pool, &client.source, &client.browser)
+    let issued = challenge::create(&mut *tx, &client.source, &client.browser)
         .await
         .map_err(|e| ApiError::internal("challenge create", e))?;
+    tx.commit().await.map_err(internal("commit"))?;
     let cookie = sessions::set_cookie(CookieKind::Challenge, secure, issued.token.expose());
     let body = SignInResponse {
         next: SignInNext::SecondFactor,

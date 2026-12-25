@@ -29,6 +29,13 @@ async fn events(admin: &PgPool, kind: &str) -> i64 {
     .unwrap()
 }
 
+async fn open_challenges(admin: &PgPool) -> i64 {
+    sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM auth_challenges WHERE consumed_at IS NULL"#)
+        .fetch_one(admin)
+        .await
+        .unwrap()
+}
+
 /// Sessions that have not ended.
 async fn live(admin: &PgPool) -> Vec<Uuid> {
     sqlx::query_scalar!("SELECT id FROM sessions WHERE revoked_at IS NULL")
@@ -193,12 +200,41 @@ async fn concurrent_sign_ins_that_both_upgrade_the_hash_both_succeed(admin: PgPo
         let r = t.await.unwrap();
         assert_eq!(r.status, StatusCode::OK, "{}", r.text);
     }
+    assert_eq!(open_challenges(&admin).await, 2);
     assert_eq!(
         password::verify(PASSWORD, &stored_hash(&admin).await),
         Verification::Match {
             needs_rehash: false
         }
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_sign_in_with_a_password_changed_meanwhile_is_refused(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    let owner = provision(&pool, true).await;
+    let (mut b, csrf, _) = full(&pool, &admin, owner, "203.0.113.9:4000").await;
+
+    let (hasher, release) = held_hasher().await;
+    let mut late = Browser::with_hasher(pool.clone(), "198.51.100.7:4000", hasher);
+    let sign_in = tokio::spawn(async move {
+        let r = late.sign_in(USERNAME, PASSWORD).await;
+        (late, r)
+    });
+    until_reserved(&admin, None).await;
+    let r = change_password(&mut b, &csrf).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    drop(release);
+
+    let (late, r) = sign_in.await.unwrap();
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{}", r.text);
+    assert!(!late.jar.contains_key("nnk_challenge"));
+    assert_eq!(open_challenges(&admin).await, 0);
+    // The same answer and record as a sign-in that began after the change.
+    let mut after = Browser::new(pool.clone(), "198.51.100.8:4000");
+    let wrong = after.sign_in(USERNAME, PASSWORD).await;
+    assert_eq!(r.generic(), wrong.generic());
+    assert_eq!(events(&admin, "password_failed").await, 2);
 }
 
 // The code step had its proof checked when the password change began: the change completes, and

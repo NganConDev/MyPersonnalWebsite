@@ -7,6 +7,7 @@ pub mod cli;
 pub mod events;
 pub mod extract;
 pub mod jobs;
+mod lock;
 pub mod owner;
 pub mod password;
 pub mod recovery;

@@ -185,3 +185,49 @@ async fn the_advisory_lock_blocks_a_second_concurrent_run(admin: PgPool) {
         }
     ));
 }
+
+// Sign-ins and revocations wait for rows the cleanup holds, so it holds none during the purge,
+// which connects to the database again and has no fixed length.
+#[sqlx::test(migrations = false)]
+async fn no_session_is_locked_while_events_are_purged(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    require_matching_logins(&admin, &[(retention_user(), "RETENTION_DB_PASSWORD")]).await;
+    let dead = dead_session(&admin, "idle", 25).await;
+    let mut hold = admin.begin().await.unwrap();
+    sqlx::raw_sql("LOCK TABLE security_events IN SHARE MODE")
+        .execute(&mut *hold)
+        .await
+        .unwrap();
+    let options = retention_options(&admin, &retention_password());
+    let run = tokio::spawn(async move { jobs::run_once(&pool, Some(&options)).await });
+    for n in 0.. {
+        let purging = sqlx::query_scalar!(
+            r#"SELECT count(*) AS "n!" FROM pg_stat_activity
+               WHERE datname = current_database() AND wait_event_type = 'Lock'"#
+        )
+        .fetch_one(&admin)
+        .await
+        .unwrap();
+        if purging == 1 {
+            break;
+        }
+        assert!(n < 500, "the purge never started");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let free = sqlx::query!(
+        "SELECT id FROM sessions WHERE id = $1 FOR UPDATE NOWAIT",
+        dead
+    )
+    .fetch_one(&admin)
+    .await;
+    assert!(free.is_ok(), "{free:?}");
+    hold.rollback().await.unwrap();
+    let run = run.await.unwrap().unwrap();
+    assert_eq!(
+        run,
+        Run::Done {
+            sessions_deleted: 1,
+            events_purged: Some(0)
+        }
+    );
+}

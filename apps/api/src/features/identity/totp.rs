@@ -197,17 +197,6 @@ pub fn code_at(secret: &[u8], unix_time: u64) -> Option<String> {
 
 // --- Storage (data-model.md § owner_totp) -------------------------------------------------------
 
-/// Serializes the end of an enrollment with password sign-ins that would open an enrollment
-/// session ("nnk" + feature 004 + lock 2), until the transaction ends. It must be the first lock
-/// taken: nothing that holds another lock waits for it, so it adds no deadlock.
-pub async fn lock_enrollment(tx: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
-    const KEY: i64 = 0x006e_6e6b_0004_0002;
-    sqlx::query!("SELECT pg_advisory_xact_lock($1)", KEY)
-        .execute(tx)
-        .await?;
-    Ok(())
-}
-
 /// A stored, still-encrypted secret.
 pub struct Stored {
     pub secret_ciphertext: Vec<u8>,

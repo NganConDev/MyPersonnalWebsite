@@ -17,8 +17,9 @@ type Side = { name: string; value: string; error?: string };
 
 /**
  * §6.3: one label, two columns (English / Tiếng Việt, each input `lang`-tagged, accessible name
- * "Title, English"), side by side when the container is ≥ 640px, stacked below. Counters are
- * announced politely only at 90% and at the limit; over the limit is an inline error.
+ * "Title, English"), side by side when the container is ≥ 27rem (long text only from a 64rem
+ * viewport), stacked below. Counters are announced politely only at 90% and at the limit; over the
+ * limit is an inline error.
  * An omitted column collapses to its note.
  */
 export function BilingualField({

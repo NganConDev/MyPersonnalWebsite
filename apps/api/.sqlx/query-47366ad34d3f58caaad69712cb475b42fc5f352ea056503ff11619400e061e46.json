@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,\n                                 idle_expires_at, absolute_expires_at, reauthenticated_at,\n                                 rotated_from, browser, source, owner_id)\n           VALUES ($1, $2, $3, $4, $5, now(), LEAST(now() + $6, $7), $7, $8, $9, $10, $11, $12)",
+  "query": "INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,\n                                 idle_expires_at, absolute_expires_at, reauthenticated_at,\n                                 rotated_from, browser, source, owner_id, recovery_sign_in,\n                                 sign_in_id)\n           VALUES ($1, $2, $3, $4, $5, now(), LEAST(now() + $6, $7), $7, $8, $9, $10, $11, $12,\n                   $13, $14)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -26,10 +26,12 @@
         "Uuid",
         "Text",
         "Text",
+        "Uuid",
+        "Bool",
         "Uuid"
       ]
     },
     "nullable": []
   },
-  "hash": "d2878fcbff82f4af80f0962da63673e2e1eea519a621af614f016c308d8882bb"
+  "hash": "47366ad34d3f58caaad69712cb475b42fc5f352ea056503ff11619400e061e46"
 }

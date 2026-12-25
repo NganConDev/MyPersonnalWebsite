@@ -197,12 +197,15 @@ pub fn code_at(secret: &[u8], unix_time: u64) -> Option<String> {
 
 // --- Storage (data-model.md § owner_totp) -------------------------------------------------------
 
-/// DM `owner_totp.state`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
-#[sqlx(type_name = "totp_state", rename_all = "snake_case")]
-pub enum State {
-    Pending,
-    Verified,
+/// Serializes the end of an enrollment with password sign-ins that would open an enrollment
+/// session ("nnk" + feature 004 + lock 2), until the transaction ends. It must be the first lock
+/// taken: nothing that holds another lock waits for it, so it adds no deadlock.
+pub async fn lock_enrollment(tx: &mut sqlx::PgConnection) -> Result<(), sqlx::Error> {
+    const KEY: i64 = 0x006e_6e6b_0004_0002;
+    sqlx::query!("SELECT pg_advisory_xact_lock($1)", KEY)
+        .execute(tx)
+        .await?;
+    Ok(())
 }
 
 /// A stored, still-encrypted secret.
@@ -218,33 +221,32 @@ impl std::fmt::Debug for Stored {
     }
 }
 
-pub async fn stored(
-    pool: &sqlx::PgPool,
-    owner_id: Uuid,
-    state: State,
-) -> Result<Option<Stored>, sqlx::Error> {
+/// The verified secret.
+pub async fn stored(pool: &sqlx::PgPool, owner_id: Uuid) -> Result<Option<Stored>, sqlx::Error> {
     sqlx::query_as!(
         Stored,
         r#"SELECT secret_ciphertext, nonce, key_id FROM owner_totp
-           WHERE owner_id = $1 AND state = $2
-             AND (state = 'verified' OR created_at > now() - interval '10 minutes')"#,
+           WHERE owner_id = $1 AND state = 'verified'"#,
         owner_id,
-        state as State,
     )
     .fetch_optional(pool)
     .await
 }
 
-/// The pending secret and when it expires (10 minutes after it was created).
+/// The pending secret `sign_in` started and when it expires (10 minutes after it was created).
+/// A secret started by another sign-in is as good as none.
 pub async fn pending(
     pool: &sqlx::PgPool,
     owner_id: Uuid,
+    sign_in: Uuid,
 ) -> Result<Option<(Stored, time::OffsetDateTime)>, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT secret_ciphertext, nonce, key_id, created_at + interval '10 minutes' AS "expires!"
            FROM owner_totp
-           WHERE owner_id = $1 AND state = 'pending' AND created_at > now() - interval '10 minutes'"#,
+           WHERE owner_id = $1 AND state = 'pending' AND sign_in_id = $2
+             AND created_at > now() - interval '10 minutes'"#,
         owner_id,
+        sign_in,
     )
     .fetch_optional(pool)
     .await?;
@@ -260,13 +262,16 @@ pub async fn pending(
     }))
 }
 
-pub async fn has_verified(pool: &sqlx::PgPool, owner_id: Uuid) -> Result<bool, sqlx::Error> {
+pub async fn has_verified<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: Uuid,
+) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM owner_totp WHERE owner_id = $1 AND state = 'verified')
            AS "e!""#,
         owner_id
     )
-    .fetch_one(pool)
+    .fetch_one(executor)
     .await
 }
 
@@ -275,16 +280,14 @@ pub async fn has_verified(pool: &sqlx::PgPool, owner_id: Uuid) -> Result<bool, s
 pub async fn use_step<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     owner_id: Uuid,
-    state: State,
     step: u64,
 ) -> Result<bool, sqlx::Error> {
     let step = i64::try_from(step).unwrap_or(i64::MAX);
     let done = sqlx::query!(
-        r#"UPDATE owner_totp SET last_used_step = $3
-           WHERE owner_id = $1 AND state = $2
-             AND (last_used_step IS NULL OR last_used_step < $3)"#,
+        r#"UPDATE owner_totp SET last_used_step = $2
+           WHERE owner_id = $1 AND state = 'verified'
+             AND (last_used_step IS NULL OR last_used_step < $2)"#,
         owner_id,
-        state as State,
         step,
     )
     .execute(executor)
@@ -292,23 +295,28 @@ pub async fn use_step<'e>(
     Ok(done.rows_affected() == 1)
 }
 
-/// Starts or restarts enrollment: replaces any pending secret with a new one, sealed.
+/// Starts or restarts enrollment for `sign_in`: replaces any pending secret, whichever sign-in
+/// started it, with a new one, sealed.
 pub async fn store_pending<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     owner_id: Uuid,
+    sign_in: Uuid,
     sealed: &Sealed,
 ) -> Result<time::OffsetDateTime, sqlx::Error> {
     sqlx::query_scalar!(
-        r#"INSERT INTO owner_totp (owner_id, state, secret_ciphertext, nonce, key_id, created_at)
-           VALUES ($1, 'pending', $2, $3, $4, now())
+        r#"INSERT INTO owner_totp (owner_id, state, secret_ciphertext, nonce, key_id, created_at,
+                                   sign_in_id)
+           VALUES ($1, 'pending', $2, $3, $4, now(), $5)
            ON CONFLICT (owner_id, state) DO UPDATE SET
              secret_ciphertext = EXCLUDED.secret_ciphertext, nonce = EXCLUDED.nonce,
-             key_id = EXCLUDED.key_id, last_used_step = NULL, created_at = now()
+             key_id = EXCLUDED.key_id, last_used_step = NULL, created_at = now(),
+             sign_in_id = EXCLUDED.sign_in_id
            RETURNING created_at + interval '10 minutes'"#,
         owner_id,
         sealed.ciphertext,
         &sealed.nonce[..],
         sealed.key_id,
+        sign_in,
     )
     .fetch_one(executor)
     .await
@@ -332,7 +340,8 @@ pub async fn promote(
     .execute(&mut *tx)
     .await?;
     let done = sqlx::query!(
-        r#"UPDATE owner_totp SET state = 'verified', verified_at = now(), last_used_step = $4
+        r#"UPDATE owner_totp SET state = 'verified', verified_at = now(), last_used_step = $4,
+                  sign_in_id = NULL
            WHERE owner_id = $1 AND state = 'pending'
              AND secret_ciphertext = $2 AND nonce = $3
              AND created_at > now() - interval '10 minutes'"#,

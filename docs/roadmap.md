@@ -21,6 +21,10 @@ product context. This file holds sequence, structure and boundaries.
 | 011      | Monetization                                     | 006, 009, 010        | Configurable ad placements, off by default                                                                                                                                                                   |
 | 012      | AI Prompt Library                                | 004, 009             | Prompts, versions, runs, models, tokens, cost, evaluations, comparisons                                                                                                                                      |
 
+**Status (2026-12-25):** 001 to 004, including 003A, are merged to `main`. 005 is built, in
+open draft pull request [#10](https://github.com/NganConDev/MyPersonnalWebsite/pull/10). 006 and
+later have no branch on GitHub yet. [The merge queue](merge-queue.md) holds the current state of each pull request.
+
 **Recommended order:** 003A → 004 → 005 → 006 → 006A → 007 → 008 → 009 → 010 → 011 → 012.
 
 **Delivery model: vertical slices.** Each feature ships whole before the next starts, in this order:
@@ -57,12 +61,17 @@ they ship.
   - audit logging
 - Before any authenticated surface is exposed publicly, 010's production security checklist must pass.
 
+Status on 2026-12-25: 004 merged to `main` on 2026-12-24. GitHub CI runs on every pull request, but
+branch protection on `main` is off. The security review is agent-prepared, and the owner's sign-off
+(G001) is open, as are the other owner gates of 004 (G002–G005).
+
 Still carried over and pending:
 
 - Feature 003 TC01–TC10, D4 and `SITE_URL`.
 - The manual screen-reader checks.
 - Feature 002 T032.
-- The deferred GitHub CI and branch protection, which are now gates on 004.
+- Branch protection on `main`, which was a gate on 004 and is still off.
+- Feature 004 owner gates G001–G005.
 
 ## 2. Sitemap
 
@@ -89,7 +98,7 @@ Header navigation: Work · Writing · Library · About · Contact. Résumé stay
 About. Library is added to the header only once it has published documents.
 
 Private workspace (`/workspace`): never in the sitemap, always `noindex`, and locked to the owner.
-The workspace is English-first. Whether it is also translated is a decision for Feature 004.
+The workspace is available in English and Vietnamese (004).
 
 ```
 /workspace/sign-in
@@ -143,7 +152,7 @@ Backend modules (Rust) each have a narrow public interface. The arrows show whic
 ```
 core (db, error, telemetry, timeout)       existing
 health                                     existing
-identity   ── owner account, sessions, audit log
+identity   ── owner account, sessions, audit log       existing
 media      ── files, variants, MediaStore              → identity
 publishing ── state, visibility, slugs, i18n fields    → identity
 portfolio  ── profile, experience, education, skills, projects, résumé
@@ -172,7 +181,10 @@ Conceptual data relationships (no migrations until each spec is approved):
 
 Extension points are named only where a second implementation is foreseen. Examples are the `MediaStore` interface (disk now, object storage later) and the AI provider adapter in 012. Nothing else is abstracted ahead of need.
 
-## 5. Recommended next feature: 003A Brand and icons
+## 5. Previously recommended feature: 003A Brand and icons (merged)
+
+003A merged to `main` on 2026-12-22. This section keeps its original scope for reference. The next
+feature in the recommended order is 005, in draft pull request #10.
 
 **Goal:** give the public site its identity and a consistent set of icons without changing the
 approved look.
@@ -200,15 +212,14 @@ In scope:
 Out of scope: redesigning the logo, any colour or type changes, new page layouts, workspace
 screens (004), and any backend, database or API change.
 
-The specification is `specs/003a-brand-and-icons/spec.md`. The owner has shown the logo as a
-screenshot, but the original vector file has not been supplied yet. A screenshot cannot be the
-source, because tracing it would redraw the geometry.
+The specification is `specs/003a-brand-and-icons/spec.md`. The logo source is the
+PNG the owner approved on 2026-12-21, used without tracing or redrawing. No vector source exists.
 
 ## 6. Open decisions
 
 These are settled in the relevant specs:
 
-- authentication method (004)
+- authentication method (004): settled, a password plus an authenticator code (TOTP)
 - video hosting (006)
 - whether to publish the activity heatmap (008)
 - hosting and domain (010)

@@ -14,7 +14,7 @@ implementation, not now. Every table lives in `public` and is owned by `app_migr
 | owner_singleton | boolean NOT NULL DEFAULT true UNIQUE CHECK (owner_singleton) | At most one row, ever |
 | username | text NOT NULL | 3–32 characters from `[a-z0-9._-]`, compared case-folded |
 | password_hash | text NOT NULL | Argon2id PHC string |
-| password_changed_at | timestamptz NOT NULL | |
+| password_changed_at | timestamptz NOT NULL | Moves with every password change and reset, never with a rehash; a sign-in in progress is checked against it (R21) |
 | failed_attempts | integer NOT NULL DEFAULT 0 | Consecutive failures for the account slow-down (R6) |
 | next_attempt_at | timestamptz NULL | Reserved atomically before each attempt (R6) |
 | ceiling_until | timestamptz NULL | Set after 100 consecutive failures within 24 h |
@@ -58,7 +58,7 @@ code was checked.
 | csrf_hash | bytea NOT NULL | |
 | attempts | smallint NOT NULL DEFAULT 0 | Burned at 5 |
 | expires_at | timestamptz NOT NULL | Created time + 5 minutes |
-| consumed_at | timestamptz NULL | Single use |
+| consumed_at | timestamptz NULL | Single use. Also set when the challenge is cancelled, or used after it expired (recorded once) |
 | source, browser | text | As in sessions |
 
 ### sessions

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET revoked_at = now(), revoked_reason = $2\n           WHERE revoked_at IS NULL\n             AND COALESCE(sign_in_id, id) =\n                 (SELECT COALESCE(s.sign_in_id, s.id) FROM sessions s WHERE s.id = $1)\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "session_end_reason",
+            "kind": {
+              "Enum": [
+                "sign_out",
+                "revoked",
+                "revoke_others",
+                "password_changed",
+                "authenticator_replaced",
+                "recovery_used",
+                "operator_reset",
+                "rotated",
+                "authenticator_enrolled"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c3958cd4e313ed0320c848788ef453cedd9c22b3af81dd6d60790f54048b8434"
+}

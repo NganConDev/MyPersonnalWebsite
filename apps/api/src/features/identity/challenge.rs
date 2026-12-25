@@ -8,6 +8,7 @@ use std::time::Duration;
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::events::{self, Event, EventType, Outcome};
 use super::sessions::{self, NewToken, truncate};
 use super::throttle::CHALLENGE_ATTEMPTS;
 use crate::core::random::RandomError;
@@ -28,7 +29,11 @@ pub enum CreateError {
     Database(#[from] sqlx::Error),
 }
 
-pub async fn create(pool: &PgPool, source: &str, browser: &str) -> Result<Issued, CreateError> {
+pub async fn create<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
     let token = NewToken::generate()?;
     let id = Uuid::new_v4();
     sqlx::query!(
@@ -41,7 +46,7 @@ pub async fn create(pool: &PgPool, source: &str, browser: &str) -> Result<Issued
         truncate(source),
         truncate(browser),
     )
-    .execute(pool)
+    .execute(executor)
     .await?;
     Ok(Issued { id, token })
 }
@@ -53,6 +58,7 @@ pub struct Found {
     pub csrf_hash: Vec<u8>,
     /// Unconsumed, unexpired and with attempts left.
     pub usable: bool,
+    /// Expired, and neither used, cancelled nor recorded as expired.
     pub expired: bool,
 }
 
@@ -61,7 +67,7 @@ pub async fn find(pool: &PgPool, token_hash: &[u8; 32]) -> Result<Option<Found>,
         Found,
         r#"SELECT id, csrf_hash,
                   (consumed_at IS NULL AND expires_at > now() AND attempts < $2) AS "usable!",
-                  (expires_at <= now()) AS "expired!"
+                  (consumed_at IS NULL AND expires_at <= now()) AS "expired!"
            FROM auth_challenges WHERE token_hash = $1"#,
         &token_hash[..],
         CHALLENGE_ATTEMPTS,
@@ -96,6 +102,31 @@ pub async fn consume<'e>(
     .execute(executor)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// A challenge presented after it expired, on its first use since: closed, and the
+/// `challenge_expired` event recorded with it. Later and concurrent uses change nothing, so one
+/// challenge writes at most one event.
+pub async fn take_expired(
+    pool: &PgPool,
+    id: Uuid,
+    source: &str,
+    browser: &str,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let taken = sqlx::query!(
+        "UPDATE auth_challenges SET consumed_at = now()
+         WHERE id = $1 AND consumed_at IS NULL AND expires_at <= now()",
+        id
+    )
+    .execute(&mut *tx)
+    .await?;
+    if taken.rows_affected() == 1 {
+        let event =
+            Event::new(EventType::ChallengeExpired, Outcome::Failure).client(source, browser);
+        events::record(&mut *tx, &event).await?;
+    }
+    tx.commit().await
 }
 
 /// Cancels every outstanding challenge: after a password change or an authenticator

@@ -331,7 +331,8 @@ pub async fn mark_reauthenticated(
     .await
 }
 
-/// Ends every other live session of the owner (FR-027). Returns how many.
+/// Ends every other live session of the owner (FR-027). Returns how many. Under the identity
+/// lock: otherwise it can miss a session that is rotating.
 pub async fn revoke_others<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     keep: uuid::Uuid,
@@ -389,6 +390,41 @@ pub async fn revoke<'e>(
     .execute(executor)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// Ends the live session of the sign-in that session `id` belongs to (DM `sessions.sign_in_id`):
+/// `id` itself, or the one its token has rotated to since. A sign-in has at most one, because
+/// rotation never forks. Returns the session that ended.
+pub async fn revoke_sign_in<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: uuid::Uuid,
+    reason: EndReason,
+) -> Result<Option<uuid::Uuid>, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"UPDATE sessions SET revoked_at = now(), revoked_reason = $2
+           WHERE revoked_at IS NULL
+             AND COALESCE(sign_in_id, id) =
+                 (SELECT COALESCE(s.sign_in_id, s.id) FROM sessions s WHERE s.id = $1)
+           RETURNING id"#,
+        id,
+        reason as EndReason,
+    )
+    .fetch_optional(executor)
+    .await
+}
+
+/// Whether the session has not ended. For a request that waited for the identity lock after its
+/// session was validated.
+pub async fn not_ended<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: uuid::Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1 AND revoked_at IS NULL) AS "e!""#,
+        id
+    )
+    .fetch_one(executor)
+    .await
 }
 
 #[derive(Debug, thiserror::Error)]

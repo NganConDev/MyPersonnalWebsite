@@ -16,6 +16,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::watch;
 
 use super::events::{self, Details, Event, EventType, Outcome};
+use super::lock;
 use crate::core::db::error_kind;
 
 pub const FIRST_RUN_DELAY: Duration = Duration::from_secs(60);
@@ -54,6 +55,14 @@ pub async fn run_once(
         return Ok(Run::Skipped);
     }
 
+    // The purge uses another connection and has no fixed length, so it comes before any row is
+    // locked: sign-ins and revocations wait for those.
+    let purged = match retention {
+        None => None,
+        Some(options) => Some(purge(options).await),
+    };
+
+    lock::acquire(&mut tx).await?;
     let sessions_deleted = sqlx::query!(
         r#"DELETE FROM sessions
            WHERE LEAST(COALESCE(revoked_at, 'infinity'), idle_expires_at, absolute_expires_at)
@@ -77,10 +86,10 @@ pub async fn run_once(
     .execute(&mut *tx)
     .await?;
 
-    let events_purged = match retention {
+    let events_purged = match purged {
         None => None,
-        Some(options) => {
-            let (outcome, count) = match purge(options).await {
+        Some(result) => {
+            let (outcome, count) = match result {
                 Ok(n) => (Outcome::Success, Some(n)),
                 Err(err) => {
                     tracing::error!(error = error_kind(&err), "security event purge failed");

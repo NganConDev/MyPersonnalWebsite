@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use api::features::identity::password::{self, Hasher};
 use api::features::identity::{owner, totp};
 use axum::Router;
 use axum::body::Body;
@@ -38,6 +39,63 @@ pub async fn provision(pool: &PgPool, with_totp: bool) -> Uuid {
         .unwrap();
     }
     id
+}
+
+/// Test-only: a hash of [`PASSWORD`] made with weaker parameters, as an earlier release might
+/// have, so the next sign-in upgrades it. The password itself has not changed.
+pub async fn store_weak_hash(admin: &PgPool) {
+    use argon2::password_hash::PasswordHasher;
+    let params = argon2::Params::new(8, 1, 1, None).unwrap();
+    let weak = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+        .hash_password_with_salt(PASSWORD.as_bytes(), &[7; 16])
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        password::verify(PASSWORD, &weak),
+        password::Verification::Match { needs_rehash: true }
+    );
+    sqlx::query!("UPDATE owner SET password_hash = $1", weak)
+        .execute(admin)
+        .await
+        .unwrap();
+}
+
+/// A hasher whose only permit is taken: a request that reaches its password check has read the
+/// stored hash and waits there, until the sender is used or dropped.
+pub async fn held_hasher() -> (Hasher, std::sync::mpsc::Sender<()>) {
+    let hasher = Hasher::new(1, std::time::Duration::from_secs(60));
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    let (started, running) = tokio::sync::oneshot::channel();
+    let holder = hasher.clone();
+    tokio::spawn(async move {
+        holder
+            .run(move || {
+                let _ = started.send(());
+                let _ = wait.recv();
+            })
+            .await
+    });
+    running.await.unwrap();
+    (hasher, release)
+}
+
+/// Waits until an attempt later than `after` has read the stored hash (its account reservation
+/// is committed); returns when that was.
+pub async fn until_reserved(
+    admin: &PgPool,
+    after: Option<time::OffsetDateTime>,
+) -> Option<time::OffsetDateTime> {
+    for _ in 0..500 {
+        let at = sqlx::query_scalar!("SELECT next_attempt_at FROM owner")
+            .fetch_one(admin)
+            .await
+            .unwrap();
+        if at.is_some() && at != after {
+            return at;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("no attempt reached the password check");
 }
 
 fn now() -> u64 {
@@ -98,6 +156,19 @@ pub struct Browser {
 }
 
 impl Browser {
+    /// Like [`Browser::new`], with password checks going through `hasher`.
+    pub fn with_hasher(pool: PgPool, peer: &str, hasher: Hasher) -> Self {
+        let settings = api::features::identity::Settings {
+            hasher,
+            ..identity()
+        };
+        Self {
+            app: with_peer(api::build_app(api::AppState::new(pool, settings)), peer),
+            jar: BTreeMap::new(),
+            origin: Some(ORIGIN.to_owned()),
+        }
+    }
+
     pub fn new(pool: PgPool, peer: &str) -> Self {
         Self {
             app: with_peer(api::build_app(state(pool)), peer),

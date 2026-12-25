@@ -4,7 +4,8 @@
 //!
 //! Order on credential steps (R6): CSRF, then the source reservation, then the account (and
 //! challenge) reservation, then hashing off the runtime with no connection held, then one short
-//! statement or transaction to record the result.
+//! statement or transaction to record the result. Transactions that touch sessions or credentials
+//! begin with the identity lock (`lock.rs`, R21).
 
 use axum::Json;
 use axum::extract::State;
@@ -18,7 +19,7 @@ use utoipa_axum::routes;
 use super::events::{self, Details, Event, EventType, Outcome, Step, ThrottleScope};
 use super::extract::{self, Client, JsonBody, Session, level};
 use super::sessions::{self, CookieKind, EndReason, Level, NewToken};
-use super::{challenge, owner, password, recovery, throttle, totp};
+use super::{challenge, lock, owner, password, recovery, throttle, totp};
 use crate::AppState;
 use crate::core::error::{ApiError, Problem};
 
@@ -245,6 +246,23 @@ async fn verified_step(
     Ok(totp::check(&secret, code, now))
 }
 
+/// Begins an identity transaction for a session that is still live once the lock is held. One
+/// that a concurrent request ended or rotated is `401`: it must not end other sessions.
+async fn begin_as(
+    state: &AppState,
+    live: &sessions::Live,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, ApiError> {
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    if sessions::not_ended(&mut *tx, live.id)
+        .await
+        .map_err(internal("session recheck"))?
+    {
+        Ok(tx)
+    } else {
+        Err(ApiError::Unauthenticated)
+    }
+}
+
 /// Rotates the current session in `tx` (R3), keeping its absolute expiry. A session that a
 /// concurrent request already rotated or revoked is `401`.
 async fn rotate_current(
@@ -392,17 +410,22 @@ async fn sign_in(
             .run(move || password::hash(&password::normalize(&candidate)))
             .await
     {
-        owner::update_hash(&state.pool, owner.id, &hash)
+        owner::update_hash(&state.pool, owner.id, &owner.password_hash, &hash)
             .await
             .map_err(internal("rehash"))?;
     }
 
-    // Decided under the enrollment lock: an enrollment finishing now either ends the session made
-    // here or is already seen, so no password-only session outlives it.
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    totp::lock_enrollment(&mut tx)
+    // Decided under the identity lock: a password change, reset or enrollment finishing now either
+    // ends what is made here or is already seen, so nothing earned from a password outlives it.
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    if !owner::password_unchanged(&mut *tx, &owner)
         .await
-        .map_err(internal("enrollment lock"))?;
+        .map_err(internal("password recheck"))?
+    {
+        // The password checked above is no longer the owner's: a wrong password.
+        tx.rollback().await.map_err(internal("rollback"))?;
+        return Err(fail(&state, &client, EventType::PasswordFailed, Step::SignIn).await);
+    }
     let verified = totp::has_verified(&mut *tx, owner.id)
         .await
         .map_err(internal("totp lookup"))?;
@@ -441,11 +464,11 @@ async fn sign_in(
         };
         return Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response());
     }
-    tx.rollback().await.map_err(internal("rollback"))?;
 
-    let issued = challenge::create(&state.pool, &client.source, &client.browser)
+    let issued = challenge::create(&mut *tx, &client.source, &client.browser)
         .await
         .map_err(|e| ApiError::internal("challenge create", e))?;
+    tx.commit().await.map_err(internal("commit"))?;
     let cookie = sessions::set_cookie(CookieKind::Challenge, secure, issued.token.expose());
     let body = SignInResponse {
         next: SignInNext::SecondFactor,
@@ -570,10 +593,16 @@ async fn second_factor(
         return Err(ApiError::BadRequest);
     }
     if !found.usable {
-        if found.expired {
-            let event = Event::new(EventType::ChallengeExpired, Outcome::Failure)
-                .client(&client.source, &client.browser);
-            events::record_or_log(&state.pool, &event).await;
+        // Before any reservation, so recorded once per challenge, like an expired session.
+        if found.expired
+            && let Err(e) =
+                challenge::take_expired(&state.pool, found.id, &client.source, &client.browser)
+                    .await
+        {
+            tracing::error!(
+                error = crate::core::db::error_kind(&e),
+                "challenge expiry not recorded"
+            );
         }
         return Err(ApiError::AuthFailed);
     }
@@ -650,8 +679,12 @@ async fn second_factor(
     } else {
         Step::SecondFactor
     };
+    if matches!(proof, Proof::Code(None) | Proof::Recovery(None)) {
+        // Refused without waiting for the identity lock.
+        return Err(code_failed(&state, &client, step, attempt).await);
+    }
 
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
     let fresh = match proof {
         Proof::Code(Some(at)) => totp::use_step(&mut *tx, owner.id, at)
             .await
@@ -667,13 +700,7 @@ async fn second_factor(
             .map_err(internal("challenge consume"))?
     {
         tx.rollback().await.map_err(internal("rollback"))?;
-        let err = fail(&state, &client, EventType::PasswordVerifiedCodeFailed, step).await;
-        if attempt >= throttle::CHALLENGE_ATTEMPTS {
-            let event = Event::new(EventType::ChallengeExhausted, Outcome::Failure)
-                .client(&client.source, &client.browser);
-            events::record_or_log(&state.pool, &event).await;
-        }
-        return Err(err);
+        return Err(code_failed(&state, &client, step, attempt).await);
     }
     // FR-027: a recovery code gives an enrollment session only, and every other session ends.
     let (source, browser) = (&client.source, &client.browser);
@@ -739,6 +766,17 @@ async fn second_factor(
     Ok((cookies, Json(body)).into_response())
 }
 
+/// A refused second factor; the fifth attempt burns the challenge.
+async fn code_failed(state: &AppState, client: &Client, step: Step, attempt: i16) -> ApiError {
+    let err = fail(state, client, EventType::PasswordVerifiedCodeFailed, step).await;
+    if attempt >= throttle::CHALLENGE_ATTEMPTS {
+        let event = Event::new(EventType::ChallengeExhausted, Outcome::Failure)
+            .client(&client.source, &client.browser);
+        events::record_or_log(&state.pool, &event).await;
+    }
+    err
+}
+
 /// The second factor presented: a TOTP step that matched, or the recovery code row that did.
 enum Proof {
     Code(Option<u64>),
@@ -765,12 +803,13 @@ async fn sign_out(
     State(state): State<AppState>,
     session: Session<level::Enrollment>,
 ) -> Result<Response, ApiError> {
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    sessions::revoke(&mut *tx, session.live.id, EndReason::SignOut)
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    // Also when another request of this session rotated its token meanwhile.
+    let ended = sessions::revoke_sign_in(&mut *tx, session.live.id, EndReason::SignOut)
         .await
         .map_err(internal("revoke"))?;
     let event = Event::new(EventType::SignedOut, Outcome::Success)
-        .session(session.live.id)
+        .session(ended.unwrap_or(session.live.id))
         .client(&session.client.source, &session.client.browser);
     events::record(&mut *tx, &event)
         .await
@@ -1064,10 +1103,7 @@ async fn enrollment_verify(
     // Hash the new batch before the transaction: no connection is held while Argon2 runs.
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    totp::lock_enrollment(&mut tx)
-        .await
-        .map_err(internal("enrollment lock"))?;
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
     if !totp::promote(&mut tx, owner_id, &stored, step)
         .await
         .map_err(internal("totp promote"))?
@@ -1234,7 +1270,7 @@ async fn revoke_session(
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Result<Response, ApiError> {
     let id = uuid::Uuid::parse_str(&id).map_err(|_| ApiError::NotFound)?;
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = begin_as(&state, &session.live).await?;
     // Only a session of the same owner (one owner today, but the rule is stated here).
     let mine = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM sessions s JOIN sessions c ON c.owner_id = s.owner_id
@@ -1245,23 +1281,26 @@ async fn revoke_session(
     .fetch_one(&mut *tx)
     .await
     .map_err(internal("session owner"))?;
-    if !mine
-        || !sessions::revoke(&mut *tx, id, EndReason::Revoked)
-            .await
-            .map_err(internal("revoke"))?
-    {
+    if !mine {
         return Err(ApiError::NotFound);
     }
+    // The list may be older than the session's last rotation: end what it is now.
+    let Some(ended) = sessions::revoke_sign_in(&mut *tx, id, EndReason::Revoked)
+        .await
+        .map_err(internal("revoke"))?
+    else {
+        return Err(ApiError::NotFound);
+    };
     // The related session is the one ended (FR-029, security review F5); the acting client is
     // the event's source and browser.
     let event = Event::new(EventType::SessionRevoked, Outcome::Success)
-        .session(id)
+        .session(ended)
         .client(&session.client.source, &session.client.browser);
     events::record(&mut *tx, &event)
         .await
         .map_err(internal("event"))?;
     tx.commit().await.map_err(internal("commit"))?;
-    if id == session.live.id {
+    if ended == session.live.id {
         let cookie = sessions::clear_cookie(CookieKind::Session, state.identity.secure_cookies);
         return Ok((StatusCode::NO_CONTENT, AppendHeaders([set_cookie(cookie)])).into_response());
     }
@@ -1294,7 +1333,7 @@ async fn revoke_other_sessions(
     State(state): State<AppState>,
     session: Session<level::Full>,
 ) -> Result<Json<RevokedSessions>, ApiError> {
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = begin_as(&state, &session.live).await?;
     let n = sessions::revoke_others(&mut *tx, session.live.id, EndReason::RevokeOthers)
         .await
         .map_err(internal("revoke others"))?;
@@ -1508,7 +1547,7 @@ async fn reauthenticate(
         return Err(failed().await);
     };
 
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
     if !totp::use_step(&mut *tx, owner.id, step)
         .await
         .map_err(internal("totp step"))?
@@ -1712,7 +1751,7 @@ async fn change_password(
         Err(password::Saturated) => return Err(busy(&state, &client).await),
     };
 
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
     owner::change_password(&mut *tx, owner_id, &hash)
         .await
         .map_err(internal("password change"))?;
@@ -1776,7 +1815,7 @@ async fn regenerate_recovery_codes(
         .ok_or(ApiError::Unauthenticated)?;
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
-    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
     recovery::replace_batch(&mut tx, owner_id, &hashed)
         .await
         .map_err(internal("recovery batch"))?;

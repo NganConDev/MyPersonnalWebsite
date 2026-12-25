@@ -446,3 +446,37 @@ async fn reset_without_an_owner_exits_5_and_a_weak_password_exits_4(admin: PgPoo
     let o = run(&admin, &["reset", "--password", "plain-value"], None);
     assert_eq!(code(&o), 2, "no password value on the command line");
 }
+
+/// Research R21: a sign-in that checked the password before the reset opens nothing after it,
+/// with an authenticator (a challenge) or without one (an enrollment session).
+#[sqlx::test(migrations = false)]
+async fn a_sign_in_overtaken_by_a_password_reset_is_refused(admin: PgPool) {
+    use common::identity::{Browser, PASSWORD, USERNAME, held_hasher, provision, until_reserved};
+    let pool = common::runtime_pool(&admin).await;
+    provision(&pool, true).await;
+    for with_totp in [true, false] {
+        if !with_totp {
+            let o = run(&admin, &["reset", "--all"], Some(PASSWORD));
+            assert_eq!(code(&o), 0, "{}", text(&o));
+        }
+        let (hasher, release) = held_hasher().await;
+        let mut late = Browser::with_hasher(pool.clone(), "198.51.100.7:4000", hasher);
+        let sign_in = tokio::spawn(async move { late.sign_in(USERNAME, PASSWORD).await });
+        until_reserved(&admin, None).await;
+        let o = run(&admin, &["reset", "--password"], Some(NEW));
+        assert_eq!(code(&o), 0, "{}", text(&o));
+        drop(release);
+
+        let r = sign_in.await.unwrap();
+        assert_eq!(r.status, 401, "with_totp {with_totp}: {}", r.text);
+        let s = state(&admin).await;
+        assert_eq!((s.live_sessions, s.open_challenges), (0, 0));
+        // The new password works.
+        let mut b = Browser::new(pool.clone(), "203.0.113.9:4000");
+        let r = b.sign_in(USERNAME, NEW).await;
+        assert_eq!(r.status, 200, "{}", r.text);
+        // Back to the first password for the next round.
+        let o = run(&admin, &["reset", "--password"], Some(PASSWORD));
+        assert_eq!(code(&o), 0, "{}", text(&o));
+    }
+}

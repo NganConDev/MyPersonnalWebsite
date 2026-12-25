@@ -593,10 +593,16 @@ async fn second_factor(
         return Err(ApiError::BadRequest);
     }
     if !found.usable {
-        if found.expired {
-            let event = Event::new(EventType::ChallengeExpired, Outcome::Failure)
-                .client(&client.source, &client.browser);
-            events::record_or_log(&state.pool, &event).await;
+        // Before any reservation, so recorded once per challenge, like an expired session.
+        if found.expired
+            && let Err(e) =
+                challenge::take_expired(&state.pool, found.id, &client.source, &client.browser)
+                    .await
+        {
+            tracing::error!(
+                error = crate::core::db::error_kind(&e),
+                "challenge expiry not recorded"
+            );
         }
         return Err(ApiError::AuthFailed);
     }

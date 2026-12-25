@@ -6,8 +6,8 @@ mod common;
 use std::time::Duration;
 
 use api::features::identity::password::{self, Hasher, Verification};
-use api::features::identity::recovery;
 use api::features::identity::sessions::{self, Level};
+use api::features::identity::{challenge, recovery};
 use axum::http::StatusCode;
 use common::identity::*;
 use common::*;
@@ -536,5 +536,39 @@ async fn mixed_operations_never_deadlock(admin: PgPool) {
         for (status, text) in t.await.unwrap() {
             assert!(!status.is_server_error(), "{status} {text}");
         }
+    }
+}
+
+// --- Expired challenges (R4) ----------------------------------------------------------------------
+
+#[sqlx::test(migrations = false)]
+async fn an_expired_challenge_is_recorded_once_however_often_it_is_used(admin: PgPool) {
+    let pool = runtime_pool(&admin).await;
+    provision(&pool, true).await;
+    for (n, cancelled) in [false, true].into_iter().enumerate() {
+        let mut b = Browser::new(pool.clone(), &format!("203.0.113.{}:4000", n + 1));
+        let r = b.sign_in(USERNAME, PASSWORD).await;
+        let step = r.json()["csrfToken"].as_str().unwrap().to_owned();
+        if cancelled {
+            challenge::cancel_all(&admin).await.unwrap();
+        }
+        sqlx::query!("UPDATE auth_challenges SET expires_at = now() - interval '1 second'")
+            .execute(&admin)
+            .await
+            .unwrap();
+        let mut tries = Vec::new();
+        for _ in 0..8 {
+            let (mut b, step) = (b.clone(), step.clone());
+            tries.push(tokio::spawn(async move {
+                b.second_factor("000000", &step).await
+            }));
+        }
+        for t in tries {
+            let r = t.await.unwrap();
+            assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{}", r.text);
+            assert_eq!(r.json()["type"], "about:blank#auth-failed", "{}", r.text);
+        }
+        // Once for the first; the second was cancelled, so it did not end by expiring.
+        assert_eq!(events(&admin, "challenge_expired").await, 1);
     }
 }

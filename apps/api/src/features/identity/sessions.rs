@@ -107,6 +107,8 @@ pub enum EndReason {
     RecoveryUsed,
     OperatorReset,
     Rotated,
+    /// The first authenticator was verified in another session.
+    AuthenticatorEnrolled,
 }
 
 /// A live session as read by the validating update.
@@ -119,6 +121,10 @@ pub struct Live {
     pub idle_expires_at: time::OffsetDateTime,
     pub absolute_expires_at: time::OffsetDateTime,
     pub reauthenticated_at: Option<time::OffsetDateTime>,
+    /// The sign-in used a recovery code (DM `sessions.recovery_sign_in`).
+    pub recovery_sign_in: bool,
+    /// The same for every session of one sign-in (DM `sessions.sign_in_id`).
+    pub sign_in_id: uuid::Uuid,
 }
 
 fn interval(d: Duration) -> sqlx::postgres::types::PgInterval {
@@ -147,7 +153,8 @@ pub async fn validate_and_touch(
            WHERE token_hash = $1 AND revoked_at IS NULL
              AND idle_expires_at > now() AND absolute_expires_at > now()
            RETURNING id, level AS "level: Level", csrf_hash, created_at, idle_expires_at,
-                     absolute_expires_at, reauthenticated_at"#,
+                     absolute_expires_at, reauthenticated_at, recovery_sign_in,
+                     COALESCE(sign_in_id, id) AS "sign_in_id!""#,
         &token_hash[..],
         interval(IDLE),
     )
@@ -197,11 +204,34 @@ pub struct Issued {
 }
 
 /// Inserts a new session. `enrollment` sessions last [`ENROLLMENT`]; `full` sessions get the
-/// idle and absolute limits. `source` and `browser` are already validated and summarized.
+/// idle and absolute limits. `source` and `browser` are already validated and summarized. Not
+/// for a recovery-code sign-in: see [`create_from_recovery`].
 pub async fn create<'e>(
     executor: impl sqlx::PgExecutor<'e>,
     owner_id: uuid::Uuid,
     level: Level,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
+    insert(executor, owner_id, level, false, source, browser).await
+}
+
+/// Inserts the `enrollment` session of a recovery-code sign-in, the only kind that may replace a
+/// verified authenticator (FR-021, FR-024).
+pub async fn create_from_recovery<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: uuid::Uuid,
+    source: &str,
+    browser: &str,
+) -> Result<Issued, CreateError> {
+    insert(executor, owner_id, Level::Enrollment, true, source, browser).await
+}
+
+async fn insert<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    owner_id: uuid::Uuid,
+    level: Level,
+    recovery_sign_in: bool,
     source: &str,
     browser: &str,
 ) -> Result<Issued, CreateError> {
@@ -214,8 +244,9 @@ pub async fn create<'e>(
     };
     sqlx::query!(
         r#"INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,
-                                 idle_expires_at, absolute_expires_at, browser, source, owner_id)
-           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8, $9)"#,
+                                 idle_expires_at, absolute_expires_at, browser, source, owner_id,
+                                 recovery_sign_in, sign_in_id)
+           VALUES ($1, $2, $3, $4, now(), now(), now() + $5, now() + $6, $7, $8, $9, $10, $1)"#,
         id,
         &token.hash[..],
         &csrf[..],
@@ -225,15 +256,17 @@ pub async fn create<'e>(
         truncate(browser),
         truncate(source),
         owner_id,
+        recovery_sign_in,
     )
     .execute(executor)
     .await?;
     Ok(Issued { id, token })
 }
 
-/// Rotates a session's token (R3), in the caller's transaction: a new row copies `created_at`,
-/// and the old one is revoked as `rotated` only if still live. If that revoke changes no row the
-/// rotation fails, so two concurrent rotations can never fork one session into two.
+/// Rotates a session's token (R3), in the caller's transaction: a new row copies `created_at`
+/// and the sign-in it belongs to, and the old one is revoked as `rotated` only if still live. If
+/// that revoke changes no row the rotation fails, so two concurrent rotations can never fork one
+/// session into two.
 /// `keep_absolute`: keep the old absolute expiry (reauthentication); otherwise the new level's
 /// limit runs from the original `created_at` (enrollment completed: 12 hours from sign-in).
 pub async fn rotate(
@@ -259,8 +292,10 @@ pub async fn rotate(
     sqlx::query!(
         r#"INSERT INTO sessions (id, token_hash, csrf_hash, level, created_at, last_seen_at,
                                  idle_expires_at, absolute_expires_at, reauthenticated_at,
-                                 rotated_from, browser, source, owner_id)
-           VALUES ($1, $2, $3, $4, $5, now(), LEAST(now() + $6, $7), $7, $8, $9, $10, $11, $12)"#,
+                                 rotated_from, browser, source, owner_id, recovery_sign_in,
+                                 sign_in_id)
+           VALUES ($1, $2, $3, $4, $5, now(), LEAST(now() + $6, $7), $7, $8, $9, $10, $11, $12,
+                   $13, $14)"#,
         id,
         &token.hash[..],
         &csrf_hash(token.expose())[..],
@@ -273,6 +308,8 @@ pub async fn rotate(
         truncate(browser),
         truncate(source),
         owner_id,
+        old.recovery_sign_in,
+        old.sign_in_id,
     )
     .execute(&mut *tx)
     .await?;

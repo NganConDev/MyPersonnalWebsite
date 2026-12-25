@@ -41,9 +41,9 @@ from the Rust types (Constitution III). This file is the design that document mu
 | `POST /auth/sign-out` | enrollment | — | 204, clears the cookie | |
 | `GET /auth/session` | enrollment | — | 200 `Session` | Used by Next.js before every workspace render |
 | `POST /auth/reauthenticate` | full | `{ password, code }` | 200 `Session` (token rotated) | Generic 401 or 429 |
-| `GET /auth/totp/enrollment` | same as `POST /auth/totp/enrollment` | — | 200 `TotpEnrollment`, 404 when none is pending or it expired | Shows the pending setup key and QR again after a redirect; `no-store` (added by security review F13) |
-| `POST /auth/totp/enrollment` | enrollment, or recent if already verified | — | 201 `TotpEnrollment` | Starts or restarts a pending secret |
-| `POST /auth/totp/enrollment/verify` | same as above | `{ code }` | 200 `{ recoveryCodes: string[10] }`, session rotated to full | Applies the FR-027 effects |
+| `GET /auth/totp/enrollment` | same as `POST /auth/totp/enrollment` | — | 200 `TotpEnrollment`, 404 when this sign-in has none pending or it expired | Shows the pending setup key and QR again after a redirect; `no-store` (added by security review F13) |
+| `POST /auth/totp/enrollment` | enrollment. If already verified: recent, or the enrollment session of a recovery-code sign-in (any other enrollment session gets 401 `#unauthenticated`) | — | 201 `TotpEnrollment` | Starts or restarts a pending secret, replacing one from any sign-in; only this sign-in can read or verify it (research R20) |
+| `POST /auth/totp/enrollment/verify` | same as above | `{ code }` | 200 `{ recoveryCodes: string[10] }`, session rotated to full | Every other session and challenge ends, at the first enrollment too; otherwise the FR-027 effects |
 | `GET /owner/account` | full | — | 200 `Account` | |
 | `PUT /owner/account/password` | recent | `{ newPassword }` | 200 `{ revokedSessions: n }` | 422 `PasswordPolicy` |
 | `POST /owner/account/recovery-codes` | recent | — | 201 `{ recoveryCodes: string[10] }` | Replaces the whole batch |

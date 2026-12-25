@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT secret_ciphertext, nonce, key_id FROM owner_totp\n           WHERE owner_id = $1 AND state = $2\n             AND (state = 'verified' OR created_at > now() - interval '10 minutes')",
+  "query": "SELECT secret_ciphertext, nonce, key_id, created_at + interval '10 minutes' AS \"expires!\"\n           FROM owner_totp\n           WHERE owner_id = $1 AND state = 'pending' AND sign_in_id = $2\n             AND created_at > now() - interval '10 minutes'",
   "describe": {
     "columns": [
       {
@@ -35,29 +35,26 @@
             "name": "key_id"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "expires!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        {
-          "Custom": {
-            "name": "totp_state",
-            "kind": {
-              "Enum": [
-                "pending",
-                "verified"
-              ]
-            }
-          }
-        }
+        "Uuid"
       ]
     },
     "nullable": [
       false,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "6fd617cf6c1fe7cae5ea8771187e0b2126844357b1a2e6b76d7e4bb9806c362b"
+  "hash": "88f53dac683f93707cd320c1bedc1648ce25e33d202e5b4ac2d2650ea70aadce"
 }

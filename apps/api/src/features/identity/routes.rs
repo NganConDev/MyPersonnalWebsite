@@ -223,7 +223,7 @@ async fn verified_step(
     owner_id: uuid::Uuid,
     code: &str,
 ) -> Result<Option<u64>, ApiError> {
-    let Some(stored) = totp::stored(&state.pool, owner_id, totp::State::Verified)
+    let Some(stored) = totp::stored(&state.pool, owner_id)
         .await
         .map_err(internal("totp lookup"))?
     else {
@@ -397,12 +397,17 @@ async fn sign_in(
             .map_err(internal("rehash"))?;
     }
 
-    let verified = totp::has_verified(&state.pool, owner.id)
+    // Decided under the enrollment lock: an enrollment finishing now either ends the session made
+    // here or is already seen, so no password-only session outlives it.
+    let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    totp::lock_enrollment(&mut tx)
+        .await
+        .map_err(internal("enrollment lock"))?;
+    let verified = totp::has_verified(&mut *tx, owner.id)
         .await
         .map_err(internal("totp lookup"))?;
     if !verified {
         // FR-002: no authenticator yet, so the password opens a 10-minute enrollment session.
-        let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
         let issued = sessions::create(
             &mut *tx,
             owner.id,
@@ -436,6 +441,7 @@ async fn sign_in(
         };
         return Ok((AppendHeaders([set_cookie(cookie)]), Json(body)).into_response());
     }
+    tx.rollback().await.map_err(internal("rollback"))?;
 
     let issued = challenge::create(&state.pool, &client.source, &client.browser)
         .await
@@ -588,7 +594,7 @@ async fn second_factor(
     let proof = match &body.recovery_code {
         None => {
             let code = body.code.as_deref().unwrap_or("");
-            let accepted = match totp::stored(&state.pool, owner.id, totp::State::Verified)
+            let accepted = match totp::stored(&state.pool, owner.id)
                 .await
                 .map_err(internal("totp lookup"))?
             {
@@ -647,7 +653,7 @@ async fn second_factor(
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
     let fresh = match proof {
-        Proof::Code(Some(at)) => totp::use_step(&mut *tx, owner.id, totp::State::Verified, at)
+        Proof::Code(Some(at)) => totp::use_step(&mut *tx, owner.id, at)
             .await
             .map_err(internal("totp step"))?,
         Proof::Recovery(Some(id)) => recovery::mark_used(&mut *tx, id)
@@ -670,14 +676,13 @@ async fn second_factor(
         return Err(err);
     }
     // FR-027: a recovery code gives an enrollment session only, and every other session ends.
-    let level = if by_recovery {
-        Level::Enrollment
+    let (source, browser) = (&client.source, &client.browser);
+    let issued = if by_recovery {
+        sessions::create_from_recovery(&mut *tx, owner.id, source, browser).await
     } else {
-        Level::Full
-    };
-    let issued = sessions::create(&mut *tx, owner.id, level, &client.source, &client.browser)
-        .await
-        .map_err(|e| ApiError::internal("session create", e))?;
+        sessions::create(&mut *tx, owner.id, Level::Full, source, browser).await
+    }
+    .map_err(|e| ApiError::internal("session create", e))?;
     if by_recovery {
         sessions::revoke_others(&mut *tx, issued.id, EndReason::RecoveryUsed)
             .await
@@ -853,8 +858,10 @@ impl std::fmt::Debug for TotpEnrollment {
     }
 }
 
-/// Enrollment access (contracts § Endpoints): an enrollment session; or, once an authenticator
-/// is verified, a full session reauthenticated in the last 5 minutes (replacing it, US5).
+/// Enrollment access (contracts § Endpoints). With no verified authenticator, any session. Once
+/// one is verified (replacing it, US5 and US6): a full session reauthenticated in the last 5
+/// minutes, or the enrollment session of a recovery-code sign-in. A password alone is not enough,
+/// so any other enrollment session is `401`: its owner signs in again, now with the code step.
 async fn enrollment_owner(
     state: &AppState,
     session: &Session<level::Enrollment>,
@@ -866,11 +873,15 @@ async fn enrollment_owner(
     let verified = totp::has_verified(&state.pool, owner_id)
         .await
         .map_err(internal("totp lookup"))?;
-    if verified && session.live.level == Level::Full {
-        <level::Recent as extract::Requirement>::check(
-            &session.live,
-            time::OffsetDateTime::now_utc(),
-        )?;
+    if verified {
+        match session.live.level {
+            Level::Full => <level::Recent as extract::Requirement>::check(
+                &session.live,
+                time::OffsetDateTime::now_utc(),
+            )?,
+            Level::Enrollment if session.live.recovery_sign_in => {}
+            Level::Enrollment => return Err(ApiError::Unauthenticated),
+        }
     }
     Ok((owner_id, verified))
 }
@@ -894,7 +905,7 @@ async fn enrollment_view(
     session: Session<level::Enrollment>,
 ) -> Result<Json<TotpEnrollment>, ApiError> {
     let (owner_id, _) = enrollment_owner(&state, &session).await?;
-    let Some((stored, expires_at)) = totp::pending(&state.pool, owner_id)
+    let Some((stored, expires_at)) = totp::pending(&state.pool, owner_id, session.live.sign_in_id)
         .await
         .map_err(internal("totp lookup"))?
     else {
@@ -948,7 +959,7 @@ async fn enrollment_start(
     let secret = totp::new_secret().map_err(|e| ApiError::internal("totp secret", e))?;
     let sealed = totp::seal(&state.identity.totp_key, owner_id, &secret)
         .map_err(|e| ApiError::internal("totp seal", e))?;
-    let expires_at = totp::store_pending(&state.pool, owner_id, &sealed)
+    let expires_at = totp::store_pending(&state.pool, owner_id, session.live.sign_in_id, &sealed)
         .await
         .map_err(internal("totp store"))?;
     let uri = totp::otpauth_uri(&secret, &username);
@@ -997,8 +1008,8 @@ impl std::fmt::Debug for RecoveryCodes {
 }
 
 /// Verifies the pending authenticator. In one transaction: the code's step is used, the secret
-/// promoted (an older one deleted), a new recovery batch issued, other sessions ended when an
-/// authenticator is replaced (FR-027), and this session rotated to `full`.
+/// promoted (an older one deleted), a new recovery batch issued, every other session and
+/// challenge ended (FR-027), and this session rotated to `full`.
 #[utoipa::path(
     post,
     path = "/totp/enrollment/verify",
@@ -1023,7 +1034,7 @@ async fn enrollment_verify(
     let (owner_id, replacing) = enrollment_owner(&state, &session).await?;
     let client = session.client.clone();
     reserve_source(&state, &client).await?;
-    let Some(stored) = totp::stored(&state.pool, owner_id, totp::State::Pending)
+    let Some((stored, _)) = totp::pending(&state.pool, owner_id, session.live.sign_in_id)
         .await
         .map_err(internal("totp lookup"))?
     else {
@@ -1054,13 +1065,12 @@ async fn enrollment_verify(
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    let fresh = totp::use_step(&mut *tx, owner_id, totp::State::Pending, step)
+    totp::lock_enrollment(&mut tx)
         .await
-        .map_err(internal("totp step"))?;
-    if !fresh
-        || !totp::promote(&mut tx, owner_id)
-            .await
-            .map_err(internal("totp promote"))?
+        .map_err(internal("enrollment lock"))?;
+    if !totp::promote(&mut tx, owner_id, &stored, step)
+        .await
+        .map_err(internal("totp promote"))?
     {
         tx.rollback().await.map_err(internal("rollback"))?;
         return Err(ApiError::AuthFailed);
@@ -1068,15 +1078,18 @@ async fn enrollment_verify(
     recovery::replace_batch(&mut tx, owner_id, &hashed)
         .await
         .map_err(internal("recovery batch"))?;
-    if replacing {
-        sessions::revoke_others(&mut *tx, session.live.id, EndReason::AuthenticatorReplaced)
-            .await
-            .map_err(internal("revoke others"))?;
-        // A challenge started before the replacement is cancelled too (security review F6).
-        challenge::cancel_all(&mut *tx)
-            .await
-            .map_err(internal("cancel challenges"))?;
-    }
+    let reason = if replacing {
+        EndReason::AuthenticatorReplaced
+    } else {
+        EndReason::AuthenticatorEnrolled
+    };
+    sessions::revoke_others(&mut *tx, session.live.id, reason)
+        .await
+        .map_err(internal("revoke others"))?;
+    // A challenge started before this is cancelled too (security review F6).
+    challenge::cancel_all(&mut *tx)
+        .await
+        .map_err(internal("cancel challenges"))?;
     let issued = match sessions::rotate(
         &mut tx,
         &session.live,
@@ -1563,7 +1576,7 @@ async fn reauthenticate(
     };
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    if !totp::use_step(&mut *tx, owner.id, totp::State::Verified, step)
+    if !totp::use_step(&mut *tx, owner.id, step)
         .await
         .map_err(internal("totp step"))?
     {

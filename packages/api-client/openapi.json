@@ -574,7 +574,7 @@
     "/auth/totp/enrollment/verify": {
       "post": {
         "tags": ["auth"],
-        "summary": "Verifies the pending authenticator. In one transaction: the code's step is used, the secret\npromoted (an older one deleted), a new recovery batch issued, other sessions ended when an\nauthenticator is replaced (FR-027), and this session rotated to `full`.",
+        "summary": "Verifies the pending authenticator. In one transaction: the code's step is used, the secret\npromoted (an older one deleted), a new recovery batch issued, every other session and\nchallenge ended (FR-027), and this session rotated to `full`.",
         "operationId": "verifyTotpEnrollment",
         "parameters": [
           {

@@ -1,5 +1,5 @@
 //! Feature 004 US2, T055 [V:B] (SC-002, FR-016): every documented identity route, tried at the
-//! levels none, challenge, enrollment, full and recent, is allowed exactly at its contract level.
+//! levels none, challenge, enrollment (from a password or a recovery code), full and recent, is allowed exactly at its contract level.
 //! The route list comes from the OpenAPI document, so a new route without an entry here fails.
 mod common;
 
@@ -16,14 +16,18 @@ use sqlx::PgPool;
 enum Cred {
     None,
     Challenge,
+    /// From a password alone, while no authenticator was verified.
     Enrollment,
+    /// The enrollment session of a recovery-code sign-in.
+    RecoveryEnrollment,
     Full,
     Recent,
 }
-const ALL: [Cred; 5] = [
+const ALL: [Cred; 6] = [
     Cred::None,
     Cred::Challenge,
     Cred::Enrollment,
+    Cred::RecoveryEnrollment,
     Cred::Full,
     Cred::Recent,
 ];
@@ -32,7 +36,7 @@ const ALL: [Cred; 5] = [
 fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
     use Cred::*;
     let public: &'static [Cred] = &ALL;
-    let enrollment: &'static [Cred] = &[Enrollment, Full, Recent];
+    let enrollment: &'static [Cred] = &[Enrollment, RecoveryEnrollment, Full, Recent];
     let full: &'static [Cred] = &[Full, Recent];
     BTreeMap::from([
         (("get", "/health/live"), public),
@@ -47,13 +51,20 @@ fn contract() -> BTreeMap<(&'static str, &'static str), &'static [Cred]> {
         (("post", "/auth/second-factor"), &[Challenge][..]),
         (("post", "/auth/sign-out"), enrollment),
         (("get", "/auth/session"), enrollment),
-        // The owner here has a verified authenticator, so a full session must be recent.
-        (("post", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
+        // The owner here has a verified authenticator, so a full session must be recent and an
+        // enrollment session must come from a recovery code.
+        (
+            ("post", "/auth/totp/enrollment"),
+            &[RecoveryEnrollment, Recent][..],
+        ),
         // Allowed means "not refused": with no pending secret it answers 404, never a denial.
-        (("get", "/auth/totp/enrollment"), &[Enrollment, Recent][..]),
+        (
+            ("get", "/auth/totp/enrollment"),
+            &[RecoveryEnrollment, Recent][..],
+        ),
         (
             ("post", "/auth/totp/enrollment/verify"),
-            &[Enrollment, Recent][..],
+            &[RecoveryEnrollment, Recent][..],
         ),
         (("get", "/owner/sessions"), full),
         // Allowed means "not refused": an unknown id answers 404, never a denial.
@@ -155,15 +166,18 @@ async fn holder(
             b.jar.remove("nnk_csrf");
             Some(r.json()["csrfToken"].as_str().unwrap().to_owned())
         }
-        Cred::Enrollment | Cred::Full | Cred::Recent => {
+        Cred::Enrollment | Cred::RecoveryEnrollment | Cred::Full | Cred::Recent => {
             let level = if cred == Cred::Enrollment {
                 Level::Enrollment
             } else {
                 Level::Full
             };
-            let s = sessions::create(pool, owner, level, "192.0.2.1", "Test")
-                .await
-                .unwrap();
+            let s = if cred == Cred::RecoveryEnrollment {
+                sessions::create_from_recovery(pool, owner, "192.0.2.1", "Test").await
+            } else {
+                sessions::create(pool, owner, level, "192.0.2.1", "Test").await
+            }
+            .unwrap();
             if cred == Cred::Recent {
                 sqlx::query!(
                     "UPDATE sessions SET reauthenticated_at = now() WHERE id = $1",

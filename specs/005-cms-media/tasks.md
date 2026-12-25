@@ -187,7 +187,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 
 ## Owner-gated (not done by agents)
 
-- [ ] G001 Owner review of the delegated decisions (spec Clarifications, design C1–C14).
+- [x] G001 Owner review of the delegated decisions (spec Clarifications, design C1–C14). Approved
+  2026-12-25, with C3 corrected; see [acceptance.md](acceptance.md) § G001.
 - [ ] G002 Run the real import on the owner's stack (`personal002`) — touches owner data.
 - [ ] G003 Manual keyboard + screen-reader pass of editor, publish panel, media picker, upload.
 - [ ] G004 004's open gates (G001–G005) still block the merge to `main`.

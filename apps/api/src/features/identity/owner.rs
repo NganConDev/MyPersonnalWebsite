@@ -188,11 +188,19 @@ pub async fn record_success<'e>(executor: impl sqlx::PgExecutor<'e>) -> Result<(
     Ok(())
 }
 
-/// Stores a hash made with the current parameters (R2).
-pub async fn update_hash(pool: &PgPool, id: Uuid, hash: &str) -> Result<(), sqlx::Error> {
+/// Stores a hash of the same password made with the current parameters (R2), if `verified` is
+/// still the stored one. Otherwise the password was changed or already rehashed meanwhile, and
+/// this changes nothing.
+pub async fn update_hash(
+    pool: &PgPool,
+    id: Uuid,
+    verified: &str,
+    hash: &str,
+) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE owner SET password_hash = $2 WHERE id = $1",
+        "UPDATE owner SET password_hash = $3 WHERE id = $1 AND password_hash = $2",
         id,
+        verified,
         hash
     )
     .execute(pool)

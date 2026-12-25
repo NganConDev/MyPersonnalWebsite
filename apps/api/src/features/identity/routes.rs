@@ -392,7 +392,7 @@ async fn sign_in(
             .run(move || password::hash(&password::normalize(&candidate)))
             .await
     {
-        owner::update_hash(&state.pool, owner.id, &hash)
+        owner::update_hash(&state.pool, owner.id, &owner.password_hash, &hash)
             .await
             .map_err(internal("rehash"))?;
     }

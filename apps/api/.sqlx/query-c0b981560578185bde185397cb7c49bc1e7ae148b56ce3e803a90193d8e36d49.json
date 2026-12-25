@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT next_attempt_at FROM owner",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "next_attempt_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "next_attempt_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c0b981560578185bde185397cb7c49bc1e7ae148b56ce3e803a90193d8e36d49"
+}

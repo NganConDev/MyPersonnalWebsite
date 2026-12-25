@@ -315,9 +315,16 @@ pub async fn store_pending<'e>(
     .map(|t| t.unwrap_or_else(time::OffsetDateTime::now_utc))
 }
 
-/// Promotes the pending secret: the old verified one is deleted and the pending one verified,
-/// in the caller's transaction. False if no pending secret is left.
-pub async fn promote(tx: &mut sqlx::PgConnection, owner_id: Uuid) -> Result<bool, sqlx::Error> {
+/// Promotes `checked`, the pending secret a code of `step` was just checked against: the old
+/// verified one is deleted and this one verified, in the caller's transaction. False if the
+/// pending secret is no longer that one (enrollment was restarted or finished meanwhile) or has
+/// expired; the caller then rolls back (FR-026).
+pub async fn promote(
+    tx: &mut sqlx::PgConnection,
+    owner_id: Uuid,
+    checked: &Stored,
+    step: u64,
+) -> Result<bool, sqlx::Error> {
     sqlx::query!(
         "DELETE FROM owner_totp WHERE owner_id = $1 AND state = 'verified'",
         owner_id
@@ -325,10 +332,14 @@ pub async fn promote(tx: &mut sqlx::PgConnection, owner_id: Uuid) -> Result<bool
     .execute(&mut *tx)
     .await?;
     let done = sqlx::query!(
-        r#"UPDATE owner_totp SET state = 'verified', verified_at = now()
+        r#"UPDATE owner_totp SET state = 'verified', verified_at = now(), last_used_step = $4
            WHERE owner_id = $1 AND state = 'pending'
+             AND secret_ciphertext = $2 AND nonce = $3
              AND created_at > now() - interval '10 minutes'"#,
-        owner_id
+        owner_id,
+        checked.secret_ciphertext,
+        checked.nonce,
+        i64::try_from(step).unwrap_or(i64::MAX),
     )
     .execute(&mut *tx)
     .await?;

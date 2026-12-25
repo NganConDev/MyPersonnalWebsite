@@ -1054,13 +1054,9 @@ async fn enrollment_verify(
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
-    let fresh = totp::use_step(&mut *tx, owner_id, totp::State::Pending, step)
+    if !totp::promote(&mut tx, owner_id, &stored, step)
         .await
-        .map_err(internal("totp step"))?;
-    if !fresh
-        || !totp::promote(&mut tx, owner_id)
-            .await
-            .map_err(internal("totp promote"))?
+        .map_err(internal("totp promote"))?
     {
         tx.rollback().await.map_err(internal("rollback"))?;
         return Err(ApiError::AuthFailed);

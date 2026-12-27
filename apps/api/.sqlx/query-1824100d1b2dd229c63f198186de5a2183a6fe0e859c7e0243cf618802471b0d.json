@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE sessions\n           SET last_seen_at = CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                   THEN now() ELSE last_seen_at END,\n               idle_expires_at = LEAST(absolute_expires_at,\n                                   CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                        THEN now() + $2 ELSE idle_expires_at END)\n           WHERE token_hash = $1 AND revoked_at IS NULL\n             AND idle_expires_at > now() AND absolute_expires_at > now()\n           RETURNING id, level AS \"level: Level\", csrf_hash, created_at, idle_expires_at,\n                     absolute_expires_at, reauthenticated_at",
+  "query": "UPDATE sessions\n           SET last_seen_at = CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                   THEN now() ELSE last_seen_at END,\n               idle_expires_at = LEAST(absolute_expires_at,\n                                   CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                        THEN now() + $2 ELSE idle_expires_at END)\n           WHERE token_hash = $1 AND revoked_at IS NULL\n             AND idle_expires_at > now() AND absolute_expires_at > now()\n           RETURNING id, level AS \"level: Level\", csrf_hash, created_at, idle_expires_at,\n                     absolute_expires_at, reauthenticated_at, recovery_sign_in,\n                     COALESCE(sign_in_id, id) AS \"sign_in_id!\"",
   "describe": {
     "columns": [
       {
@@ -89,6 +89,23 @@
             "name": "reauthenticated_at"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "recovery_sign_in",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "recovery_sign_in"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "sign_in_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -104,8 +121,10 @@
       false,
       false,
       false,
-      true
+      true,
+      false,
+      null
     ]
   },
-  "hash": "243982589e48695f338728d81c6a235e1bdc52893ddf30606cf5d3feeaef6271"
+  "hash": "1824100d1b2dd229c63f198186de5a2183a6fe0e859c7e0243cf618802471b0d"
 }

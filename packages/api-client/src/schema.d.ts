@@ -158,8 +158,8 @@ export interface paths {
     put?: never;
     /**
      * Verifies the pending authenticator. In one transaction: the code's step is used, the secret
-     *     promoted (an older one deleted), a new recovery batch issued, other sessions ended when an
-     *     authenticator is replaced (FR-027), and this session rotated to `full`.
+     *     promoted (an older one deleted), a new recovery batch issued, every other session and
+     *     challenge ended (FR-027), and this session rotated to `full`.
      */
     post: operations['verifyTotpEnrollment'];
     delete?: never;

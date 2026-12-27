@@ -348,7 +348,8 @@ the item's current title (looked up when shown; events themselves store no title
 ## Assumptions
 
 - Feature 004 (owner sign-in, sessions, CSRF, audit log, workspace shell) is complete and is the
-  base; its open owner gates (G001–G005) stay pending and keep blocking the merge to `main`.
+  base. Its open owner gates are tracked in 004 and no longer block this merge (owner decision,
+  2026-12-25); this branch must contain 004's security fixes.
 - One owner, one site; no roles, collaborators, comments or revision history beyond the
   concurrent-edit version (full history is out of scope).
 - Rich text in case studies is limited to what 003 already renders (paragraphs and lists); no

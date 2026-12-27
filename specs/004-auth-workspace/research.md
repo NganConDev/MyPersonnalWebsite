@@ -506,3 +506,37 @@ packages are added.
 - **Tests**: header assertions on every route, and a browser test that the back button after
   sign-out shows no workspace content.
 - **Rationale**: ASVS V14.3 and V8.
+
+## R20 Enrollment belongs to one sign-in (FR-002, FR-024, FR-026, FR-027)
+
+Added 2026-12-25, after the first merge.
+
+- **Who may enroll**: with no verified authenticator, any session. Once one is verified, a full
+  session reauthenticated in the last 5 minutes (R9), or the enrollment session of a recovery-code
+  sign-in (R8). `sessions.recovery_sign_in` records that origin and defaults to false, so a session
+  of unknown origin has to sign in again.
+- **The pending secret** is bound to the sign-in that started it, through `sign_in_id`. That id is
+  kept when the token rotates, so confirming the password again while replacing an authenticator
+  keeps the secret, and rotation needs no write to `owner_totp`. To any other sign-in the secret is
+  as good as none: 404 when read, the generic 401 when verified.
+- **One pending secret per owner** still, and the last start wins. The sign-in whose secret was
+  replaced can tell: its page no longer finds a pending key and offers a new one, and
+  `enrollment_started` is recorded with each start's session and source. It never shows the other
+  sign-in's key.
+- **Completing any enrollment**, the first included, ends every other session
+  (`authenticator_enrolled` or `authenticator_replaced`) and cancels every challenge, in the
+  transaction that promotes the secret.
+- **Concurrent password sign-ins**: that transaction and the one that opens an enrollment session
+  take the same transaction-level advisory lock first. A sign-in that commits first is ended by the
+  enrollment; one that comes second sees the verified authenticator and gets a challenge, which
+  grants only the code step.
+- **Promotion** names the exact secret whose code was checked. If enrollment was restarted in
+  between, nothing changes and the answer is 401.
+- **Upgrade**: a pending secret or a recovery-code enrollment session from the previous version is
+  not carried over. The owner starts the key again, or signs in again; both last at most 10 minutes.
+- **Rejected**:
+  - One pending secret per session: more state for the same 10-minute window, and a start from a
+    second sign-in is already visible.
+  - Binding to the session id: every rotation would have to update `owner_totp` too.
+  - Locking the owner row instead: other transactions lock it after `owner_totp`, so the two orders
+    could deadlock.

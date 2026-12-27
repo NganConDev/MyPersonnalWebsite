@@ -743,3 +743,46 @@ command was unchanged from the run of record.
 
 **Release gate:** re-measuring on the production host remains a **release gate carried to Feature
 010** (team lead's decision). It is cheap, and SC-007 needs the production host too.
+
+## G001 — Owner review of the delegated decisions (2026-12-25)
+
+**Result: approved by the owner, with C3 corrected.** The owner reviewed a summary of the spec
+Clarifications and C1–C14, with reference screenshots, and approved them. That includes the skill
+order that follows the owner's skills list and the eight regenerated case-study references (T039
+amendment).
+
+**C3 correction.** At 1,280 px the editors stacked English and Vietnamese, although C3 and design §8
+ask for them side by side.
+
+- BilingualField now uses two columns from a 27 rem field. Long text also needs a 64 rem viewport,
+  so it still stacks at 768 px.
+- The publish panel's rows had lost their gap, because browsers wrap the content of `<details>` in
+  one box. That box now has the gap.
+
+**Verification**, on isolated throwaway stacks:
+
+| Check | Result |
+| --- | --- |
+| Project editor at 320, 768, 1,024, 1,280 and 1,920 px (preinstalled Chromium 159) | Side by side at 1,280 with and without a 15 px scrollbar; long text stacks at 768 |
+| `workspace-portfolio`, `workspace-media`, `workspace-activity-content`, `workspace-overview` | 12, 10, 1 and 9 passed |
+| `workspace-a11y` (axe, WCAG 2.2 AA) | 8 passed |
+| Visual references of the affected screens, pinned container | 104 regenerated; compared again on the final build with 0 diffs |
+
+The functional and axe runs used a 28 rem threshold. The final 27 rem was checked by the layout
+measurements and the visual comparison.
+
+**Open:** 44 further references differ slightly from this build, only inside resampled images where
+measured (EN, Light: at most 13 levels per channel). They cover the media list, the previews, the
+picker dialog, and the image detail and project editor at 320 px. Two Vietnamese
+`state-delete-refused` references at 768 px differed in one run and were not examined. The likely
+cause of the image differences is the later change of resize library (5f95fc0), but it was not
+confirmed. These references are left unchanged.
+
+## G002 and G004 — Owner decisions (2026-12-25)
+
+- **G002, dropped.** `pnpm --filter web content:export` returned 0 items of every type, so there is no
+  real content to import. The owner will enter it in the workspace. The import was therefore never
+  run on the owner's stack; its tests use fixtures only.
+- **G004, reworded.** 004 is already merged, so its gates cannot block this merge. The gate now asks
+  that this branch contains 004's security fixes. It has the first one (#11); the gate stays open
+  until the fixes in `fix/004-session-races` are merged and this branch is updated from `main`.

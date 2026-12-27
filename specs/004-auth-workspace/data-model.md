@@ -31,9 +31,11 @@ implementation, not now. Every table lives in `public` and is owned by `app_migr
 | key_id | text NOT NULL | Label of `TOTP_ENCRYPTION_KEY`, used as associated data |
 | last_used_step | bigint NULL | Replay guard (R5) |
 | created_at, verified_at | timestamptz | A `pending` row expires 10 minutes after `created_at` |
+| sign_in_id | uuid NULL | `sessions.sign_in_id` of the sign-in that started a `pending` row; only its sessions can read or verify it (R20). NULL when verified |
 
 Replacing the authenticator inserts a `pending` row. Verifying it deletes the old `verified` row and
-promotes the new one in one transaction.
+promotes the new one in one transaction, and only if the `pending` row still holds the secret whose
+code was checked.
 
 ### recovery_codes
 
@@ -73,10 +75,12 @@ promotes the new one in one transaction.
 | absolute_expires_at | timestamptz NOT NULL | `created_at` + 12 hours. Kept when the token rotates |
 | reauthenticated_at | timestamptz NULL | |
 | rotated_from | uuid NULL | The session this token replaced |
+| recovery_sign_in | boolean NOT NULL DEFAULT false | The sign-in used a recovery code (R20). Kept when the token rotates |
+| sign_in_id | uuid NULL | The id of the sign-in's first session, kept when the token rotates (R20). NULL (rows from before the column) means the session's own id |
 | browser | text NOT NULL | For example "Firefox on Windows", at most 64 characters |
 | source | text NOT NULL | Client address, validated |
 | revoked_at | timestamptz NULL | |
-| revoked_reason | enum | `sign_out`, `revoked`, `revoke_others`, `password_changed`, `authenticator_replaced`, `recovery_used`, `operator_reset`, `rotated` |
+| revoked_reason | enum | `sign_out`, `revoked`, `revoke_others`, `password_changed`, `authenticator_replaced`, `recovery_used`, `operator_reset`, `rotated`, `authenticator_enrolled` (the first authenticator was verified in another session) |
 
 A session is valid when `revoked_at IS NULL` and `now()` is earlier than both expiry times. An
 `enrollment` level session expires 10 minutes after creation.
@@ -112,7 +116,8 @@ anonymous ──password ok, TOTP verified──▶ challenge(second_factor)
 challenge ──valid code────────▶ session(full)           [challenge consumed]
           ──valid recovery code─▶ session(enrollment)   [code used, other sessions revoked]
           ──5 failures or 5 min──▶ burned                [event]
-session(enrollment) ──new TOTP verified──▶ session(full) [token rotated; recovery batch issued]
+session(enrollment) ──new TOTP verified──▶ session(full) [token rotated; recovery batch issued;
+                                                          other sessions and challenges ended]
 session(full) ──reauthenticate──▶ session(full)          [reauthenticated_at set, rotated]
 any session ──sign-out, revoke, idle, absolute, operator reset──▶ ended
 ```

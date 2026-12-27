@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.recovery_sign_in AND s.sign_in_id = o.sign_in_id AS \"kept!\"\n           FROM sessions s JOIN sessions o ON o.id = s.rotated_from WHERE s.revoked_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kept!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ee44360f55c628308b35966a24546afcea7d9f7917947db7b5ec292de60bd44e"
+}

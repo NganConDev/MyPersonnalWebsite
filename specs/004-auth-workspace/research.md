@@ -253,6 +253,10 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
   `sessions.reauthenticated_at` and rotates the token (R3).
   - Sensitive endpoints require `now − reauthenticated_at ≤ 5 min`. Otherwise they return `403`
     with `type: …/reauthentication-required`.
+  - `now` is the database's `now()`, returned by the statement that validates the session: the
+    clock that wrote `reauthenticated_at`. The API's clock can differ from it, and the host clock
+    can step (100 ms was measured on the development host), so a session reauthenticated a moment
+    earlier could look newer than the check and be refused (added 2026-12-27).
   - The session effects follow the spec's table (FR-027). They run in the same transaction as the
     credential change.
 - **Rationale**: ASVS V6.2.3 and V7.5 (reauthenticate before sensitive changes, and terminate

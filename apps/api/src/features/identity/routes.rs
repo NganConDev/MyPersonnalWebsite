@@ -875,10 +875,7 @@ async fn enrollment_owner(
         .map_err(internal("totp lookup"))?;
     if verified {
         match session.live.level {
-            Level::Full => <level::Recent as extract::Requirement>::check(
-                &session.live,
-                time::OffsetDateTime::now_utc(),
-            )?,
+            Level::Full => <level::Recent as extract::Requirement>::check(&session.live)?,
             Level::Enrollment if session.live.recovery_sign_in => {}
             Level::Enrollment => return Err(ApiError::Unauthenticated),
         }

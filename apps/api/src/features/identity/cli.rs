@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use super::events::{self, Event, EventType, Outcome};
+use super::lock;
 use super::owner::{self, CreateError};
 use super::password::{self, Violation};
 
@@ -295,7 +296,7 @@ async fn apply_reset(
     mode: ResetMode,
     new_hash: Option<&str>,
 ) -> Result<Option<u64>, sqlx::Error> {
-    let mut tx = pool.begin().await?;
+    let mut tx = lock::begin(pool).await?;
     let Some(owner_id) = sqlx::query_scalar!("SELECT id FROM owner FOR UPDATE")
         .fetch_optional(&mut *tx)
         .await?

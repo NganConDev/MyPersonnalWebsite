@@ -252,7 +252,9 @@ async fn begin_as(
     state: &AppState,
     live: &sessions::Live,
 ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, ApiError> {
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     if sessions::not_ended(&mut *tx, live.id)
         .await
         .map_err(internal("session recheck"))?
@@ -364,7 +366,7 @@ pub struct SignInResponse {
         (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Body over 4 KiB", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -417,7 +419,9 @@ async fn sign_in(
 
     // Decided under the identity lock: a password change, reset or enrollment finishing now either
     // ends what is made here or is already seen, so nothing earned from a password outlives it.
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     if !owner::password_unchanged(&mut *tx, &owner)
         .await
         .map_err(internal("password recheck"))?
@@ -564,6 +568,7 @@ pub struct SecondFactorResponse {
         (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "Body over 4 KiB", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -684,7 +689,9 @@ async fn second_factor(
         return Err(code_failed(&state, &client, step, attempt).await);
     }
 
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     let fresh = match proof {
         Proof::Code(Some(at)) => totp::use_step(&mut *tx, owner.id, at)
             .await
@@ -796,6 +803,7 @@ enum Proof {
         (status = 204, description = "Signed out"),
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF or Origin check failed", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -803,7 +811,9 @@ async fn sign_out(
     State(state): State<AppState>,
     session: Session<level::Enrollment>,
 ) -> Result<Response, ApiError> {
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     // Also when another request of this session rotated its token meanwhile.
     let ended = sessions::revoke_sign_in(&mut *tx, session.live.id, EndReason::SignOut)
         .await
@@ -1061,7 +1071,7 @@ impl std::fmt::Debug for RecoveryCodes {
         (status = 401, description = "Wrong code, expired key or no valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1103,7 +1113,9 @@ async fn enrollment_verify(
     // Hash the new batch before the transaction: no connection is held while Argon2 runs.
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     if !totp::promote(&mut tx, owner_id, &stored, step)
         .await
         .map_err(internal("totp promote"))?
@@ -1261,6 +1273,7 @@ async fn list_sessions(
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such live session", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1326,6 +1339,7 @@ pub struct RevokedSessions {
         (status = 200, description = "How many were ended", body = RevokedSessions),
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, Origin or level check failed", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1507,7 +1521,7 @@ impl std::fmt::Debug for ReauthRequest {
         (status = 401, description = "Authentication failed, or no valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, or enrollment required", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Rate limited; see Retry-After", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1547,7 +1561,9 @@ async fn reauthenticate(
         return Err(failed().await);
     };
 
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     if !totp::use_step(&mut *tx, owner.id, step)
         .await
         .map_err(internal("totp step"))?
@@ -1722,7 +1738,7 @@ fn policy_problem(violations: Vec<password::Violation>) -> Response {
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "The new password breaks the policy", body = PasswordPolicy, content_type = "application/problem+json"),
-        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1751,7 +1767,9 @@ async fn change_password(
         Err(password::Saturated) => return Err(busy(&state, &client).await),
     };
 
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     owner::change_password(&mut *tx, owner_id, &hash)
         .await
         .map_err(internal("password change"))?;
@@ -1800,7 +1818,7 @@ async fn change_password(
         (status = 201, description = "A new batch, shown once", body = RecoveryCodes),
         (status = 401, description = "No valid session", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "CSRF, or reauthentication required", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "Hashing capacity saturated; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1815,7 +1833,9 @@ async fn regenerate_recovery_codes(
         .ok_or(ApiError::Unauthenticated)?;
     let (codes, hashed) = new_recovery_batch(&state, &client).await?;
 
-    let mut tx = lock::begin(&state.pool).await.map_err(internal("begin"))?;
+    let mut tx = lock::begin(&state.pool, state.identity.lock_wait)
+        .await
+        .map_err(internal("begin"))?;
     recovery::replace_batch(&mut tx, owner_id, &hashed)
         .await
         .map_err(internal("recovery batch"))?;

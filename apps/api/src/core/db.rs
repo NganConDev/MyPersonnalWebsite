@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use sqlx::migrate::{MigrateError, Migrator};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::config::Secret;
@@ -12,14 +12,44 @@ use crate::config::Secret;
 /// Migrations embedded from `apps/api/migrations` at compile time.
 pub static MIGRATOR: Migrator = sqlx::migrate!();
 
+/// How long a request waits for a pooled connection before it fails.
+pub const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The server ends a runtime session left idle inside a transaction this long (Feature 004
+/// R21), releasing its locks: three times the request timeout, so it never ends a transaction a
+/// request still uses, and short enough that a leaked one cannot hold up the identity lock for
+/// long.
+pub const IDLE_IN_TRANSACTION: Duration = Duration::from_secs(30);
+
+/// `Retry-After` for a request that gave up waiting for a lock (Feature 004 R21).
+pub const LOCK_RETRY_AFTER_SECS: u64 = 2;
+
+/// The pool settings of the API.
+pub fn pool_options() -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(10)
+        .acquire_timeout(ACQUIRE_TIMEOUT)
+        .idle_timeout(Duration::from_secs(300))
+}
+
+/// Session settings of every runtime connection, sent at connection start-up.
+pub fn runtime_options(options: PgConnectOptions) -> PgConnectOptions {
+    options.options([(
+        "idle_in_transaction_session_timeout",
+        format!("{}ms", IDLE_IN_TRANSACTION.as_millis()),
+    )])
+}
+
 /// Creates a bounded pool without connecting, so the API starts while the database is down.
 /// Broken connections are replaced on the next acquire, so recovery needs no restart.
 pub fn connect_lazy(url: &Secret) -> Result<PgPool, sqlx::Error> {
-    PgPoolOptions::new()
-        .max_connections(10)
-        .acquire_timeout(Duration::from_secs(2))
-        .idle_timeout(Duration::from_secs(300))
-        .connect_lazy(url.expose())
+    let options: PgConnectOptions = url.expose().parse()?;
+    Ok(pool_options().connect_lazy_with(runtime_options(options)))
+}
+
+/// SQLSTATE 55P03 `lock_not_available`: a wait for a lock passed `lock_timeout`.
+pub fn is_lock_timeout(err: &sqlx::Error) -> bool {
+    matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("55P03"))
 }
 
 /// Schema compatibility reported by readiness (research R17).

@@ -62,7 +62,7 @@ pub async fn run_once(
         Some(options) => Some(purge(options).await),
     };
 
-    lock::acquire(&mut tx).await?;
+    lock::acquire(&mut tx, lock::WAIT).await?;
     let sessions_deleted = sqlx::query!(
         r#"DELETE FROM sessions
            WHERE LEAST(COALESCE(revoked_at, 'infinity'), idle_expires_at, absolute_expires_at)

@@ -571,8 +571,36 @@ Added 2026-12-25. It widens the lock of R20.
   session with the same `sign_in_id`, and signing out does the same.
 - **Expired challenges**: the first use closes the challenge and records `challenge_expired`; later
   uses record nothing.
+- **Bounded waits** (added 2026-12-27, security review L1): `lock::acquire` runs
+  `SET LOCAL lock_timeout = '1000ms'` before `pg_advisory_xact_lock`. The advisory lock waits in the
+  lock manager, so `lock_timeout` ends that wait, and every later row-lock wait of the same
+  transaction, with SQLSTATE 55P03. `ApiError::internal` finds 55P03 anywhere in the cause chain and
+  answers `503`, `type: …#busy`, `Retry-After: 2`; the transaction is rolled back, so nothing
+  changed. Holders work for milliseconds, so a wait of a second means something outside the API
+  (a forgotten `psql` transaction) holds the lock or a row. The wait is shorter than the pool's
+  acquire timeout (2 s; a compile-time assertion keeps it so): when every pooled connection waits
+  for the lock, one is free again before a request that only needs a connection gives up, so the
+  session check and the public pages keep working. Requests read the wait from
+  `identity::Settings::lock_wait` (`lock::WAIT` in production; `owner reset` and the cleanup use
+  `lock::WAIT`). Integration tests that order requests by holding a lock from another connection
+  use a long wait, so a slow step on a loaded host does not end their holder early; the
+  bounded-wait tests use the production value.
+- **Abandoned transactions**: every connection of the API pool starts with
+  `idle_in_transaction_session_timeout = 30s` (`core::db::runtime_options`, a start-up parameter),
+  so the server ends a runtime transaction the API leaves open, and its locks with it. 30 s is three
+  times the request timeout, so a live request's transaction is never ended. It is a connection
+  option, not `ALTER ROLE`: a setting on the `app_runtime` group role does not apply to the login
+  user that inherits it, and the migrator cannot alter roles.
+- **Not bounded here**: the session check updates its own session row outside any identity
+  transaction, so a row held outside the API still blocks requests of that one session until the
+  request timeout. Other requests are unaffected.
 - **Rejected**:
   - Locking the owner row first: the account reservation updates that row on every attempt, so
     unauthenticated requests would queue with the lock's holders.
   - Comparing the stored hash at sign-in: a concurrent rehash would refuse a correct password.
   - SERIALIZABLE transactions: every one of them would need retries.
+  - `pg_try_advisory_xact_lock` in a polling loop, or `statement_timeout`: `lock_timeout` already
+    bounds the advisory lock and also covers the row waits after it, while `statement_timeout`
+    would also end slow statements that wait for nothing.
+  - A `lock_timeout` of 3 s: it is longer than the acquire timeout, so a pool full of waiters would
+    fail unrelated requests for up to a second.

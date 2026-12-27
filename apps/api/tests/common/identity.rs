@@ -162,6 +162,15 @@ impl Browser {
             hasher,
             ..identity()
         };
+        Self::with_settings(pool, peer, settings)
+    }
+
+    /// A browser of an app built with `settings`.
+    pub fn with_settings(
+        pool: PgPool,
+        peer: &str,
+        settings: api::features::identity::Settings,
+    ) -> Self {
         Self {
             app: with_peer(api::build_app(api::AppState::new(pool, settings)), peer),
             jar: BTreeMap::new(),

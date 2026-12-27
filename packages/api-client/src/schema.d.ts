@@ -694,7 +694,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Hashing capacity saturated; see Retry-After */
+      /** @description Busy: hashing capacity saturated or a lock wait timed out; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;
@@ -768,6 +768,15 @@ export interface operations {
       };
       /** @description Rate limited; see Retry-After */
       429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Busy: a lock wait timed out; see Retry-After */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -885,7 +894,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Hashing capacity saturated; see Retry-After */
+      /** @description Busy: hashing capacity saturated or a lock wait timed out; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;
@@ -935,6 +944,15 @@ export interface operations {
       };
       /** @description CSRF or Origin check failed */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Busy: a lock wait timed out; see Retry-After */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -1111,7 +1129,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Hashing capacity saturated; see Retry-After */
+      /** @description Busy: hashing capacity saturated or a lock wait timed out; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;
@@ -1307,7 +1325,7 @@ export interface operations {
           'application/problem+json': components['schemas']['PasswordPolicy'];
         };
       };
-      /** @description Hashing capacity saturated; see Retry-After */
+      /** @description Busy: hashing capacity saturated or a lock wait timed out; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;
@@ -1366,7 +1384,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Hashing capacity saturated; see Retry-After */
+      /** @description Busy: hashing capacity saturated or a lock wait timed out; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;
@@ -1535,6 +1553,15 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      /** @description Busy: a lock wait timed out; see Retry-After */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       /** @description Error */
       default: {
         headers: {
@@ -1588,6 +1615,15 @@ export interface operations {
       };
       /** @description No such live session */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Busy: a lock wait timed out; see Retry-After */
+      503: {
         headers: {
           [name: string]: unknown;
         };

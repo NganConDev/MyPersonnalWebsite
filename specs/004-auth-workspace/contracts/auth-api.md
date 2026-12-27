@@ -15,8 +15,9 @@ from the Rust types (Constitution III). This file is the design that document mu
   ```
 
   Rate limiting returns `429`, `type: …#rate-limited`, with `Retry-After` in seconds. It never
-  says whether the credentials were right. When the hashing capacity is saturated, the response is
-  `503` with `Retry-After`. Bodies over 4 KiB return `413`.
+  says whether the credentials were right. When the hashing capacity is saturated, or a request
+  waited too long for the identity lock or a row after it (R21), the response is `503`,
+  `type: …#busy`, with `Retry-After`; nothing was changed. Bodies over 4 KiB return `413`.
 - **Unsafe methods** (`POST`, `PUT`, `DELETE`) require:
   - `X-CSRF-Token`;
   - an `Origin` equal to `SITE_ORIGIN`;

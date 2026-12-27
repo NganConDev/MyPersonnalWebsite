@@ -52,6 +52,15 @@ export function MediaPicker({
   useEffect(() => {
     setHost(root.current?.closest('.ds') ?? document.body);
   }, []);
+  // A click after hydration but before the portal exists is remembered, then opened once the
+  // dialog mounts: an accepted click always opens the picker (never a dead click).
+  const wantOpen = useRef(false);
+  useEffect(() => {
+    if (host && wantOpen.current) {
+      wantOpen.current = false;
+      dialog.current?.showModal();
+    }
+  }, [host]);
   // A programmatic value change fires no events: tell the form (and the unsaved guard) it changed.
   useEffect(() => {
     const id = chosen?.id ?? '';
@@ -121,7 +130,8 @@ export function MediaPicker({
               className="ws-btn secondary"
               onClick={(e) => {
                 e.preventDefault();
-                dialog.current?.showModal();
+                if (dialog.current) dialog.current.showModal();
+                else wantOpen.current = true;
               }}
             >
               <Icon name="Media" />

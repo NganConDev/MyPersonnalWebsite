@@ -1,5 +1,6 @@
 // T022/T030: the pure logic behind the shared admin components, and EN/VI copy parity.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { adminCopy, fill } from './copy.ts';
@@ -310,4 +311,20 @@ test('the publish panel stays open while a refused publish has problems to show 
   assert.equal(panelOpen(true, false), true);
   assert.equal(panelOpen(false, true), true);
   assert.equal(panelOpen(false, false), false);
+});
+
+test('the picker never drops a click that lands before its dialog is portalled', () => {
+  const src = readFileSync(new URL('./components/MediaPicker.tsx', import.meta.url), 'utf8');
+  // The trigger remembers the click when the dialog does not exist yet...
+  assert.match(
+    src,
+    /if \(dialog\.current\) dialog\.current\.showModal\(\);\s*else wantOpen\.current = true;/,
+  );
+  // ...and opens it as soon as the host (and so the dialog) is mounted.
+  assert.match(
+    src,
+    /if \(host && wantOpen\.current\) \{\s*wantOpen\.current = false;\s*dialog\.current\?\.showModal\(\);/,
+  );
+  // No bare optional-chained showModal remains on the click path.
+  assert.doesNotMatch(src, /preventDefault\(\);\s*dialog\.current\?\.showModal\(\)/);
 });

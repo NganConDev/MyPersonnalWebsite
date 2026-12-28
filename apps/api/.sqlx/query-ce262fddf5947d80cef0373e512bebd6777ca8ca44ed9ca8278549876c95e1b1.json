@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, csrf_hash,\n                  (consumed_at IS NULL AND expires_at > now() AND attempts < $2) AS \"usable!\",\n                  (expires_at <= now()) AS \"expired!\"\n           FROM auth_challenges WHERE token_hash = $1",
+  "query": "SELECT id, csrf_hash,\n                  (consumed_at IS NULL AND expires_at > now() AND attempts < $2) AS \"usable!\",\n                  (consumed_at IS NULL AND expires_at <= now()) AS \"expired!\"\n           FROM auth_challenges WHERE token_hash = $1",
   "describe": {
     "columns": [
       {
@@ -51,5 +51,5 @@
       null
     ]
   },
-  "hash": "e226ad29c0c8311e93ce683c73f782bbe376e0c8a44722da7ef493786b16535c"
+  "hash": "ce262fddf5947d80cef0373e512bebd6777ca8ca44ed9ca8278549876c95e1b1"
 }

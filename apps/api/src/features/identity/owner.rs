@@ -74,6 +74,8 @@ pub struct Credentials {
     pub id: Uuid,
     pub username: String,
     pub password_hash: String,
+    /// Moves with every password change and reset, and never with a rehash.
+    pub password_changed_at: time::OffsetDateTime,
 }
 
 impl std::fmt::Debug for Credentials {
@@ -122,7 +124,7 @@ pub async fn reserve(pool: &PgPool) -> Result<Reservation, sqlx::Error> {
                       ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)
            WHERE (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp())
              AND (ceiling_until IS NULL OR ceiling_until <= clock_timestamp())
-           RETURNING id, username, password_hash"#
+           RETURNING id, username, password_hash, password_changed_at"#
     )
     .fetch_optional(pool)
     .await?;
@@ -188,16 +190,40 @@ pub async fn record_success<'e>(executor: impl sqlx::PgExecutor<'e>) -> Result<(
     Ok(())
 }
 
-/// Stores a hash made with the current parameters (R2).
-pub async fn update_hash(pool: &PgPool, id: Uuid, hash: &str) -> Result<(), sqlx::Error> {
+/// Stores a hash of the same password made with the current parameters (R2), if `verified` is
+/// still the stored one. Otherwise the password was changed or already rehashed meanwhile, and
+/// this changes nothing.
+pub async fn update_hash(
+    pool: &PgPool,
+    id: Uuid,
+    verified: &str,
+    hash: &str,
+) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE owner SET password_hash = $2 WHERE id = $1",
+        "UPDATE owner SET password_hash = $3 WHERE id = $1 AND password_hash = $2",
         id,
+        verified,
         hash
     )
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// Whether the password `verified` was checked against is still the owner's (R21). It compares
+/// `password_changed_at`, not the hash, so a rehash by another sign-in does not count.
+pub async fn password_unchanged<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    verified: &Credentials,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM owner WHERE id = $1 AND password_changed_at = $2)
+           AS "e!""#,
+        verified.id,
+        verified.password_changed_at,
+    )
+    .fetch_one(executor)
+    .await
 }
 
 /// A new password (FR-027), in the caller's transaction: DM `owner.password_hash` and

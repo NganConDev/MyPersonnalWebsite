@@ -323,11 +323,11 @@ folded in below (R1, R3, R6, R8, R10, R11, R15, R17–R19).
 
 - **Decision**: One Tokio task runs every 24 hours, and once at startup after a 1-minute delay. It
   takes a PostgreSQL advisory lock, so only one instance runs it.
-  - With the runtime role, it deletes sessions and challenges that expired or were revoked more
-    than 24 hours ago, and stale throttle rows.
   - With the retention pool, it calls `purge_expired_security_events()` and records a
     `retention_purge` event with the count. The pool has 1 connection and `min_connections = 0`,
     and is opened only for the call.
+  - Then, with the runtime role, it deletes sessions and challenges that expired or were revoked more
+    than 24 hours ago, and stale throttle rows.
   - A failed purge is logged and recorded, retried the next day, and never affects readiness.
 - **Rationale**: the roadmap's background-work pattern; FR-011 and FR-031.
 
@@ -527,9 +527,9 @@ Added 2026-12-25, after the first merge.
   (`authenticator_enrolled` or `authenticator_replaced`) and cancels every challenge, in the
   transaction that promotes the secret.
 - **Concurrent password sign-ins**: that transaction and the one that opens an enrollment session
-  take the same transaction-level advisory lock first. A sign-in that commits first is ended by the
-  enrollment; one that comes second sees the verified authenticator and gets a challenge, which
-  grants only the code step.
+  take the same transaction-level advisory lock first (R21). A sign-in that commits first is ended
+  by the enrollment; one that comes second sees the verified authenticator and gets a challenge,
+  which grants only the code step.
 - **Promotion** names the exact secret whose code was checked. If enrollment was restarted in
   between, nothing changes and the answer is 401.
 - **Upgrade**: a pending secret or a recovery-code enrollment session from the previous version is
@@ -540,3 +540,39 @@ Added 2026-12-25, after the first merge.
   - Binding to the session id: every rotation would have to update `owner_totp` too.
   - Locking the owner row instead: other transactions lock it after `owner_totp`, so the two orders
     could deadlock.
+
+## R21 One lock for credential and session changes (FR-009, FR-027, FR-028)
+
+Added 2026-12-25. It widens the lock of R20.
+
+- **Decision**: every transaction that creates, rotates or ends sessions, or changes a credential or
+  a challenge along with them, begins with the same transaction-level advisory lock
+  (`identity/lock.rs`): sign-in, the code step, enrollment, reauthentication, the password change,
+  the recovery batch, sign-out, both revocations, `owner reset` and the daily cleanup.
+- **Why**: under READ COMMITTED, a statement that ends "every other session" does not see the new
+  row of a session that is rotating at that moment. With the lock, each transaction sees what the one
+  before it committed.
+- **Lock order**: the advisory lock is always first, so the order of the row locks after it does not
+  matter. Every other write to these tables is one statement on one row (touching a session, the
+  reservations, a failed attempt, a rehash, a started enrollment), at most followed by its event
+  (an expired session or challenge), and cannot close a cycle with a lock holder.
+- **Held briefly**: a holder never hashes, calls out or takes a second connection. The cleanup purges
+  events, on its own connection, before it takes the lock. Requests take it only after their
+  password, code or session was checked, so a wrong password or code never waits for it or holds it.
+- **After waiting**: a request whose own session ended or rotated meanwhile gets 401 and changes
+  nothing. A sign-in confirms that `password_changed_at` is what it was when the password was
+  checked; if not, the answer and the record are those of a wrong password. A rehash (R2) does not
+  move it, and replaces only the hash that was verified, so sign-ins that rehash at the same time all
+  succeed.
+- **Challenges**: one is created under the lock, so a password change or reset either cancels it or
+  is seen by the sign-in. The code step consumes it under the lock too: it completes before the
+  change, which then ends its session, or not at all.
+- **One session of a list** may have rotated since the list was read. Revoking it ends the live
+  session with the same `sign_in_id`, and signing out does the same.
+- **Expired challenges**: the first use closes the challenge and records `challenge_expired`; later
+  uses record nothing.
+- **Rejected**:
+  - Locking the owner row first: the account reservation updates that row on every attempt, so
+    unauthenticated requests would queue with the lock's holders.
+  - Comparing the stored hash at sign-in: a concurrent rehash would refuse a correct password.
+  - SERIALIZABLE transactions: every one of them would need retries.

@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE owner\n           SET next_attempt_at = clock_timestamp() + make_interval(secs =>\n                 CASE WHEN next_attempt_at < clock_timestamp() - interval '24 hours'\n                           OR failed_attempts <= 4\n                      THEN 0\n                      ELSE LEAST(60, power(2, LEAST(failed_attempts - 5, 6))) END)\n           WHERE (next_attempt_at IS NULL OR next_attempt_at <= clock_timestamp())\n             AND (ceiling_until IS NULL OR ceiling_until <= clock_timestamp())\n           RETURNING id, username, password_hash, password_changed_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "username",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "username"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "password_hash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "password_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "password_changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "owner",
+            "name": "password_changed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b5741b082f3fdd8a3f99103b1768d9d98a8fc3e8b22ecd08a87a827fed42032b"
+}

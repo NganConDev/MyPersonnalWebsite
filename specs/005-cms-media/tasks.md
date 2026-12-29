@@ -200,7 +200,7 @@ are serialized through the orchestrator. Integration tests run against the isola
 - G002 Dropped by the owner on 2026-12-25: there is no real content to import. The owner enters
   content in the workspace; see [acceptance.md](acceptance.md) § G002 and G004.
 - [ ] G003 Manual keyboard + screen-reader pass of editor, publish panel, media picker, upload.
-- [ ] G004 005 contains 004's security fixes. Reworded by the owner on 2026-12-25; 004's own open
+- [x] G004 005 contains 004's security fixes. Reworded by the owner on 2026-12-25; 004's own open
   gates stay in 004's `tasks.md`.
 
 ## Dependencies and parallelism

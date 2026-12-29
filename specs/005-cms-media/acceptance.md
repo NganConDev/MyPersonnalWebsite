@@ -784,5 +784,5 @@ confirmed. These references are left unchanged.
   real content to import. The owner will enter it in the workspace. The import was therefore never
   run on the owner's stack; its tests use fixtures only.
 - **G004, reworded.** 004 is already merged, so its gates cannot block this merge. The gate now asks
-  that this branch contains 004's security fixes. It has the first one (#11); the gate stays open
-  until the fixes in `fix/004-session-races` are merged and this branch is updated from `main`.
+  that this branch contains 004's security fixes. **Met on 2026-12-28:** f70799f merges
+  `main` at 8728401, with #11 and #13, and its tree equals an automatic merge. `ci-ok` is green on it.

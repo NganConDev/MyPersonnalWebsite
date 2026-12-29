@@ -48,7 +48,7 @@ from the Rust types (Constitution III). This file is the design that document mu
 | `PUT /owner/account/password` | recent | `{ newPassword }` | 200 `{ revokedSessions: n }` | 422 `PasswordPolicy` |
 | `POST /owner/account/recovery-codes` | recent | — | 201 `{ recoveryCodes: string[10] }` | Replaces the whole batch |
 | `GET /owner/sessions` | full | — | 200 `SessionSummary[]` | Current session first |
-| `DELETE /owner/sessions/{id}` | full | — | 204 | Revoking the current session also clears the cookie |
+| `DELETE /owner/sessions/{id}` | full | — | 204 | Ends what that session's sign-in is now, also when its token rotated since the list was read (research R21). 404 when nothing of it is live. Revoking the current session also clears the cookie |
 | `POST /owner/sessions/revoke-others` | full | — | 200 `{ revokedSessions: n }` | |
 | `GET /owner/security-events` | full | `?before=<cursor>&limit=25` | 200 `{ items: SecurityEvent[], nextCursor?, prevCursor? }` | Keyset on `(occurred_at, id)`; `limit` is at most 50 |
 

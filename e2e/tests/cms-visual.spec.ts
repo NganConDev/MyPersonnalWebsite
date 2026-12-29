@@ -32,7 +32,11 @@ import { forceRepaint, isProd } from './support.ts';
 // (workspace-portfolio.spec.ts).
 const SCREENSHOT_CSS =
   readFileSync(new URL('./workspace-visual.css', import.meta.url), 'utf8') +
-  '\n.ds .adm-actionbar { position: static; }\n';
+  '\n.ds .adm-actionbar { position: static; }\n' +
+  // At 320 px the picker dialog scrolls, and the edge of Chromium's composited scroller came out
+  // at alpha 254 or 255 depending on the run (T042 note in acceptance.md). Scrolling is checked
+  // functionally in workspace-media.spec.ts.
+  '.ds .adm-dialog { overflow: clip; }\n';
 const STATE = process.env.CMS_VISUAL_STATE ?? 'test-results/cms-visual-state.json';
 const setup = process.env.CMS_VISUAL_SETUP === '1';
 const visual = process.env.CMS_VISUAL === '1';

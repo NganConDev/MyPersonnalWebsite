@@ -76,7 +76,7 @@ impl World {
         let media = Media::on_disk(&self.root);
         media
             .store
-            .commit(media.store.stage(id, ing).unwrap())
+            .place(media.store.stage(id, ing).unwrap())
             .unwrap();
         (id, sha8(&ing.sha256))
     }
@@ -121,6 +121,27 @@ impl World {
             .body(Body::empty())
             .unwrap();
         send(self.app.clone(), req).await
+    }
+}
+
+impl World {
+    /// Like [`World::asset`], with the files in the pre-N5 flat layout `objects/<id>/…` that
+    /// stacks from before content-addressed storage hold.
+    async fn legacy_asset(&self, admin: &PgPool, ing: &Ingested) -> (Uuid, String) {
+        let (id, sha) = self.asset(admin, ing, "published", "public").await;
+        let objects = self.root.join("objects");
+        let hashed = objects.join(id.to_string());
+        let flat = self.root.join(format!("flat-{id}"));
+        let hash_dir = std::fs::read_dir(&hashed)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        std::fs::rename(&hash_dir, &flat).unwrap();
+        std::fs::remove_dir(&hashed).unwrap();
+        std::fs::rename(&flat, &hashed).unwrap();
+        (id, sha)
     }
 }
 
@@ -476,3 +497,75 @@ async fn files_leave_the_site_with_the_items_that_use_them(admin: PgPool) {
 }
 
 const IMMUTABLE_HEADER: &str = "public, max-age=31536000, immutable";
+
+// --- Security review N5: assets stored before content-addressed storage -------------------------
+
+#[sqlx::test(migrations = false)]
+async fn legacy_flat_files_are_served_while_their_hash_matches(admin: PgPool) {
+    let w = World::new(&admin).await;
+    let ing = fixture("accepted/text-chunk.png");
+    let (id, sha) = w.legacy_asset(&admin, &ing).await;
+    w.use_publicly(&admin, id, true).await;
+    assert!(
+        w.root.join(format!("objects/{id}/original.png")).is_file(),
+        "flat layout"
+    );
+
+    let res = w
+        .req("GET", &format!("/media/{id}/{sha}/original.png"))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_security_headers(res.headers(), "legacy original");
+    assert_eq!(
+        res.headers()["cache-control"],
+        "public, max-age=31536000, immutable"
+    );
+    assert_eq!(body_bytes(res).await, ing.master);
+    let width = ing.variants[0].width;
+    let res = w
+        .req("GET", &format!("/media/{id}/{sha}/{width}.webp"))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(body_bytes(res).await, ing.variants[0].bytes);
+
+    // The PDF download takes the same fallback.
+    let pdf = fixture("accepted/metadata.pdf");
+    let (doc, doc_sha) = w.legacy_asset(&admin, &pdf).await;
+    w.use_publicly(&admin, doc, false).await;
+    let res = w
+        .req("GET", &format!("/files/{doc}/{doc_sha}/cv.pdf"))
+        .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()["content-type"], "application/pdf");
+    assert_eq!(body_bytes(res).await, pdf.master);
+}
+
+// A flat file that is not what the row names fails closed: the same 404, the file untouched.
+#[sqlx::test(migrations = false)]
+async fn a_legacy_file_that_does_not_match_its_row_is_a_404(admin: PgPool) {
+    let w = World::new(&admin).await;
+    let ing = fixture("accepted/text-chunk.png");
+    let (id, sha) = w.legacy_asset(&admin, &ing).await;
+    w.use_publicly(&admin, id, true).await;
+    let original = w.root.join(format!("objects/{id}/original.png"));
+    std::fs::write(&original, b"not the bytes the row names").unwrap();
+
+    let res = w
+        .req("GET", &format!("/media/{id}/{sha}/original.png"))
+        .await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(res.headers()["cache-control"], "no-store");
+    let width = ing.variants[0].width;
+    let res = w
+        .req("GET", &format!("/media/{id}/{sha}/{width}.webp"))
+        .await;
+    assert_eq!(
+        res.status(),
+        StatusCode::NOT_FOUND,
+        "a mismatch vouches for no sibling"
+    );
+    assert_eq!(
+        std::fs::read(&original).unwrap(),
+        b"not the bytes the row names"
+    );
+}

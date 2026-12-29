@@ -53,8 +53,12 @@ fn media_root() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("nnk-matrix-media-{}", std::process::id()))
 }
 
-fn write_files(id: Uuid, ext: &str) {
-    let dir = media_root().join("objects").join(id.to_string());
+/// The files of `(id, sha)` in the content-addressed layout (security review N5).
+fn write_files(id: Uuid, sha: &[u8], ext: &str) {
+    let dir = media_root()
+        .join("objects")
+        .join(id.to_string())
+        .join(api::features::media::store::hex(sha));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("original.{ext}")), b"fixture bytes").unwrap();
     if ext != "pdf" {
@@ -106,7 +110,7 @@ async fn seed_media(
     .execute(admin)
     .await
     .unwrap();
-    write_files(id, ext);
+    write_files(id, &sha, ext);
     (id, hex8(&sha))
 }
 

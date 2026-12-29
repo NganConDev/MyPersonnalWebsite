@@ -4273,7 +4273,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Ingest capacity busy; see Retry-After */
+      /** @description Ingest capacity busy, or the asset was held too long by another change; see Retry-After */
       503: {
         headers: {
           [name: string]: unknown;

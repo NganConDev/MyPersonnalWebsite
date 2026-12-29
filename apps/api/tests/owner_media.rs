@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use api::features::identity::sessions::{self, Level};
 use api::features::media::Media;
 use api::features::media::pool::IngestPool;
-use api::features::media::store::DiskStore;
+use api::features::media::store::{DiskStore, MediaStore};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::identity::*;
@@ -81,13 +81,24 @@ impl Owner {
     }
 
     async fn with_pool(admin: &PgPool, ingest: IngestPool) -> Self {
+        let root = std::env::temp_dir().join(format!("nnk-owner-media-test-{}", Uuid::new_v4()));
+        let store = std::sync::Arc::new(DiskStore::new(&root));
+        Self::with_store(admin, root, store, ingest).await
+    }
+
+    /// An owner whose media files go through `store` (rooted at `root`).
+    async fn with_store(
+        admin: &PgPool,
+        root: PathBuf,
+        store: std::sync::Arc<dyn MediaStore>,
+        ingest: IngestPool,
+    ) -> Self {
         let pool = runtime_pool(admin).await;
         let owner = provision(&pool, true).await;
         let s = sessions::create(&pool, owner, Level::Full, "192.0.2.1", "Test")
             .await
             .unwrap();
-        let root = std::env::temp_dir().join(format!("nnk-owner-media-test-{}", Uuid::new_v4()));
-        let media = Media::new(std::sync::Arc::new(DiskStore::new(&root)), ingest);
+        let media = Media::new(store, ingest);
         let mut browser = Browser::new(pool.clone(), "192.0.2.70:4000");
         browser.app = with_peer(
             api::build_app(state(pool).with_media(media)),
@@ -617,5 +628,381 @@ async fn a_documents_public_url_is_its_resume_name(admin: PgPool) {
     for wrong in ["upload%20name.pdf", "document.pdf"] {
         let res = send(o.browser.app.clone(), get(&format!("{base}/{wrong}"))).await;
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{wrong}");
+    }
+}
+
+// --- Security review N5: content-addressed files, placed before the row --------------------------
+
+mod n5 {
+    use super::*;
+    use api::features::media::ingest::{Ingested, ingest};
+    use api::features::media::store::{AssetSweep, Staged, StoredFile, TmpSweep, hex};
+    use api::features::media::sweep::{Ages, TRASH_MAX_AGE, run_once};
+    use std::io;
+    use std::time::Duration;
+
+    const PNG: &str = "accepted/text-chunk.png";
+    const WEBP: &str = "accepted/pixel.webp";
+
+    fn ingested(rel: &str) -> Ingested {
+        ingest(&fixture(rel)).unwrap()
+    }
+
+    fn sha8(i: &Ingested) -> String {
+        hex(&i.sha256)[..8].to_owned()
+    }
+
+    fn url(id: &str, i: &Ingested, ext: &str) -> String {
+        format!("/media/{id}/{}/original.{ext}", sha8(i))
+    }
+
+    /// Uploads `rel` as a published asset that a live project shows; returns its id.
+    async fn published(o: &mut Owner, admin: &PgPool, rel: &str) -> String {
+        let r = o.upload("a.png", fixture(rel)).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{}", r.text);
+        let id = r.json()["id"].as_str().unwrap().to_owned();
+        sqlx::query("UPDATE media_assets SET state = 'published', visibility = 'public', published_at = now() WHERE id = $1::uuid")
+            .bind(&id)
+            .execute(admin)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO projects (id, slug, title_en, start_month, case_study, state, visibility,
+                                   published_at)
+             VALUES (gen_random_uuid(), 'shows-it', 'Atlas', '2024-01-01',
+                     jsonb_build_object('screenshots', jsonb_build_array($1::text)),
+                     'published', 'public', now())",
+        )
+        .bind(&id)
+        .execute(admin)
+        .await
+        .unwrap();
+        id
+    }
+
+    async fn replace(o: &mut Owner, id: &str, version: &str, rel: &str) -> Reply {
+        let csrf = o.csrf.clone();
+        let name = if rel.ends_with(".webp") {
+            "b.webp"
+        } else {
+            "a.png"
+        };
+        o.multipart(
+            &format!("/owner/media/{id}/replace"),
+            Multipart::new()
+                .text("version", version)
+                .file(name, fixture(rel)),
+            Some(&csrf),
+        )
+        .await
+    }
+
+    /// Status and body of a public URL.
+    async fn fetch(o: &Owner, url: &str) -> (StatusCode, Vec<u8>) {
+        let res = send(o.browser.app.clone(), get(url)).await;
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap()
+            .to_vec();
+        (status, bytes)
+    }
+
+    async fn row_sha(admin: &PgPool, id: &str) -> (i32, Vec<u8>) {
+        sqlx::query_as("SELECT version, sha256 FROM media_assets WHERE id = $1::uuid")
+            .bind(id)
+            .fetch_one(admin)
+            .await
+            .unwrap()
+    }
+
+    fn hash_dirs(o: &Owner, id: &str) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(o.root.join("objects").join(id))
+            .map(|d| {
+                d.map(|e| e.unwrap().file_name().into_string().unwrap())
+                    .collect()
+            })
+            .unwrap_or_default();
+        v.sort();
+        v
+    }
+
+    async fn until_waiting(admin: &PgPool) {
+        for _ in 0..500 {
+            let n: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity
+                 WHERE datname = current_database() AND wait_event_type = 'Lock'",
+            )
+            .fetch_one(admin)
+            .await
+            .unwrap();
+            if n >= 1 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the replace never waited");
+    }
+
+    // N5 failure 1: between the row change and the files, the new URL served the old bytes.
+    // Now the files are placed first, and each URL serves the bytes of its own hash.
+    #[sqlx::test(migrations = false)]
+    async fn a_replace_never_serves_old_bytes_under_the_new_url(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let id = published(&mut o, &admin, PNG).await;
+        let (a, b) = (ingested(PNG), ingested(WEBP));
+        let (old_url, new_url) = (url(&id, &a, "png"), url(&id, &b, "webp"));
+        assert_eq!(
+            fetch(&o, &old_url).await,
+            (StatusCode::OK, a.master.clone())
+        );
+
+        // The replace stops just before its commit: its event cannot be written yet.
+        let mut hold = admin.begin().await.unwrap();
+        sqlx::raw_sql("LOCK TABLE security_events IN SHARE MODE")
+            .execute(&mut *hold)
+            .await
+            .unwrap();
+        let replacing = tokio::spawn({
+            let (o2_browser, csrf) = (o.browser.clone(), o.csrf.clone());
+            let id = id.clone();
+            async move {
+                let (content_type, body) = Multipart::new()
+                    .text("version", "1")
+                    .file("b.webp", fixture(WEBP))
+                    .body();
+                let cookie = format!("nnk_session={}", o2_browser.jar["nnk_session"]);
+                let req = Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/v1/owner/media/{id}/replace"))
+                    .header("content-type", content_type)
+                    .header("origin", ORIGIN)
+                    .header("cookie", cookie)
+                    .header("x-csrf-token", csrf)
+                    .body(Body::from(body))
+                    .unwrap();
+                send(o2_browser.app.clone(), req).await.status()
+            }
+        });
+        until_waiting(&admin).await;
+        // Files are placed, the row is not changed yet.
+        assert!(
+            hash_dirs(&o, &id).contains(&hex(&b.sha256)),
+            "placed before the row"
+        );
+        assert_eq!(row_sha(&admin, &id).await.1, a.sha256.to_vec());
+        assert_eq!(fetch(&o, &new_url).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            fetch(&o, &old_url).await,
+            (StatusCode::OK, a.master.clone())
+        );
+
+        hold.rollback().await.unwrap();
+        assert_eq!(replacing.await.unwrap(), StatusCode::OK);
+        assert_eq!(
+            fetch(&o, &new_url).await,
+            (StatusCode::OK, b.master.clone())
+        );
+        assert_eq!(fetch(&o, &old_url).await.0, StatusCode::NOT_FOUND);
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn a_version_conflict_changes_nothing(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let id = published(&mut o, &admin, PNG).await;
+        let a = ingested(PNG);
+        let r = replace(&mut o, &id, "9", WEBP).await;
+        assert_eq!(r.status, StatusCode::CONFLICT, "{}", r.text);
+        assert_eq!(r.json()["currentVersion"], 1);
+        assert_eq!(row_sha(&admin, &id).await, (1, a.sha256.to_vec()));
+        assert_eq!(
+            fetch(&o, &url(&id, &a, "png")).await,
+            (StatusCode::OK, a.master)
+        );
+        // Checked under the row lock before placing: nothing placed, nothing staged left.
+        assert_eq!(hash_dirs(&o, &id), vec![hex(&a.sha256)]);
+        let tmp = std::fs::read_dir(o.root.join("tmp")).unwrap().count();
+        assert_eq!(tmp, 0);
+    }
+
+    // A replace whose row another session holds gives up (N5 design §7) instead of holding a
+    // pooled connection for as long as that session lasts.
+    #[sqlx::test(migrations = false)]
+    async fn a_replace_waits_for_its_row_at_most_a_few_seconds(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let id = published(&mut o, &admin, PNG).await;
+        let mut hold = admin.begin().await.unwrap();
+        sqlx::query("SELECT 1 AS one FROM media_assets WHERE id = $1::uuid FOR UPDATE")
+            .bind(&id)
+            .execute(&mut *hold)
+            .await
+            .unwrap();
+        let started = std::time::Instant::now();
+        let r = tokio::time::timeout(Duration::from_secs(20), replace(&mut o, &id, "1", WEBP))
+            .await
+            .expect("the row wait is bounded");
+        assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{}", r.text);
+        assert_eq!(r.json()["code"], "busy");
+        assert_eq!(r.headers["retry-after"], "2");
+        assert!(started.elapsed() < Duration::from_secs(20));
+        hold.rollback().await.unwrap();
+        assert_eq!(row_sha(&admin, &id).await.0, 1);
+        assert_eq!(std::fs::read_dir(o.root.join("tmp")).unwrap().count(), 0);
+    }
+
+    /// A disk store whose placements fail once `failing` is set: an I/O error at the worst
+    /// moment.
+    struct FailingPlace(DiskStore, std::sync::atomic::AtomicBool);
+
+    impl MediaStore for FailingPlace {
+        fn stage(&self, id: Uuid, i: &Ingested) -> io::Result<Staged> {
+            self.0.stage(id, i)
+        }
+        fn place(&self, staged: Staged) -> io::Result<()> {
+            if self.1.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err(io::Error::other("disk full"));
+            }
+            self.0.place(staged)
+        }
+        fn read(&self, id: Uuid, sha: &[u8], f: StoredFile) -> io::Result<Option<Vec<u8>>> {
+            self.0.read(id, sha, f)
+        }
+        fn trash(&self, id: Uuid) -> io::Result<()> {
+            self.0.trash(id)
+        }
+        fn sweep_trash(&self, d: Duration) -> io::Result<TmpSweep> {
+            self.0.sweep_trash(d)
+        }
+        fn object_ids(&self) -> io::Result<Vec<Uuid>> {
+            self.0.object_ids()
+        }
+        fn sweep_tmp(&self, d: Duration) -> io::Result<TmpSweep> {
+            self.0.sweep_tmp(d)
+        }
+        fn sweep_orphan(&self, id: Uuid, d: Duration) -> io::Result<bool> {
+            self.0.sweep_orphan(id, d)
+        }
+        fn sweep_asset(&self, id: Uuid, sha: &[u8], d: Duration) -> io::Result<AssetSweep> {
+            self.0.sweep_asset(id, sha, d)
+        }
+    }
+
+    // N5 failure 2: the row must never move ahead of its files.
+    #[sqlx::test(migrations = false)]
+    async fn a_failed_placement_leaves_the_row_and_the_old_url(admin: PgPool) {
+        let root = std::env::temp_dir().join(format!("nnk-owner-media-test-{}", Uuid::new_v4()));
+        let store = std::sync::Arc::new(FailingPlace(
+            DiskStore::new(&root),
+            std::sync::atomic::AtomicBool::new(false),
+        ));
+        let mut o = Owner::with_store(&admin, root, store.clone(), IngestPool::default()).await;
+        let id = published(&mut o, &admin, PNG).await;
+        let a = ingested(PNG);
+        store.1.store(true, std::sync::atomic::Ordering::SeqCst);
+
+        let r = replace(&mut o, &id, "1", WEBP).await;
+        assert_eq!(r.status, StatusCode::INTERNAL_SERVER_ERROR, "{}", r.text);
+        assert_eq!(row_sha(&admin, &id).await, (1, a.sha256.to_vec()));
+        assert_eq!(
+            fetch(&o, &url(&id, &a, "png")).await,
+            (StatusCode::OK, a.master)
+        );
+        assert_eq!(o.events("media_replaced").await.len(), 0);
+        assert_eq!(hash_dirs(&o, &id), vec![hex(&a.sha256)]);
+        // An upload that cannot place its files writes no row.
+        let r = o.upload("c.png", fixture(PNG)).await;
+        assert_eq!(r.status, StatusCode::INTERNAL_SERVER_ERROR, "{}", r.text);
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM media_assets")
+            .fetch_one(&admin)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
+        assert_eq!(
+            std::fs::read_dir(o.root.join("tmp")).unwrap().count(),
+            0,
+            "staging dropped"
+        );
+    }
+
+    fn sweep_ages(grace: Duration) -> Ages {
+        Ages {
+            tmp: Duration::from_secs(3600),
+            trash: TRASH_MAX_AGE,
+            grace,
+        }
+    }
+
+    // A → B → A, with and without a sweep in between: hash A is served at the end, and nothing
+    // the row names is ever trashed.
+    #[sqlx::test(migrations = false)]
+    async fn replacing_back_and_forth_keeps_what_the_row_names(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let id = published(&mut o, &admin, PNG).await;
+        let (a, b) = (ingested(PNG), ingested(WEBP));
+        let pool = runtime_pool(&admin).await;
+        let store: std::sync::Arc<dyn MediaStore> = std::sync::Arc::new(DiskStore::new(&o.root));
+
+        assert_eq!(replace(&mut o, &id, "1", WEBP).await.status, StatusCode::OK);
+        // A sweep with no grace period now: A is no longer named, so it goes.
+        run_once(&pool, store.clone(), sweep_ages(Duration::ZERO))
+            .await
+            .unwrap();
+        assert_eq!(hash_dirs(&o, &id), vec![hex(&b.sha256)]);
+        assert_eq!(replace(&mut o, &id, "2", PNG).await.status, StatusCode::OK);
+        assert_eq!(
+            fetch(&o, &url(&id, &a, "png")).await,
+            (StatusCode::OK, a.master.clone())
+        );
+
+        // B again, then A again without a sweep: A's directory is reused, and made young.
+        assert_eq!(replace(&mut o, &id, "3", WEBP).await.status, StatusCode::OK);
+        assert_eq!(replace(&mut o, &id, "4", PNG).await.status, StatusCode::OK);
+        run_once(&pool, store.clone(), sweep_ages(Duration::from_secs(3600)))
+            .await
+            .unwrap();
+        assert_eq!(hash_dirs(&o, &id).len(), 2, "both young: kept");
+        run_once(&pool, store.clone(), sweep_ages(Duration::ZERO))
+            .await
+            .unwrap();
+        assert_eq!(hash_dirs(&o, &id), vec![hex(&a.sha256)]);
+        assert_eq!(
+            fetch(&o, &url(&id, &a, "png")).await,
+            (StatusCode::OK, a.master)
+        );
+        assert_eq!(
+            fetch(&o, &url(&id, &b, "webp")).await.0,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn a_delete_trashes_every_hash_of_the_asset(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let r = o.upload("a.png", fixture(PNG)).await;
+        let id = r.json()["id"].as_str().unwrap().to_owned();
+        assert_eq!(replace(&mut o, &id, "1", WEBP).await.status, StatusCode::OK);
+        assert_eq!(hash_dirs(&o, &id).len(), 2);
+        let r = o.json("DELETE", &format!("/owner/media/{id}"), None).await;
+        assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.text);
+        assert_eq!(o.objects(), Vec::<String>::new());
+        let trashed: Vec<_> = std::fs::read_dir(o.root.join("trash"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(trashed.len(), 1);
+        assert_eq!(std::fs::read_dir(&trashed[0]).unwrap().count(), 2);
+    }
+
+    // The owner's raw route reads the row's hash directory, and stays `no-store`.
+    #[sqlx::test(migrations = false)]
+    async fn the_owner_raw_route_reads_the_rows_hash(admin: PgPool) {
+        let mut o = Owner::new(&admin).await;
+        let r = o.upload("a.png", fixture(PNG)).await;
+        let id = r.json()["id"].as_str().unwrap().to_owned();
+        assert_eq!(replace(&mut o, &id, "1", WEBP).await.status, StatusCode::OK);
+        let (status, headers, bytes) = o.raw(&format!("/owner/media/{id}/raw/original")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bytes, ingested(WEBP).master);
+        assert_eq!(headers["cache-control"], "no-store");
     }
 }

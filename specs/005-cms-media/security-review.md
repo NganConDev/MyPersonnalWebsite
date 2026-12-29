@@ -618,3 +618,152 @@ review.
 | F7 | Backend half resolved: `media::filename::{sanitize_name, pdf_download_name}` (outputs always satisfy `is_safe_file_name()`) and `content_disposition()` (ASCII `filename` + RFC 8187 `filename*`). Open: upload route must store `sanitize_name(original)`; `publishing/validate.rs` should normalise `resumes.filename` with `pdf_download_name` or reject what the CHECK refuses; serving must build the header only with `content_disposition()` | 5172e07 |
 | F9 | Resolved: raw scan decodes `#xx` and skips literal strings; fixture `refused/hex-escaped-js.pdf` pins both the raw and parsed paths | 5172e07 |
 | F12 | Resolved in the helper: `IngestPermit::ingest` runs under `spawn_blocking` + `catch_unwind`, panic or `JoinError` → `corrupt` with a `media_ingest_panicked` log; `compile_error!` if built with `panic = "abort"`. Open: the route writes the `media_upload_refused` event | 5172e07 |
+
+---
+
+# N5 fix review: `3cb25ec` on `fix/005-n5-content-addressed-media` (2026-12-30)
+
+> Agent-prepared review (security-005). This is not a sign-off. I read the diff against parent
+> `6c07b10`, `n5-design.md` (`9ec75a4`) including its "Implementation notes", and the new tests. I
+> ran the media unit tests only. No `sqlx::test` suite was run here: the gate results (clippy,
+> fmt, sqlx check, contract-check, 379/381, then 7/7 on rerun) are as reported by the team lead.
+
+## Verdict
+
+**Approve.** N5 is closed: a URL can only serve the bytes of its own row's hash, and no row names
+files that are not all in place. There is no Critical, High, Medium or Low finding, only the
+Info items below.
+
+## 1. Can any URL serve bytes other than its row's hash? No (confirmed by reading)
+
+- **Public serving** (`serve.rs` `lookup`, then `read`): one query returns the row's full
+  `sha256`. The URL's 8-hex hash must equal its prefix, otherwise the answer is 404. The bytes are
+  then read from `objects/<id>/<hex(row sha)>/<file>`. If a replace commits between the two steps,
+  the old URL is still served from the old hash directory (kept for at least the 1 h grace), so
+  the bytes still match the URL. The file name comes from the `StoredFile` enum and the id from a
+  parsed `Uuid`, so the path cannot be traversed.
+- **Owner raw route** (`routes.rs` `raw_media`): selects `sha256` with the row and reads by it.
+- **Legacy fallback** (`store.rs:447-457`, `read_legacy`, `:322-338`):
+  - It runs only when the row's hash directory **does not exist**. A hash directory that exists but
+    lacks the file is a 404, with no fall-through to the flat files.
+  - It serves a flat file only when the flat `original.*` hashes to the row's `sha256`. A
+    mismatch is a 404, and the files are left in place and logged.
+  - Tests: `legacy_flat_files_are_served_while_their_hash_matches` and
+    `a_legacy_file_that_does_not_match_its_row_is_a_404`.
+- **Info I1 (plausible, pre-N5 data only):** the legacy check hashes the original, not the
+  variants. An asset whose files were left mixed by the old race could have a matching original
+  but variants of the previous version. Such variants would be served, and adopted into the hash
+  directory. This needs an old N5 race on the owner's data: the old code committed the row, then
+  renamed the files. Fix (optional): during adoption, check that the flat `*.webp` set equals the
+  row's `variants` widths, and refuse adoption (`legacy_left`) otherwise; or regenerate the
+  variants from the verified original.
+- **Info I2 (resolved):** I briefly considered a TOCTOU between the original-hash check and the
+  variant read in `read_legacy`. It is harmless: the only concurrent writer is the sweep, which
+  hard-links (the bytes stay the same) and then moves the flat files to trash. The worst case is a
+  transient 404, never different bytes.
+
+## 2. Replace ordering, the 503 busy path, and 409 placing nothing (confirmed)
+
+- The order in `replace_media` is as follows:
+  1. Ingest and stage without any lock.
+  2. `SET LOCAL lock_timeout = '3s'`.
+  3. `SELECT version … FOR UPDATE`. A 55P03 error is mapped by `locked()` to 503 `busy` with
+     `Retry-After: 2`.
+  4. Check the version. A 409 is returned here, before anything is placed, and the `Drop` on
+     `Staged` removes the tmp directory.
+  5. `place`: one rename, parents fsynced. If the hash directory already exists (A → B → A, or
+     the same bytes again), its mtime is reset to now.
+  6. The conditional `UPDATE`, then the event, then the commit.
+- Tests: `a_version_conflict_changes_nothing` (hash directories unchanged, `tmp/` empty) and
+  `a_replace_waits_for_its_row_at_most_a_few_seconds` (503 `busy`, `retry-after: 2`, row
+  unchanged, `tmp/` empty). There is also `a_replace_never_serves_old_bytes_under_the_new_url`
+  and the `FailingPlace` I/O-failure test.
+- The declared deviation (version check under the lock **before** placing) is stricter than §2
+  and correct.
+- **Upload and import** place the files before the row. If the row insert fails, the hash
+  directory is left without a row and the orphan rule removes it after the grace period. This
+  replaces the old compensating `DELETE`, which itself could fail.
+- **Delete** locks the row, deletes it, commits, then `trash(id)` moves the whole `objects/<id>/`
+  (every hash) to trash. If a replace is in progress at the same time, it finds no row after
+  staging and returns 404 without placing anything.
+- **Info I3:** `lock_timeout` stays set for the rest of the transaction. A 55P03 error on the
+  `UPDATE` or the event insert would become a 500 rather than a 503. Because the row is already
+  locked, this is practically unreachable, so no change is needed.
+
+## 3. The sweep (confirmed by reading; behaviour tests reported, not re-run)
+
+- **Locking.**
+  - The advisory lock lets only one instance sweep at a time.
+  - Each asset that has a row is handled in its own transaction:
+    `SELECT sha256 … FOR UPDATE SKIP LOCKED`. A replace holding the row makes the sweep skip
+    that asset (`skipped_locked`).
+  - The filesystem work runs while that lock is held. A placement that reuses a hash directory
+    and the sweep's stale-directory check are therefore serialized. Test:
+    `a_row_a_replace_holds_is_skipped`.
+- **Grace periods.**
+  - Orphan ids (no row) are trashed only when the id directory and every entry in it are older
+    than `PLACE_GRACE`, which is 1 h, far above the 60 s upload timeout. The directory's age is
+    checked again just before the move.
+  - Hash directories the row does not name are trashed after the same grace.
+  - A crash between placing the files and committing the row therefore leaves a young directory,
+    and the sweep keeps it.
+  - Tests: `a_placed_directory_without_a_row_is_kept_through_the_grace_period` and
+    `hashes_the_row_does_not_name_are_trashed_after_the_grace_period`.
+- **Trash.**
+  - The time in a trash name stays in the second dot-separated field, so tags such as
+    `.legacy` and `.<sha8>` do not break `trashed_at`.
+  - Entries are removed after 48 h, and only entries whose names parse.
+- **Legacy adoption never destroys the only copy (confirmed):**
+  - `adopt` hard-links the flat files into `objects/<id>/.adopt-<rand>/`, fsyncs, then renames
+    that directory to the hash name.
+  - `trash_flat` runs only when `target.is_dir()`, and only **moves** the flat files to
+    `trash/<id>.<secs>.<rand>.legacy`, kept 48 h.
+  - The adopted files are hard links to the same inodes, so the bytes exist in the hash directory
+    before the flat names go away.
+  - If a hard link fails (for example on a filesystem without hard links), the adoption error is
+    returned and the flat files are untouched.
+  - An adoption directory left by a crash holds only links, and is removed after the grace
+    period.
+  - Flat files that don't match the row stay in place (`legacy_left`, logged, served as 404).
+  - Only regular files are considered as flat files, so symlinks are skipped.
+- **Info I4:** the row lock is held while `sweep_asset` hashes a legacy original and links it. On
+  a large PDF this can take longer than the replace's 3 s wait, so a replace at that moment gets a
+  503 `busy` and retries. This happens only once per legacy asset; acceptable.
+- **Info I5:** `run_once` keeps its outer advisory-lock transaction open for the whole sweep.
+  When `idle_in_transaction_session_timeout` is set for `app_runtime` (recommended in the #13
+  review, L1), keep it above the longest sweep, or a long sweep is cut off mid-run. That is safe,
+  since every step is idempotent, but noisy.
+
+## 4. Declared deviations and the optional items left out
+
+| Item | Ruling |
+|---|---|
+| Version check before placing (409 places nothing) | **Accept**: stricter than the design. |
+| `Retry-After: 2` for a row-lock timeout, and the OpenAPI 503 text naming both causes | **Accept**. |
+| No per-`(id, sha)` verdict cache for legacy reads | **Accept**. Until the first sweep adopts an asset (90 s after start, then hourly), each public legacy read hashes the original: roughly tens of ms for the largest PDF. The window is bounded and the endpoint is cacheable at the edge. It would only matter if adoption kept failing (`legacy_left`, or no hard-link support). Watch the `legacy media hash mismatch` log. |
+| No `ETag` on hits | **Accept**: the URLs are immutable and content-addressed, so `ETag` adds nothing to the safety argument. |
+| N2's shorter PDF cache lifetime not done | **Accept for N5**, but **N2 stays open** (Low): an unpublished PDF stays cached under `immutable` for a year. Track it as its own fix rather than closing it with N5. |
+
+## 5. `publication_matrix` fixture change: a legitimate test update, not a weakening
+
+- The fixture inserts rows directly, with `sha256 = id‖id` (not the digest of its
+  `b"fixture bytes"`), and writes files.
+- Under the old flat layout, the new legacy fallback correctly refuses them, because the
+  original does not hash to the row. That is exactly why the 2 cases failed.
+- Writing the files to `objects/<id>/<hex(sha)>/` is the layout production now writes. The test's
+  subject (which state and visibility combinations are served) is unchanged: it still asserts
+  each served and refused case.
+- Hash verification of flat files is covered by the two dedicated `media_serve` legacy tests.
+- Hash directories are trusted by name, without rehashing on read. This is by design: only
+  `place` creates them, from the staged files of that exact ingest.
+
+## Commands run (this review)
+
+```
+cd .worktrees/fix-n5 && git status --short                       → clean at 3cb25ec
+cd apps/api && CARGO_TARGET_DIR=<repo>/apps/api/target CARGO_BUILD_JOBS=3 cargo test --lib media::
+  → cargo test: 53 passed, 108 filtered out (1 suite, 34.15s)
+```
+
+I did not run the `sqlx::test` suites (`media_serve`, `media_sweep`, `owner_media`,
+`publication_matrix`): those results are as reported by the team lead.

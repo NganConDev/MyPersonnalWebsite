@@ -174,7 +174,15 @@ type Entry = {
 /** Below 64rem the publish panel is a collapsed <details> (§5.3): open it. */
 async function openPanel(page: Page) {
   const panel = page.locator('details.adm-panel-details');
-  if ((await panel.getAttribute('open')) === null) await panel.locator('> summary').click();
+  // The panel is server-rendered open, and below 64rem PanelDetails closes it once hydrated.
+  // Checking `open` before that effect ran saw "open", skipped the click, and the effect then
+  // closed it before the screenshot (T042 final run). Wait for the settled state first.
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+  if (!wide) {
+    await expect(panel).not.toHaveAttribute('open');
+    await panel.locator('> summary').click();
+  }
+  await expect(panel).toHaveAttribute('open', '');
 }
 const editor = (key: string) => (i: Ids) => `/workspace/portfolio/projects/${i[key]}`;
 const ENTRIES: Record<string, Entry> = {

@@ -543,6 +543,38 @@ test('picker dialog: choose the image for the portrait, then deleting it is refu
   expect((await media(page, photoId)).id).toBe(photoId);
 });
 
+// T042: the visual references draw the dialog with `overflow: clip` (screenshot-only CSS), so they
+// never show it scrolling. This pins that a dialog taller than a small screen scrolls for the user
+// (the wheel, not a programmatic scroll), and that the last image can be reached and chosen.
+test('picker dialog scrolls at 320: the last image can be reached and chosen', async ({
+  browser,
+}) => {
+  const page = await signedIn(browser);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/workspace/portfolio/profile');
+  const portrait = page.getByRole('group', { name: 'Portrait' });
+  await portrait.getByRole('link', { name: /^(Choose|Change) image$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose an image' });
+  await expect(dialog).toBeVisible();
+  const metrics = () =>
+    dialog.evaluate((d) => ({ scrollTop: d.scrollTop, overflow: d.scrollHeight - d.clientHeight }));
+  const before = await metrics();
+  expect(before.overflow, 'the dialog is taller than the screen').toBeGreaterThan(0);
+  expect(before.scrollTop).toBe(0);
+  // The dialog's last control sits below the fold until the user scrolls to the end.
+  const end = dialog.locator('.adm-dialog-actions button');
+  await expect(end).not.toBeInViewport({ ratio: 1 });
+  await dialog.hover();
+  await page.mouse.wheel(0, before.overflow + 200);
+  await expect.poll(async () => (await metrics()).scrollTop).toBe(before.overflow);
+  await expect(end).toBeInViewport({ ratio: 1 });
+  const last = dialog.locator('.adm-tile').last();
+  const name = (await last.locator('.adm-tile-name').getAttribute('title'))!;
+  await last.click();
+  await expect(dialog).toBeHidden();
+  await expect(portrait.getByText(`Selected image: ${name}`)).toBeVisible();
+});
+
 test('an unused draft can be deleted after confirming', async ({ browser }) => {
   const page = await signedIn(browser);
   await page.goto('/workspace/media');

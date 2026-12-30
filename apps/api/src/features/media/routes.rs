@@ -527,14 +527,31 @@ async fn stage(
         .map_err(|e| ApiError::internal("media stage", e))
 }
 
-/// Moves staged files into place after the row committed. A failure here leaves the row with
-/// missing or previous files; it is logged and the request answers `500`.
-async fn commit_files(state: &AppState, staged: super::store::Staged) -> Result<(), ApiError> {
+/// Places staged files in their hash directory *before* any row names that hash (N5): the row
+/// never points at files that are not all there. A failure answers `500` and changes no row.
+async fn place_files(state: &AppState, staged: super::store::Staged) -> Result<(), ApiError> {
     let store = state.media.store.clone();
-    tokio::task::spawn_blocking(move || store.commit(staged))
+    tokio::task::spawn_blocking(move || store.place(staged))
         .await
-        .map_err(|e| ApiError::internal("media commit task", e))?
-        .map_err(|e| ApiError::internal("media commit", e))
+        .map_err(|e| ApiError::internal("media place task", e))?
+        .map_err(|e| ApiError::internal("media place", e))
+}
+
+/// How long a replace waits for its row (N5 design §7): a stuck operator session cannot hold a
+/// replace, or a pooled connection, indefinitely.
+const ROW_LOCK_WAIT: &str = "SET LOCAL lock_timeout = '3s'";
+
+/// SQLSTATE 55P03 (`lock_timeout`) is `503 #busy`; anything else is internal.
+fn locked(context: &'static str) -> impl FnOnce(sqlx::Error) -> ApiError {
+    move |e| match &e {
+        sqlx::Error::Database(db) if db.code().as_deref() == Some("55P03") => {
+            tracing::warn!(context, "media row lock wait timed out");
+            ApiError::Busy {
+                retry_after_secs: 2,
+            }
+        }
+        _ => ApiError::internal(context, e),
+    }
 }
 
 /// The owner-supplied metadata of a new asset; `original_name` is already sanitised.
@@ -805,6 +822,8 @@ async fn upload_media(
 
     let id = Uuid::new_v4();
     let staged = stage(&state, id, ingested.clone()).await?;
+    // Files first: if the row is never written, the sweep trashes them after its grace period.
+    place_files(&state, staged).await?;
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
     insert_asset(
         &mut tx,
@@ -836,19 +855,6 @@ async fn upload_media(
     .map_err(internal("media event"))?;
     let row = fetch(&mut tx, id).await?.ok_or(ApiError::NotFound)?;
     tx.commit().await.map_err(internal("commit"))?;
-    if let Err(e) = commit_files(&state, staged).await {
-        // The row must not point at files that never arrived.
-        if let Err(del) = sqlx::query!("DELETE FROM media_assets WHERE id = $1", id)
-            .execute(&state.pool)
-            .await
-        {
-            tracing::error!(
-                error = crate::core::db::error_kind(&del),
-                "media row not removed after a failed file commit"
-            );
-        }
-        return Err(e);
-    }
     Ok((StatusCode::CREATED, axum::Json(row)).into_response())
 }
 
@@ -1001,7 +1007,7 @@ async fn update_media(
         (status = 413, description = "Refused: size or dimensions (`reason`)", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "Refused: type (incl. another kind), unsafe PDF or corrupt", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "Upload limit reached; see Retry-After", body = Problem, content_type = "application/problem+json"),
-        (status = 503, description = "Ingest capacity busy; see Retry-After", body = Problem, content_type = "application/problem+json"),
+        (status = 503, description = "Ingest capacity busy, or the asset was held too long by another change; see Retry-After", body = Problem, content_type = "application/problem+json"),
         (status = "default", description = "Error", body = Problem, content_type = "application/problem+json"),
     )
 )]
@@ -1049,8 +1055,27 @@ async fn replace_media(
             return Err(ApiError::MediaRefused { reason });
         }
     };
+    // Ingest and staging hold no lock. Then, under the row lock: the version check, one rename
+    // into the new hash directory, the update (N5 design §2). The old hash directory stays for
+    // requests that already read it; the sweep trashes it after its grace period.
     let staged = stage(&state, id, ingested.clone()).await?;
     let mut tx = state.pool.begin().await.map_err(internal("begin"))?;
+    sqlx::raw_sql(ROW_LOCK_WAIT)
+        .execute(&mut *tx)
+        .await
+        .map_err(internal("media replace lock wait"))?;
+    let current = sqlx::query_scalar!(
+        "SELECT version FROM media_assets WHERE id = $1 FOR UPDATE",
+        id
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(locked("media replace lock"))?
+    .ok_or(ApiError::NotFound)?;
+    if current != version {
+        ensure_version_matched(0, Some(current))?;
+    }
+    place_files(&state, staged).await?;
     let n = sqlx::query!(
         r#"UPDATE media_assets SET content_type = $3, bytes = $4, width = $5, height = $6,
                   sha256 = $7, variants = $8, version = version + 1, updated_at = now()
@@ -1090,7 +1115,6 @@ async fn replace_media(
     .map_err(internal("media event"))?;
     let row = fetch(&mut tx, id).await?.ok_or(ApiError::NotFound)?;
     tx.commit().await.map_err(internal("commit"))?;
-    commit_files(&state, staged).await?;
     Ok(axum::Json(row))
 }
 
@@ -1197,7 +1221,7 @@ async fn raw_media(
 ) -> Result<Response, ApiError> {
     let id = parse_id(&id)?;
     let a = sqlx::query!(
-        r#"SELECT kind::text AS "kind!", content_type, variants, original_name
+        r#"SELECT kind::text AS "kind!", content_type, variants, original_name, sha256
            FROM media_assets WHERE id = $1"#,
         id
     )
@@ -1216,7 +1240,8 @@ async fn raw_media(
         (StoredFile::Variant(w), "image/webp")
     };
     let store = state.media.store.clone();
-    let bytes = tokio::task::spawn_blocking(move || store.read(id, file))
+    let sha256 = a.sha256.clone();
+    let bytes = tokio::task::spawn_blocking(move || store.read(id, &sha256, file))
         .await
         .map_err(|e| ApiError::internal("media raw task", e))?
         .map_err(|e| ApiError::internal("media raw read", e))?

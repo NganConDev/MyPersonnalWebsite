@@ -49,7 +49,7 @@ use crate::features::media::filename::{pdf_download_name, sanitize_name};
 use crate::features::media::ingest::{Ingested, Kind as IngestKind};
 use crate::features::media::pool::IngestPool;
 use crate::features::media::routes::{NewAsset, insert_asset};
-use crate::features::media::store::{DiskStore, MediaStore, Staged};
+use crate::features::media::store::{DiskStore, MediaStore};
 use crate::features::publishing::registry::{ContentKind, Trigger};
 use crate::features::publishing::validate::is_https_url;
 
@@ -421,7 +421,6 @@ pub async fn run(
         assets: HashMap::new(),
         skills: skill_names(&export.types.skills),
     };
-    let mut staged: Vec<(Uuid, Staged)> = Vec::new();
     let ingest = IngestPool::default();
     for a in &export.assets {
         import_asset(
@@ -432,7 +431,6 @@ pub async fn run(
             a,
             &media_meta,
             &mut ctx,
-            &mut staged,
             &mut report,
         )
         .await;
@@ -468,23 +466,9 @@ pub async fn run(
         outer.rollback().await.map_err(db_err)?;
         return Ok(report);
     }
+    // Files were placed before their rows, as for uploads (N5): a rolled-back import leaves
+    // placed directories that no row names, which the media sweep trashes after its grace period.
     outer.commit().await.map_err(db_err)?;
-    // Files after the rows, as for uploads; a failure removes the row that would point at nothing.
-    for (id, s) in staged {
-        let st = store.clone();
-        let done = tokio::task::spawn_blocking(move || st.commit(s)).await;
-        if !matches!(done, Ok(Ok(()))) {
-            report.notes.push(format!(
-                "asset {id}: files not committed; its row was removed"
-            ));
-            report.assets.imported -= 1;
-            report.assets.refused += 1;
-            let _ = sqlx::query("DELETE FROM media_assets WHERE id = $1")
-                .bind(id)
-                .execute(pool)
-                .await;
-        }
-    }
     Ok(report)
 }
 
@@ -615,7 +599,6 @@ async fn import_asset(
     a: &Asset,
     meta: &HashMap<String, Value>,
     ctx: &mut Ctx,
-    staged: &mut Vec<(Uuid, Staged)>,
     report: &mut Report,
 ) {
     let key = format!("{}asset:{}:{}", ctx.ns(), a.root, a.file);
@@ -679,26 +662,23 @@ async fn import_asset(
     }
 
     let id = Uuid::new_v4();
-    let files = if opts.dry_run {
-        None
-    } else {
+    if !opts.dry_run {
         let st = store.clone();
         let ing = ingested.clone();
-        match tokio::task::spawn_blocking(move || st.stage(id, &ing)).await {
-            Ok(Ok(s)) => Some(s),
-            _ => return refuse(report, "files not staged".into()),
+        // Staged and placed before the row (N5), so the row never names missing files.
+        let placed =
+            tokio::task::spawn_blocking(move || st.stage(id, &ing).and_then(|s| st.place(s))).await;
+        if !matches!(placed, Ok(Ok(()))) {
+            return refuse(report, "files not placed".into());
         }
-    };
+    }
     let approved = a.approved || opts.fixtures;
     match asset_row(outer, id, &key, a, &m, &ingested, approved).await {
         Ok(()) => {
             ctx.assets.insert(reference, id);
             report.assets.imported += 1;
-            if let Some(s) = files {
-                staged.push((id, s));
-            }
         }
-        // Dropping `files` removes the staged directory: no row, no file.
+        // Placed files without a row are trashed by the media sweep after its grace period.
         Err(why) => refuse(report, why),
     }
 }

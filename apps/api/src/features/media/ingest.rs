@@ -101,7 +101,7 @@ pub fn ingest(bytes: &[u8]) -> Result<Ingested, MediaRefusal> {
     }
 }
 
-fn digest(master: &[u8]) -> [u8; 32] {
+pub(crate) fn digest(master: &[u8]) -> [u8; 32] {
     Sha256::digest(master).into()
 }
 

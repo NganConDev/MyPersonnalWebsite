@@ -185,9 +185,16 @@ async fn lookup(state: &AppState, id: &str, hash: &str) -> Result<Option<PublicA
     Ok(used.contains(&id).then_some(row))
 }
 
-async fn read(state: &AppState, id: Uuid, file: StoredFile) -> Result<Option<Vec<u8>>, ApiError> {
+/// The bytes of `file` of the hash the row names (N5): never another version's.
+async fn read(
+    state: &AppState,
+    id: Uuid,
+    sha256: &[u8],
+    file: StoredFile,
+) -> Result<Option<Vec<u8>>, ApiError> {
     let store = state.media.store.clone();
-    tokio::task::spawn_blocking(move || store.read(id, file))
+    let sha256 = sha256.to_vec();
+    tokio::task::spawn_blocking(move || store.read(id, &sha256, file))
         .await
         .map_err(|e| ApiError::internal("media serve read task", e))?
         .map_err(|e| ApiError::internal("media serve read", e))
@@ -230,7 +237,7 @@ async fn image(
     let Ok(uuid) = Uuid::try_parse(&id) else {
         return Ok(missing(false));
     };
-    match read(&state, uuid, file).await? {
+    match read(&state, uuid, &asset.sha256, file).await? {
         Some(bytes) => {
             Ok((byte_headers(Disposition::Inline, content_type, None), bytes).into_response())
         }
@@ -286,7 +293,7 @@ async fn pdf(
     else {
         return Ok(missing(true));
     };
-    match read(state, uuid, StoredFile::Original(Ext::Pdf)).await? {
+    match read(state, uuid, &asset.sha256, StoredFile::Original(Ext::Pdf)).await? {
         Some(bytes) => {
             let mut h = byte_headers(disposition, "application/pdf", Some(filename));
             h.insert(X_ROBOTS_TAG, HeaderValue::from_static("noindex"));

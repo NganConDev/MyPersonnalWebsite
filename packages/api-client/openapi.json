@@ -2754,7 +2754,7 @@
             }
           },
           "503": {
-            "description": "Ingest capacity busy; see Retry-After",
+            "description": "Ingest capacity busy, or the asset was held too long by another change; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {

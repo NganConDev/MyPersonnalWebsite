@@ -204,3 +204,19 @@ Stacks that already hold media, including the owner's real `personal002`, have
 - The import (`portfolio_import.rs`) uses the same `place` path. A dry run writes no file.
 - The delete flow moves every hash directory of the id to trash.
 - The headers on hits, misses and the owner raw route are unchanged (`media_serve.rs`).
+
+## Implementation notes (2026-12-29, branch `fix/005-n5-content-addressed-media`)
+
+- Implemented as designed in `media/store.rs` (`place`, `read(id, sha, file)`, `sweep_orphan`,
+  `sweep_asset`), `media/sweep.rs` (v2: `Ages`, `Report`, per-id `FOR UPDATE SKIP LOCKED`),
+  `media/routes.rs` (upload and replace place before the row; raw reads the row's hash),
+  `media/serve.rs` (reads the row's hash) and `portfolio/import.rs` (stage and place before the
+  row; a dry run writes nothing).
+- One deviation, stricter than §2: the replace checks the version under the row lock **before**
+  placing, so a `409` places nothing (the staged copy is dropped). The "new hash directory remains
+  until a sweep" case still arises from a database error after the placement, and the sweep handles
+  it by the grace rule.
+- Retry-After on a row lock timeout (`lock_timeout = 3s`, SQLSTATE 55P03) is 2 s, as for the other
+  `503 #busy` answers. The OpenAPI 503 description of `replaceMedia` names both causes.
+- Not done (optional in the design): the per-`(id, sha)` verdict cache for legacy reads, `ETag` on
+  hits, and N2's shorter cache lifetime for PDFs.

@@ -189,7 +189,11 @@ test.describe('references', () => {
             await expect(page).toHaveScreenshot(id + '.png', {
               ...comparison,
               fullPage: true,
-              mask: [page.locator('time.ws-time')],
+              mask: [
+                page.locator('time.ws-time'),
+                // The API version shows the image tag, which changes with every build.
+                page.locator('.ws-grid > section.ws-hc:first-child .ws-kv > div:last-child > dd'),
+              ],
             });
           });
         }

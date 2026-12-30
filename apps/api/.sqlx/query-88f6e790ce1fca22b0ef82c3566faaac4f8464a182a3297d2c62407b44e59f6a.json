@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO slug_history (kind, old_slug, item_id) VALUES ('project', $1, $2)\n                   ON CONFLICT (kind, old_slug) DO UPDATE SET item_id = EXCLUDED.item_id,\n                                                             changed_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88f6e790ce1fca22b0ef82c3566faaac4f8464a182a3297d2c62407b44e59f6a"
+}

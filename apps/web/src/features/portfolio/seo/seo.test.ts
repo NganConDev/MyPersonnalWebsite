@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { fixtures } from '../../../content/fixtures/index.ts';
 import { emptySet } from '../../../content/model.ts';
+import { available } from '../pages.ts';
 import { canonicalOrigin, indexable, pageMeta, personLd, sitemapEntries, workLd } from './index.ts';
 
 const origin = 'https://example.test';
@@ -90,21 +91,42 @@ test('JSON-LD uses verified fields only', () => {
 });
 
 test('sitemap lists every available public route in both languages, nothing else', () => {
-  const entries = sitemapEntries(fixtures!, origin);
+  const pages = (l: 'en' | 'vi') => available(fixtures!, l);
+  const api = [
+    { path: '/', updatedAt: '2026-05-01T10:00:00Z', locales: ['en', 'vi'] as ('en' | 'vi')[] },
+    {
+      path: '/projects/sample-platform',
+      updatedAt: '2026-04-02T09:00:00Z',
+      locales: ['en', 'vi'] as ('en' | 'vi')[],
+    },
+    {
+      path: '/projects/only-en',
+      updatedAt: '2026-04-03T09:00:00Z',
+      locales: ['en'] as ('en' | 'vi')[],
+    },
+  ];
+  const entries = sitemapEntries({ en: pages('en'), vi: pages('vi') }, api, origin);
   const urls = entries.map((e) => e.url);
   assert.ok(urls.includes(`${origin}/en`));
   assert.ok(urls.includes(`${origin}/vi/projects/sample-platform`));
   assert.ok(urls.includes(`${origin}/en/contact`));
-  assert.ok(
-    !urls.some((u) => /\/(dev|status|api|media)|sample-long-vietnamese-title|resume\/file/.test(u)),
-  );
+  assert.ok(urls.includes(`${origin}/en/projects/only-en`));
+  assert.ok(!urls.includes(`${origin}/vi/projects/only-en`));
+  assert.ok(!urls.some((u) => /\/(dev|status|api|media)|resume\/file/.test(u)));
   assert.equal(urls.length, new Set(urls).size);
-  // 6 routes and 2 case studies, in 2 languages.
-  assert.equal(entries.length, 16);
   const home = entries.find((e) => e.url === `${origin}/en`)!;
   assert.deepEqual(home.alternates?.languages, { en: `${origin}/en`, vi: `${origin}/vi` });
-  assert.match(String(home.lastModified), /^\d{4}-\d{2}-\d{2}$/);
-  assert.deepEqual(sitemapEntries(emptySet(), origin), []);
+  assert.equal(home.lastModified, '2026-05-01');
+  const only = entries.find((e) => e.url === `${origin}/en/projects/only-en`)!;
+  assert.deepEqual(only.alternates?.languages, { en: `${origin}/en/projects/only-en` });
+  assert.deepEqual(
+    sitemapEntries(
+      { en: available(emptySet(), 'en'), vi: available(emptySet(), 'vi') },
+      [],
+      origin,
+    ),
+    [],
+  );
 });
 
 test('a share image becomes the Open Graph image and a large Twitter card', () => {

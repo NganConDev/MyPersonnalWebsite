@@ -8,3 +8,13 @@ time.ws-time {
   overflow: hidden;
   vertical-align: bottom;
 }
+
+/* The overview's API version is the image tag, which changes with every build: masked inside a
+   fixed-width, right-aligned box so the tag's length never moves the layout. */
+.ws-grid > section.ws-hc:first-child .ws-kv > div:last-child > dd {
+  display: inline-block;
+  width: 8rem;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+}

@@ -14,7 +14,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!validLocale(locale)) return {};
-  const { copy, set } = site(locale);
+  const { copy, set } = await site(locale);
   return meta(locale, '/about', {
     title: copy.about,
     description: localize(set.profile?.bioShort, locale).text,
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function About({ params }: Props) {
   const { locale } = await params;
   if (!validLocale(locale)) notFound();
-  const { set, copy, pages } = site(locale);
+  const { set, copy, pages } = await site(locale);
   const profile = set.profile;
   if (!profile || !pages.about) notFound();
   const groups = set.skills.filter((g) => shown(g, locale));

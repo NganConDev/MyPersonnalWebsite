@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", platform::text AS \"platform!\", url AS \"url!\", label_en,\n                      label_vi, omitted_locales AS \"omitted_locales!\"\n               FROM public_social_profiles ORDER BY position, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_social_profiles",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "platform!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "url!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_social_profiles",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "label_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_social_profiles",
+            "name": "label_en"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "label_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_social_profiles",
+            "name": "label_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "omitted_locales!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "public_social_profiles",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      null,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "9abea191c66d86a4f5d15aff6f394cc8fe1d3e0a132c81b941232c622a50ff46"
+}

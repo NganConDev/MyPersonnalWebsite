@@ -44,6 +44,7 @@ export const en = {
   solution: 'Solution',
   screenshots: 'Screenshots',
   results: 'Results',
+  evidenceLink: 'Evidence',
   describeExperience: 'Roles, education and contributions of {name}.',
   describeProjects: 'Projects and case studies by {name}.',
   resumeIntro: 'View the résumé in your browser or download it.',

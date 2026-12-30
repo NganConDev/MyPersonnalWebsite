@@ -92,7 +92,7 @@ test('projects order featured first, then by start date; roles by start date', (
 test('media files are exactly the images the loaded content shows, never documents', () => {
   const files = mediaFiles(fixtures!);
   assert.deepEqual([...files].sort(), [
-    'fixtures/assets/architecture.svg',
+    'fixtures/assets/architecture.png',
     'fixtures/assets/screenshot-dashboard.png',
     'fixtures/assets/screenshot-report.png',
   ]);

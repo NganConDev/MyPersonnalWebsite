@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", area_en, area_vi, omitted_locales AS \"omitted_locales!\"\n               FROM public_skill_groups ORDER BY position, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_skill_groups",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "area_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_skill_groups",
+            "name": "area_en"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "area_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_skill_groups",
+            "name": "area_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "omitted_locales!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "public_skill_groups",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "28a1a5ef4aafc5af6a62145d971863ff7e073301a31d853c9cda8d519744c37b"
+}

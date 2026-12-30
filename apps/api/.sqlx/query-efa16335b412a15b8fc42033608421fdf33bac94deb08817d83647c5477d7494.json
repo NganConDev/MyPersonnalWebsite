@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT m.id FROM media_usages u JOIN media_assets m ON m.id = u.media_id\n           WHERE u.owner_kind = $1 AND u.owner_id = $2 AND m.state = 'draft'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "efa16335b412a15b8fc42033608421fdf33bac94deb08817d83647c5477d7494"
+}

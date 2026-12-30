@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT state AS \"state: PublishState\" FROM media_assets WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state: PublishState",
+        "type_info": {
+          "Custom": {
+            "name": "publish_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "scheduled",
+                "published",
+                "archived"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fd322b109d2b6ea10e4fa73d25ceef880aa5deb8e9db038ef132d3fca09c8d32"
+}

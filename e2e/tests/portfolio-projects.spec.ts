@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 
 import { isProd } from './support.ts';
 
+/** An API-served public image: `/media/{id}/{sha8}/{width}.webp` or `/original.{ext}`. */
+const SERVED = /^\/media\/[0-9a-f-]{36}\/[0-9a-f]{8}\/(\d+\.webp|original\.(png|jpg|webp))$/;
+
 // Feature 003 T023 (US2): projects and case studies, on fixture content.
 test.skip(({ baseURL }) => isProd(baseURL), 'public pages need content; production has none yet');
 
@@ -42,10 +45,12 @@ test('a full case study shows every section, verified results and accessible med
   ]);
   await expect(main).toContainText('Three fictional engineers');
   await expect(main).toContainText('A sample verified result.');
+  // 005 T039: images come from the API (the API refuses SVG, so the diagram fixture is a PNG),
+  // as a hashed variant (or the original when it has none) with the variants as a plain srcset.
   const diagram = main.getByRole('img', { name: /browser to web server/ });
-  await expect(diagram).toHaveAttribute('src', '/media/fixtures/assets/architecture.svg');
+  await expect(diagram).toHaveAttribute('src', SERVED);
   const shot = main.getByRole('img', { name: /Sample dashboard/ });
-  await expect(shot).toHaveAttribute('src', /^\/_next\/image\?url=%2Fmedia%2F/);
+  await expect(shot).toHaveAttribute('src', SERVED);
   for (const img of await main.locator('img').all()) {
     await expect(img).toHaveAttribute('width', /\d+/);
     await expect(img).toHaveAttribute('height', /\d+/);
@@ -93,18 +98,47 @@ test('a short case study omits empty sections; missing ones are 404', async ({ p
     expect((await request.get(path)).status(), path).toBe(404);
 });
 
-test('media is served only for files the loaded content references', async ({ request }) => {
-  const svg = await request.get('/media/fixtures/assets/architecture.svg');
-  expect(svg.status()).toBe(200);
-  expect(svg.headers()['content-type']).toBe('image/svg+xml');
-  expect(svg.headers()['content-security-policy']).toMatch(/default-src 'none'.*sandbox/);
-  expect(svg.headers()['x-content-type-options']).toBe('nosniff');
+// 005 T039: the Next media route is gone; /media is the API's, and only public, hash-matching
+// assets are served. Unknown, mismatched and non-public ids (and the 003 paths) are a plain 404.
+test('case study images are served by the API with the R8 headers; anything else is 404', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/en/projects/sample-platform');
+  const src = (await page
+    .locator('main')
+    .getByRole('img', { name: /browser to web server/ })
+    .getAttribute('src'))!;
+  expect(src).toMatch(SERVED);
+  const image = await request.get(src);
+  expect(image.status()).toBe(200);
+  const h = image.headers();
+  expect(h['content-type']).toMatch(/^image\/(webp|png)$/);
+  expect(h['x-content-type-options']).toBe('nosniff');
+  expect(h['content-security-policy']).toBe("default-src 'none'; sandbox");
+  expect(h['cross-origin-resource-policy']).toBe('same-origin');
+  expect(h['cache-control']).toBe('public, max-age=31536000, immutable');
+  const [, id, sha] = /^\/media\/([^/]+)\/([^/]+)\//.exec(src)!;
+  const unknown = '00000000-0000-4000-8000-000000000000';
+  // Misses shaped like served routes get the same security headers as a hit (indistinguishable).
   for (const path of [
-    '/media/fixtures/assets/resume-en.pdf',
-    '/media/fixtures/index.ts',
+    src.replace(sha!, sha === '00000000' ? '11111111' : '00000000'),
+    src.replace(id!, unknown),
+    `/media/${id}/${sha}/original.svg`,
+    `/files/${unknown}/${sha}/x.pdf`,
+    `/files/${unknown}/${sha}/view/x.pdf`,
+    `/files/${id}/${sha}/x.pdf`,
+  ]) {
+    const r = await request.get(path);
+    expect(r.status(), path).toBe(404);
+    expect(r.headers()['x-content-type-options'], path).toBe('nosniff');
+    expect(r.headers()['content-security-policy'], path).toBe("default-src 'none'; sandbox");
+  }
+  // The 003 Next media paths no longer exist.
+  for (const path of [
+    '/media/fixtures/assets/architecture.svg',
     '/media/fixtures/assets/..%2F..%2Fmodel.ts',
     '/media/local/anything.png',
-    '/media/fixtures/assets/missing.png',
   ])
     expect((await request.get(path)).status(), path).toBe(404);
 });

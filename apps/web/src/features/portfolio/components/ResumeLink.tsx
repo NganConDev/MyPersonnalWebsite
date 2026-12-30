@@ -4,11 +4,15 @@ import { Icon } from '@/features/design-system/icons';
 /** View and download actions for the résumé file; hreflang marks a fallback language. */
 export function ResumeLink({
   href,
+  downloadHref,
   fileLocale,
   locale,
   labels,
 }: {
+  /** Inline view (`viewUrl`). */
   href: string;
+  /** The attachment URL. */
+  downloadHref: string;
   fileLocale: Locale;
   locale: Locale;
   labels: { view: string; download: string };
@@ -27,7 +31,7 @@ export function ResumeLink({
       </a>
       <a
         className="action secondary with-icon"
-        href={`${href}?download=1`}
+        href={downloadHref}
         hrefLang={hrefLang}
         type="application/pdf"
         download

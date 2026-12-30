@@ -71,7 +71,10 @@ export async function proxy(request: NextRequest) {
     }
   }
   const entry = path === '/dev/design-system';
-  const preview = entry || /^\/(en|vi)\/dev\/design-system$/.test(path);
+  const preview =
+    entry ||
+    /^\/(en|vi)\/dev\/design-system$/.test(path) ||
+    /^(\/(en|vi))?\/dev\/admin-kit$/.test(path);
   let response: NextResponse;
   if (toSignIn) {
     response = NextResponse.redirect(new URL(toSignIn, request.url), 303);
@@ -120,6 +123,9 @@ export const config = {
     '/dev/design-system',
     '/en/dev/design-system',
     '/vi/dev/design-system',
+    '/dev/admin-kit',
+    '/en/dev/admin-kit',
+    '/vi/dev/admin-kit',
     // Always, including prefetches: workspace responses must never be cacheable.
     '/workspace',
     '/workspace/:path*',

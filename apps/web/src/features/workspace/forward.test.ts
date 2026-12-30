@@ -133,7 +133,15 @@ test('only /auth/, /owner/ and the two health checks are forwarded', async () =>
     (await forward('http://api:8080', 'GET', paged, incoming(), { fetchImpl })).status,
     200,
   );
+  const media = '/owner/media?kind=image&q=b%E1%BB%A9c%20%E1%BA%A3nh&cursor=1766473350000000.a';
+  assert.equal(
+    (await forward('http://api:8080', 'GET', media, incoming(), { fetchImpl })).status,
+    200,
+  );
   for (const path of [
+    '/owner/media?q=a%2Fb',
+    '/owner/media?q=a%5Cb',
+    '/owner/media?q=a%00b',
     '/owner/security-events?x=%2F..',
     '/owner/security-events?a=b#c',
     '/health/ready?x=1',

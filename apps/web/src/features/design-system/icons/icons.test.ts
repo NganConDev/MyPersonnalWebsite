@@ -6,6 +6,8 @@ import { en as ds } from '../locales/en.ts';
 import { vi as dsVi } from '../locales/vi.ts';
 import { en as site } from '../../portfolio/locales/en.ts';
 import { vi as siteVi } from '../../portfolio/locales/vi.ts';
+import { en as admin } from '../../admin/locales/en.ts';
+import { vi as adminVi } from '../../admin/locales/vi.ts';
 import { en as ws } from '../../workspace/locales/en.ts';
 import { vi as wsVi } from '../../workspace/locales/vi.ts';
 import { inventory, iconOnly } from './inventory.ts';
@@ -15,7 +17,12 @@ const entries = Object.entries(inventory);
 
 // The one documented exception (DESIGN.md: Icons, W7): `eye` means "reveal" for both the résumé's
 // View action and the password field's show control.
-const shared: Record<string, string[]> = { eye: ['ResumeView', 'ShowPassword'] };
+const shared: Record<string, string[]> = {
+  eye: ['ResumeView', 'ShowPassword'],
+  // Feature 005 design-proposal §9: Portfolio shares the briefcase with Experience; Move up shares the arrow.
+  'briefcase-business': ['Experience', 'Portfolio'],
+  'arrow-up': ['BackToTop', 'MoveUp'],
+};
 
 test('each concept has exactly one Lucide icon, and no icon stands for two concepts', () => {
   const owners = new Map<string, string[]>();
@@ -26,7 +33,12 @@ test('each concept has exactly one Lucide icon, and no icon stands for two conce
 });
 
 test('every label key exists in English and Vietnamese', () => {
-  const books = { ds: [ds, dsVi], portfolio: [site, siteVi], ws: [ws, wsVi] } as const;
+  const books = {
+    ds: [ds, dsVi],
+    portfolio: [site, siteVi],
+    ws: [ws, wsVi],
+    admin: [admin, adminVi],
+  } as const;
   for (const [name, c] of entries) {
     const [book, key] = c.labelKey.split('.') as [keyof typeof books, string];
     for (const copy of books[book]) assert.ok(key in copy, `${name}: ${c.labelKey}`);

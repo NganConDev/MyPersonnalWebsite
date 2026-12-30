@@ -13,3 +13,5 @@ PRODUCT.md
 DESIGN.md
 .impeccable/
 .worktrees/
+# Generated upload-test corpus (python3 -I generate.py): bytes are the fixture, never reformat.
+apps/api/tests/fixtures/media/

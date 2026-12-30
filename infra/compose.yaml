@@ -53,7 +53,10 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
     image: platform-api:${GIT_SHA:-dev}
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      # API_APP_ENV lets CI (and an isolated test stack) run only the api as `test`, which the e2e
+      # content reset and `portfolio import --fixtures` require, while web keeps APP_ENV. The
+      # production override sets APP_ENV: production for the api and ignores API_APP_ENV.
+      APP_ENV: ${API_APP_ENV:-${APP_ENV:-development}}
       # Runtime role: data access only, no DDL (audit H04, Feature 004 R10).
       DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       # Purge-only role for security-event retention (R10, R11).
@@ -66,6 +69,12 @@ services:
       API_BIND_ADDR: 0.0.0.0:8080
       RUST_LOG: ${RUST_LOG:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
+      # Fixed in the container: the volume below is mounted here (Feature 005 R8).
+      MEDIA_ROOT: /var/lib/platform/media
+      MEDIA_INGEST_PERMITS: ${MEDIA_INGEST_PERMITS:-2}
+    # Media bytes live on this volume in the api container only (FR-022).
+    volumes:
+      - media:/var/lib/platform/media
     # The schema must be compatible before the API serves (R17); the API still tolerates a
     # database that goes away later.
     depends_on:
@@ -78,6 +87,10 @@ services:
       retries: 30
       start_period: 5s
     stop_grace_period: 15s
+    # Ingest peak ≈ 0.8 GB × 2 permits + base; an overrun kills api, not Postgres (005 R7, F3).
+    mem_limit: 2g
+    # A mem_limit kill (or crash) restarts the API instead of leaving it down (005 T044).
+    restart: unless-stopped
     networks: [data, edge]
 
   web:
@@ -102,6 +115,10 @@ services:
       retries: 30
       start_period: 5s
     stop_grace_period: 15s
+    # Idle ≈ 160 MiB (docker stats, personal004t); the upload relay buffers up to 11 MiB per
+    # request, so 1 GiB leaves headroom. An overrun restarts web, not the host (005 review N3).
+    mem_limit: 1g
+    restart: unless-stopped
     networks: [edge]
 
   caddy:
@@ -137,5 +154,6 @@ networks:
 
 volumes:
   db-data:
+  media:
   caddy-data:
   caddy-config:

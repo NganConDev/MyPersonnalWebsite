@@ -1,0 +1,10 @@
+self-test: over-budget fixture rejected, median holds
+file:///Users/nguyennamkhanh/Documents/NamKha%CC%81nhh/MyPersonnalWebsite/.worktrees/005/e2e/tests/portfolio-lighthouse.mjs:109
+        if (lhr.runtimeError) throw new Error(`${url}: ${lhr.runtimeError.message}`);
+                                    ^
+
+Error: http://localhost:8082/en: Lighthouse was unable to reliably load the page you requested. Make sure you are testing the correct URL and that the server is properly responding to all requests. (Status code: 404)
+    at measure (file:///Users/nguyennamkhanh/Documents/NamKha%CC%81nhh/MyPersonnalWebsite/.worktrees/005/e2e/tests/portfolio-lighthouse.mjs:109:37)
+    at async file:///Users/nguyennamkhanh/Documents/NamKha%CC%81nhh/MyPersonnalWebsite/.worktrees/005/e2e/tests/portfolio-lighthouse.mjs:160:3
+
+Node.js v24.24.0

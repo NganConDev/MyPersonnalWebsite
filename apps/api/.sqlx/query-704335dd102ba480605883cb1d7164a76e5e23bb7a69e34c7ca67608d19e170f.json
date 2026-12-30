@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.locale AS \"locale!\", r.filename AS \"filename!\",\n                      r.updated_on AS \"updated_on!\", r.media_id AS \"media_id!\",\n                      m.sha256 AS \"sha256!\", m.bytes AS \"bytes!\"\n               FROM public_resumes r JOIN public_media m ON m.id = r.media_id\n               ORDER BY r.locale",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locale!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_resumes",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "filename!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_resumes",
+            "name": "filename"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_on!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "public_resumes",
+            "name": "updated_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "media_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_resumes",
+            "name": "media_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sha256!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "public_media",
+            "name": "sha256"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "bytes!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "public_media",
+            "name": "bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "704335dd102ba480605883cb1d7164a76e5e23bb7a69e34c7ca67608d19e170f"
+}

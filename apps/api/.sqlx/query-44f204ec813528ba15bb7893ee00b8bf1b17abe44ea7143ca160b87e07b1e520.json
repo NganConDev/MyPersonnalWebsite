@@ -1,0 +1,321 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, kind::text AS \"kind!\", content_type, bytes, width, height, sha256,\n                  original_name, alt_en, alt_vi, decorative, caption_en, caption_vi, rights,\n                  omitted_locales, variants, state AS \"state: PublishState\",\n                  visibility AS \"visibility: Visibility\", scheduled_at, published_at, version,\n                  created_at, updated_at, attention\n           FROM media_assets WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "content_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "content_type"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "width",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "height",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "sha256"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "original_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "original_name"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "alt_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_en"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "alt_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "decorative",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "decorative"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "caption_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_en"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "caption_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "caption_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "rights",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "rights"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "omitted_locales"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "variants",
+        "type_info": "Int4Array",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "variants"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "state: PublishState",
+        "type_info": {
+          "Custom": {
+            "name": "publish_state",
+            "kind": {
+              "Enum": [
+                "draft",
+                "scheduled",
+                "published",
+                "archived"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "visibility: Visibility",
+        "type_info": {
+          "Custom": {
+            "name": "publish_visibility",
+            "kind": {
+              "Enum": [
+                "private",
+                "public"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "visibility"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "scheduled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "scheduled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "published_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "attention",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "attention"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "44f204ec813528ba15bb7893ee00b8bf1b17abe44ea7143ca160b87e07b1e520"
+}

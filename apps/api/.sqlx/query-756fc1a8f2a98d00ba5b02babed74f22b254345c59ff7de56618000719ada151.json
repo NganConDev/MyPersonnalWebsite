@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT address, response_time_en, response_time_vi,\n                      omitted_locales AS \"omitted_locales!\"\n               FROM public_contact_channel",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "address",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_contact_channel",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "response_time_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_contact_channel",
+            "name": "response_time_en"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "response_time_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_contact_channel",
+            "name": "response_time_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "omitted_locales!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "public_contact_channel",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "756fc1a8f2a98d00ba5b02babed74f22b254345c59ff7de56618000719ada151"
+}

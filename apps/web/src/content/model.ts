@@ -31,6 +31,9 @@ export type Media = Approval & {
   kind: 'screenshot' | 'diagram' | 'portrait' | 'share';
   decorative?: true;
   caption?: Text;
+  /** Set when the image comes from the public API (FR-025): its served URL and width variants. */
+  url?: string;
+  variants?: { width: number; url: string }[];
 };
 
 /** YYYY-MM. `end` is absent or 'present' for ongoing periods. */
@@ -105,8 +108,10 @@ export type Project = Item & {
 export type Resume = Item & {
   locale: Locale;
   file: string;
-  /** Computed by the content check. */
+  /** Computed by the content check; from the API for the public site. */
   bytes?: number;
+  /** Public API: the attachment URL; `file` is then the inline view URL. */
+  downloadUrl?: string;
   updatedOn: ISODate;
   filename: string;
   metadataReviewed: boolean;

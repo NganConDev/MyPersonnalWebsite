@@ -132,7 +132,10 @@ test('rule 4: unsafe SVG constructs are rejected', () => {
     '<rect style="fill:url(https://x.example/p)"/>',
   ];
   const set = valid();
-  const file = set.projects[0]!.caseStudy!.architecture!.diagrams[0]!.file;
+  // The fixture diagram is a PNG now (the API refuses SVG); the SVG rules still guard source files.
+  const diagram = set.projects[0]!.caseStudy!.architecture!.diagrams[0]!;
+  diagram.file = 'fixtures/assets/architecture.svg';
+  const file = diagram.file;
   for (const body of cases)
     fails(set, 4, /diagrams\[0\].*unsafe SVG/, {
       readAsset: (f) => (f === file ? svg(body) : real(f)),

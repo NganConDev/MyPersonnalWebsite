@@ -12,6 +12,7 @@
     "test": "node --test 'src/**/*.test.ts'",
     "content:check": "node scripts/content.ts check",
     "content:sanitize": "node scripts/content.ts sanitize",
+    "content:export": "node scripts/content-export.ts",
     "brand": "node scripts/brand.mjs",
     "brand:check": "node scripts/brand.mjs --check",
     "icons": "node scripts/icons.mjs",

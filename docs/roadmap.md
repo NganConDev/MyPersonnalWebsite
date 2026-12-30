@@ -72,6 +72,16 @@ Still carried over and pending:
 - Feature 002 T032.
 - Branch protection on `main`, which was a gate on 004 and is still off.
 - Feature 004 owner gates G001–G005.
+- Feature 005 release gates for 010 (owner decision, 2026-12-29: 005 merges for development first):
+  - G003, the manual keyboard and screen-reader pass;
+  - SC-007 on the production host, which was not met on the development host;
+  - T043 on production hardware.
+
+  The details are in `specs/005-cms-media/acceptance.md` § Merge for development.
+
+- Security finding 005 N2 (Low, partly fixed): public files keep a one-year immutable cache
+  lifetime, so a shorter lifetime for résumé PDFs is still needed before 010's release. It ships in
+  a follow-up pull request with the N5 review's Info items I1 and I5.
 
 ## 2. Sitemap
 

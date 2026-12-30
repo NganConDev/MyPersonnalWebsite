@@ -16,7 +16,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!validLocale(locale)) return {};
-  const { copy, name } = site(locale);
+  const { copy, name } = await site(locale);
   return meta(locale, '/projects', {
     title: copy.projects,
     description: format(copy.describeProjects, { name: name?.text ?? '' }),
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Projects({ params }: Props) {
   const { locale } = await params;
   if (!validLocale(locale)) notFound();
-  const { set, copy, pages } = site(locale);
+  const { set, copy, pages } = await site(locale);
   if (!pages.projects) notFound();
   const projects = featuredFirst(set.projects.filter((p) => shown(p, locale)));
   const skillName = new Map(set.skills.flatMap((g) => g.skills.map((s) => [s.id, s.name])));

@@ -112,34 +112,32 @@ export function workLd(project: Project, locale: Locale, origin: string, author?
   };
 }
 
-/** Every public route with content, in each language that shows it. */
-export function sitemapEntries(set: ContentSet, origin: string): MetadataRoute.Sitemap {
-  const latest = (dates: (string | undefined)[]) =>
-    dates
-      .filter((d): d is string => !!d)
-      .sort()
-      .at(-1);
-  const all = latest(
-    Object.values(set)
-      .flat()
-      .map((item) => (item as { approvedOn?: string } | undefined)?.approvedOn),
-  );
+/**
+ * Every public route with content, in each language that shows it. Pages come from what each
+ * language's portfolio has; the home date and the projects come from `/public/sitemap`.
+ */
+export function sitemapEntries(
+  pagesOf: Record<Locale, ReturnType<typeof available>>,
+  api: { path: string; updatedAt: string; locales: Locale[] }[],
+  origin: string,
+): MetadataRoute.Sitemap {
+  const home = api.find((e) => e.path === '/')?.updatedAt;
   const routes: { path: string; locales: Locale[]; modified?: string }[] = [];
   const pages = ['', '/about', '/experience', '/projects', '/resume', '/contact'] as const;
   const keys = ['home', 'about', 'experience', 'projects', 'resume', 'contact'] as const;
   pages.forEach((path, i) => {
-    const locales = LOCALES.filter((l) => available(set, l)[keys[i]!]);
-    if (locales.length) routes.push({ path, locales, modified: all });
+    const locales = LOCALES.filter((l) => pagesOf[l][keys[i]!]);
+    if (locales.length) routes.push({ path, locales, modified: home });
   });
-  for (const p of set.projects.filter((p) => p.caseStudy)) {
-    const locales = LOCALES.filter((l) => shown(p, l));
-    if (locales.length)
-      routes.push({ path: `/projects/${p.slug}`, locales, modified: p.approvedOn });
+  for (const e of api) {
+    if (!e.path.startsWith('/projects/')) continue;
+    const locales = LOCALES.filter((l) => e.locales.includes(l));
+    if (locales.length) routes.push({ path: e.path, locales, modified: e.updatedAt });
   }
   return routes.flatMap(({ path, locales, modified }) =>
     locales.map((l) => ({
       url: `${origin}/${l}${path}`,
-      ...(modified && { lastModified: modified }),
+      ...(modified && { lastModified: modified.slice(0, 10) }),
       alternates: {
         languages: Object.fromEntries(locales.map((x) => [x, `${origin}/${x}${path}`])),
       },

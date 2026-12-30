@@ -45,6 +45,7 @@ export const vi: PortfolioCopy = {
   solution: 'Giải pháp',
   screenshots: 'Ảnh chụp màn hình',
   results: 'Kết quả',
+  evidenceLink: 'Bằng chứng',
   describeExperience: 'Kinh nghiệm làm việc, học vấn và đóng góp của {name}.',
   describeProjects: 'Các dự án và nghiên cứu điển hình của {name}.',
   resumeIntro: 'Xem CV trong trình duyệt hoặc tải về.',

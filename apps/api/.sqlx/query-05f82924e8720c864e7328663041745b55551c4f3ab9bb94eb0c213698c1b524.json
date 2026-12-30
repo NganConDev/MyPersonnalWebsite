@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT area_en, area_vi, omitted_locales FROM skill_groups WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "area_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "skill_groups",
+            "name": "area_en"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "area_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "skill_groups",
+            "name": "area_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "omitted_locales",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "skill_groups",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "05f82924e8720c864e7328663041745b55551c4f3ab9bb94eb0c213698c1b524"
+}

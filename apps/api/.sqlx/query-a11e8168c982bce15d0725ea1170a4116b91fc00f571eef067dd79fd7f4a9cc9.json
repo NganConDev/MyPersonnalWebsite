@@ -1,0 +1,158 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", institution_en, institution_vi, qualification_en,\n                      qualification_vi, field_en, field_vi, start_month AS \"start_month!\",\n                      end_month, notes_en, notes_vi, omitted_locales AS \"omitted_locales!\"\n               FROM public_education ORDER BY position, start_month DESC, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "institution_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "institution_en"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "institution_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "institution_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "qualification_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "qualification_en"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "qualification_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "qualification_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "field_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "field_en"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "field_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "field_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "start_month!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "start_month"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "end_month",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "end_month"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "notes_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "notes_en"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "notes_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "notes_vi"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "omitted_locales!",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "public_education",
+            "name": "omitted_locales"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "a11e8168c982bce15d0725ea1170a4116b91fc00f571eef067dd79fd7f4a9cc9"
+}

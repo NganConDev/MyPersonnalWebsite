@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.field, m.decorative, m.alt_en, m.alt_vi\n           FROM media_usages u JOIN media_assets m ON m.id = u.media_id\n           WHERE u.owner_kind = $1 AND u.owner_id = $2 AND m.kind = 'image'\n           ORDER BY u.field, m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "field",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_usages",
+            "name": "field"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "decorative",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "decorative"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "alt_en",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_en"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "alt_vi",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "media_assets",
+            "name": "alt_vi"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "cd50903fc464d18fd446c9e9d4e1b14f3b0d82c037d8644e5e1782f4a159f07c"
+}

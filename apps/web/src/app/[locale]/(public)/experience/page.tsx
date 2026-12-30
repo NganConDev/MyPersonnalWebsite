@@ -16,7 +16,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!validLocale(locale)) return {};
-  const { copy, name } = site(locale);
+  const { copy, name } = await site(locale);
   return meta(locale, '/experience', {
     title: copy.experience,
     description: format(copy.describeExperience, { name: name?.text ?? '' }),
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Experience({ params }: Props) {
   const { locale } = await params;
   if (!validLocale(locale)) notFound();
-  const { set, copy, pages } = site(locale);
+  const { set, copy, pages } = await site(locale);
   if (!pages.experience) notFound();
   const roles = byRecency(set.experience.filter((e) => shown(e, locale)));
   const education = set.education.filter((e) => shown(e, locale));

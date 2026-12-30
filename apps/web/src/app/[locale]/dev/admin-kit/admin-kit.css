@@ -1,0 +1,76 @@
+/* Dev-only preview harness layout. Existing tokens only; no inline styles (CSP). */
+.ds .kit-app {
+  display: block;
+  min-height: 100dvh;
+  background: var(--ds-canvas);
+  color: var(--ds-text);
+}
+.ds .kit-main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 70rem;
+  min-width: 0;
+  margin-inline: auto;
+  padding: var(--ds-space-16);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ds-space-48);
+}
+.ds .kit-main > * {
+  min-width: 0;
+}
+.ds .kit-stack-sm,
+.ds .kit-stack-md,
+.ds .kit-stack-lg,
+.ds .kit-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.ds .kit-header {
+  gap: var(--ds-space-12);
+}
+.ds .kit-stack-sm {
+  gap: var(--ds-space-8);
+}
+.ds .kit-stack-md {
+  gap: var(--ds-space-16);
+}
+.ds .kit-stack-lg {
+  gap: var(--ds-space-24);
+}
+.ds .kit-controls,
+.ds .kit-sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+.ds .kit-controls {
+  gap: var(--ds-space-8) var(--ds-space-16);
+}
+.ds .kit-sections {
+  gap: var(--ds-space-4) var(--ds-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds .kit-sections a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-ctl);
+  padding-inline: var(--ds-space-8);
+  border: 1px solid var(--ds-border, currentColor);
+  border-radius: var(--ws-r-ctl);
+}
+.ds .kit-panels {
+  display: grid;
+  gap: var(--ds-space-24);
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  align-items: start;
+}
+@media (min-width: 48rem) {
+  .ds .kit-main {
+    padding: var(--ds-space-32) var(--ds-space-32) var(--ds-space-48);
+  }
+}

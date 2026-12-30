@@ -5,7 +5,7 @@ import { Icon } from '@/features/design-system/icons';
 import { Alert, Pill } from '@/features/workspace/components/Alert';
 import { ZonedTime } from '@/features/workspace/components/ZonedTime';
 import { forward } from '@/features/workspace/forward';
-import { eventNames } from '@/features/workspace/locales/events';
+import { eventNames, kindNames } from '@/features/workspace/locales/events';
 import {
   apiBase,
   currentSession,
@@ -13,7 +13,15 @@ import {
   requestNow,
   workspaceCopy,
 } from '@/features/workspace/server';
-import { eventPage, eventsQuery, relative } from '@/features/workspace/settings/events-view';
+import {
+  eventPage,
+  eventsQuery,
+  groupOf,
+  pageHref,
+  relative,
+} from '@/features/workspace/settings/events-view';
+
+import '@/features/admin/admin.css';
 
 export const metadata = { title: 'Security activity' };
 
@@ -39,7 +47,9 @@ export default async function SecurityPage({
     await incomingNow(),
   );
   if (r.status === 401) redirect('/workspace/sign-in?m=expired');
+  const group = groupOf(sp);
   const page = r.status === 200 ? eventPage(r.body) : null;
+  const kinds = kindNames[lang];
   const names = eventNames[lang];
   const now = requestNow();
   const outcome = {
@@ -66,6 +76,19 @@ export default async function SecurityPage({
         <h1 className="ws-title">{t.security}</h1>
         <p className="ws-sub">{t.securityIntro}</p>
       </div>
+      <nav className="adm-filters" aria-label={t.eventsFilter}>
+        {(['all', 'content'] as const).map((g) => (
+          <Link
+            key={g}
+            className="ws-link adm-filter"
+            href={pageHref(BASE, {}, g)}
+            prefetch={false}
+            aria-current={g === group ? 'true' : undefined}
+          >
+            {g === 'all' ? t.eventsAll : t.eventsContent}
+          </Link>
+        ))}
+      </nav>
       {!page ? (
         <div className="ws-section">
           <Alert kind="error">{t.unavailable}</Alert>
@@ -77,7 +100,7 @@ export default async function SecurityPage({
       ) : page.items.length === 0 ? (
         <div className="ws-card ws-empty">
           <Icon name="SecurityActivity" />
-          <p>{t.noEvents}</p>
+          <p>{group === 'content' ? t.noContentEvents : t.noEvents}</p>
         </div>
       ) : (
         <>
@@ -86,6 +109,17 @@ export default async function SecurityPage({
               <li key={e.id} data-event-id={e.id}>
                 <div className="ws-datamain">
                   <p className="ws-strong">{names[e.type]}</p>
+                  {e.subject && (
+                    <p className="ws-hint">
+                      {e.subject.title ? (
+                        <>
+                          {t.aboutItem} {kinds[e.subject.kind]}: <strong>{e.subject.title}</strong>
+                        </>
+                      ) : (
+                        t.deletedKind.replace('{kind}', kinds[e.subject.kind])
+                      )}
+                    </p>
+                  )}
                   <dl className="ws-datameta">
                     <div>
                       <dt>{t.when}</dt>
@@ -118,7 +152,7 @@ export default async function SecurityPage({
               {page.prevCursor ? (
                 <Link
                   className="ws-btn secondary"
-                  href={`${BASE}?after=${page.prevCursor}`}
+                  href={pageHref(BASE, { after: page.prevCursor }, group)}
                   prefetch={false}
                 >
                   <Icon name="Back" />
@@ -130,7 +164,7 @@ export default async function SecurityPage({
               {page.nextCursor && (
                 <Link
                   className="ws-btn secondary"
-                  href={`${BASE}?before=${page.nextCursor}`}
+                  href={pageHref(BASE, { before: page.nextCursor }, group)}
                   prefetch={false}
                 >
                   {t.older}

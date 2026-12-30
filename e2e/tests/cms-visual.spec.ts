@@ -226,13 +226,22 @@ const ENTRIES: Record<string, Entry> = {
     crop: ['main h1', '.adm-conflict', 'fieldset.pf-langs'],
     // A stale version on save: the API answers 409 and nothing is written.
     act: async (page) => {
-      await page
-        .locator('input[type=hidden][name="version"]')
-        .first()
-        .evaluate((el) => {
-          const input = el as HTMLInputElement;
-          input.value = String(Number(input.value) - 1);
-        });
+      const version = page.locator('input[type=hidden][name="version"]').first();
+      // `version` is a controlled field of a client form. Lowered before React hydrated the form,
+      // hydration put the real version back (or the click landed before the form action
+      // existed), the save succeeded and no conflict showed (T042 final run, under load). Wait
+      // until React owns the field, lower it, and check it stuck.
+      await expect
+        .poll(() =>
+          version.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactFiber'))),
+        )
+        .toBe(true);
+      const stale = await version.evaluate((el) => {
+        const input = el as HTMLInputElement;
+        input.value = String(Number(input.value) - 1);
+        return input.value;
+      });
+      await expect(version).toHaveValue(stale);
       await page.locator('button[name="intent"][value="save"]:visible').first().click();
       await expect(page.locator('.adm-conflict[role=alert]')).toBeVisible();
     },

@@ -249,17 +249,18 @@ pub mod level {
 
 /// What a level demands of a live session.
 pub trait Requirement: Send + Sync + 'static {
-    fn check(live: &sessions::Live, now: time::OffsetDateTime) -> Result<(), ApiError>;
+    /// Judged on the database clock (`live.checked_at`) only.
+    fn check(live: &sessions::Live) -> Result<(), ApiError>;
 }
 
 impl Requirement for level::Enrollment {
-    fn check(_: &sessions::Live, _: time::OffsetDateTime) -> Result<(), ApiError> {
+    fn check(_: &sessions::Live) -> Result<(), ApiError> {
         Ok(())
     }
 }
 
 impl Requirement for level::Full {
-    fn check(live: &sessions::Live, _: time::OffsetDateTime) -> Result<(), ApiError> {
+    fn check(live: &sessions::Live) -> Result<(), ApiError> {
         match live.level {
             sessions::Level::Full => Ok(()),
             sessions::Level::Enrollment => Err(ApiError::EnrollmentRequired),
@@ -268,8 +269,11 @@ impl Requirement for level::Full {
 }
 
 impl Requirement for level::Recent {
-    fn check(live: &sessions::Live, now: time::OffsetDateTime) -> Result<(), ApiError> {
-        level::Full::check(live, now)?;
+    fn check(live: &sessions::Live) -> Result<(), ApiError> {
+        level::Full::check(live)?;
+        // `reauthenticated_at` is the database's `now()`: compare it with the same clock, never
+        // the API's, which may differ or step.
+        let now = live.checked_at;
         let recent = live
             .reauthenticated_at
             .is_some_and(|at| at <= now && now - at <= sessions::RECENT);
@@ -346,7 +350,7 @@ impl<R: Requirement> FromRequestParts<AppState> for Session<R> {
             events::record_or_log(&state.pool, &event).await;
             return Err(ApiError::Csrf);
         }
-        R::check(&live, time::OffsetDateTime::now_utc())?;
+        R::check(&live)?;
         Ok(Self {
             csrf_token: sessions::csrf_token(raw),
             live,
@@ -373,6 +377,52 @@ mod tests {
             h.append(X_FORWARDED_FOR, HeaderValue::from_str(v).unwrap());
         }
         h
+    }
+
+    /// A full session validated at `db_now` by the database clock, reauthenticated at
+    /// `reauthenticated` by that clock.
+    fn full(
+        db_now: time::OffsetDateTime,
+        reauthenticated: Option<time::OffsetDateTime>,
+    ) -> sessions::Live {
+        sessions::Live {
+            id: uuid::Uuid::nil(),
+            level: sessions::Level::Full,
+            csrf_hash: Vec::new(),
+            created_at: db_now - time::Duration::hours(1),
+            idle_expires_at: db_now + time::Duration::hours(1),
+            absolute_expires_at: db_now + time::Duration::hours(11),
+            reauthenticated_at: reauthenticated,
+            checked_at: db_now,
+            recovery_sign_in: false,
+            sign_in_id: uuid::Uuid::nil(),
+        }
+    }
+
+    // The identity_enroll_binding flake: the database clock and the API's differ (or the host
+    // clock steps), so recency is judged on the clock that wrote `reauthenticated_at`. Here the
+    // database clock runs an hour ahead of, or behind, the API's.
+    #[test]
+    fn recency_is_judged_by_the_clock_that_wrote_it() {
+        use time::Duration as D;
+        let ahead = time::OffsetDateTime::now_utc() + D::hours(1);
+        let recent = |at| level::Recent::check(&full(ahead, at));
+        assert!(
+            recent(Some(ahead)).is_ok(),
+            "reauthenticated in this instant"
+        );
+        assert!(recent(Some(ahead - D::minutes(4))).is_ok());
+        assert!(
+            recent(Some(ahead - D::minutes(6))).is_err(),
+            "older than 5 minutes"
+        );
+        assert!(
+            recent(Some(ahead + D::seconds(1))).is_err(),
+            "after the check"
+        );
+        assert!(recent(None).is_err(), "never reauthenticated");
+        let behind = time::OffsetDateTime::now_utc() - D::hours(1);
+        assert!(level::Recent::check(&full(behind, Some(behind - D::minutes(1)))).is_ok());
     }
 
     // T023 [V:A,C]

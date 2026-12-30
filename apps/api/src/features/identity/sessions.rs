@@ -121,6 +121,9 @@ pub struct Live {
     pub idle_expires_at: time::OffsetDateTime,
     pub absolute_expires_at: time::OffsetDateTime,
     pub reauthenticated_at: Option<time::OffsetDateTime>,
+    /// The database's `now()` when the session was validated: the clock that wrote
+    /// `reauthenticated_at`, so recency never compares two clocks.
+    pub checked_at: time::OffsetDateTime,
     /// The sign-in used a recovery code (DM `sessions.recovery_sign_in`).
     pub recovery_sign_in: bool,
     /// The same for every session of one sign-in (DM `sessions.sign_in_id`).
@@ -153,8 +156,8 @@ pub async fn validate_and_touch(
            WHERE token_hash = $1 AND revoked_at IS NULL
              AND idle_expires_at > now() AND absolute_expires_at > now()
            RETURNING id, level AS "level: Level", csrf_hash, created_at, idle_expires_at,
-                     absolute_expires_at, reauthenticated_at, recovery_sign_in,
-                     COALESCE(sign_in_id, id) AS "sign_in_id!""#,
+                     absolute_expires_at, reauthenticated_at, now() AS "checked_at!",
+                     recovery_sign_in, COALESCE(sign_in_id, id) AS "sign_in_id!""#,
         &token_hash[..],
         interval(IDLE),
     )

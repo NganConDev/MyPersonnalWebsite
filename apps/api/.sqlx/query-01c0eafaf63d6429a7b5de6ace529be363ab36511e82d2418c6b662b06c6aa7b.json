@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE sessions\n           SET last_seen_at = CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                   THEN now() ELSE last_seen_at END,\n               idle_expires_at = LEAST(absolute_expires_at,\n                                   CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                        THEN now() + $2 ELSE idle_expires_at END)\n           WHERE token_hash = $1 AND revoked_at IS NULL\n             AND idle_expires_at > now() AND absolute_expires_at > now()\n           RETURNING id, level AS \"level: Level\", csrf_hash, created_at, idle_expires_at,\n                     absolute_expires_at, reauthenticated_at, recovery_sign_in,\n                     COALESCE(sign_in_id, id) AS \"sign_in_id!\"",
+  "query": "UPDATE sessions\n           SET last_seen_at = CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                   THEN now() ELSE last_seen_at END,\n               idle_expires_at = LEAST(absolute_expires_at,\n                                   CASE WHEN last_seen_at <= now() - interval '1 minute'\n                                        THEN now() + $2 ELSE idle_expires_at END)\n           WHERE token_hash = $1 AND revoked_at IS NULL\n             AND idle_expires_at > now() AND absolute_expires_at > now()\n           RETURNING id, level AS \"level: Level\", csrf_hash, created_at, idle_expires_at,\n                     absolute_expires_at, reauthenticated_at, now() AS \"checked_at!\",\n                     recovery_sign_in, COALESCE(sign_in_id, id) AS \"sign_in_id!\"",
   "describe": {
     "columns": [
       {
@@ -92,6 +92,12 @@
       },
       {
         "ordinal": 7,
+        "name": "checked_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
         "name": "recovery_sign_in",
         "type_info": "Bool",
         "origin": {
@@ -102,7 +108,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "sign_in_id!",
         "type_info": "Uuid",
         "origin": "Expression"
@@ -122,9 +128,10 @@
       false,
       false,
       true,
+      null,
       false,
       null
     ]
   },
-  "hash": "1824100d1b2dd229c63f198186de5a2183a6fe0e859c7e0243cf618802471b0d"
+  "hash": "01c0eafaf63d6429a7b5de6ace529be363ab36511e82d2418c6b662b06c6aa7b"
 }

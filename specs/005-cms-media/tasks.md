@@ -182,6 +182,8 @@ are serialized through the orchestrator. Integration tests run against the isola
   thumbnails; text, layout and UI are unchanged. Exactly those 60 may be regenerated in the pinned
   container, followed by two passes of all 300 with 0 diffs. If the 003 public visual shows the same
   class of diff, it applies to the 8 case-study references from the T039 amendment only.
+  **Final verification on the PR head (15b8a03, 2026-12-31):** pass after two test hydration fixes
+  and the regeneration of two C3-affected references; see [acceptance.md](acceptance.md) § T042.
 - [x] T043 [QA] Perf under R14: JSON p95 < 200 ms, media bytes p95 < 200 ms, upload p95 < 5 s;
   public pages within 10% of 003 (SC-007); record in `acceptance.md`.
 - [x] T044 [P] [OPS] (also: `api` `restart: unless-stopped` so a `mem_limit` kill recovers — backend-005 note; T020 must use `IngestPool`, `sanitize_name()`, `content_disposition()`; T027 normalises `resumes.filename` with `pdf_download_name()`) README runbook: media volume backup/restore, export + import procedure,
@@ -200,6 +202,8 @@ are serialized through the orchestrator. Integration tests run against the isola
 - G002 Dropped by the owner on 2026-12-25: there is no real content to import. The owner enters
   content in the workspace; see [acceptance.md](acceptance.md) § G002 and G004.
 - [ ] G003 Manual keyboard + screen-reader pass of editor, publish panel, media picker, upload.
+  **Deferred to Feature 010 as a release gate** (owner decision, 2026-12-29: merge for development
+  first). Not performed; see [acceptance.md](acceptance.md) § Merge for development.
 - [x] G004 005 contains 004's security fixes. Reworded by the owner on 2026-12-25; 004's own open
   gates stay in 004's `tasks.md`.
 

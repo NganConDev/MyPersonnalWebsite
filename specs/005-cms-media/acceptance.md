@@ -477,6 +477,127 @@ docker run … -e CMS_VISUAL=1 -e APP_ENV=development playwright-pinned:1.66.1-6
 | Pass 1 (`none`) | 293 passed, 7 launch crashes; each rerun once: 7 passed, 0 diffs |
 | Pass 2 (`none`) | 298 passed, 2 launch crashes; each rerun once: 2 passed, 0 diffs |
 
+### T042 picker flake: a composited scroller's edge alpha (root cause and fix)
+
+**Symptom.** In pass 2 of a 300-reference run on 9d493ee, `state-picker-dialog-vi-dark-320`
+differed by 199 px: one column at x = 280 (the dialog's padding edge, just inside its 1 px
+border), y 56–255, RGB identical, alpha 254 against 255. Pass 1 had matched.
+
+**Before (d2de61a, pinned container, 1 worker):** the four picker-320 references at
+`--repeat-each 30`: **91 passed, 29 failed of 120** (843 s, host load 7.6 → 50).
+
+- 25 were that column, every one exactly 199 px. vi-dark had it in 16 of 26 captures; en-dark
+  failed the other way round: 9 opaque captures against a reference that had the column.
+- Two committed references had the column baked in: `state-picker-dialog-en-dark-320` and
+  `state-picker-dialog-vi-light-320` (7e14d82), the only 2 of 420 references (300 cms, 64
+  portfolio, 56 workspace) saved as RGBA. vi-light passed 30/30 because it caught the column every
+  time; en-light passed 30/30 because it never did.
+- 4 were a dead click: the dialog never opened (product bug, fixed in b2826f5; see below).
+
+**Probe** (scratch spec, same browser, context and screenshot CSS; 11 clipped frames 0–4000 ms
+after `showModal()`, 3 runs per variant, every thumbnail `complete` with `naturalWidth` 320):
+
+| Variant at 320 | Frames with the column | RGB vs base |
+| --- | --- | --- |
+| base | 33/33, constant within each run | — |
+| `scrollbar-width: none` | 33/33 | — |
+| `overflow: clip` | 0/33 | 13,045 px differ (text anti-aliasing, max Δ105) |
+| `overflow: hidden` | 0/33 | 13,045–13,081 px differ |
+
+- At 320 the dialog overflows (`scrollHeight` 912 > `clientHeight` 866; `offsetWidth` −
+  `clientWidth` = 2, the border, so no scrollbar takes space). At 768 it does not (684 = 684) and
+  every frame is opaque.
+- **It is not a scrollbar.** Playwright's headless launch already passes `--hide-scrollbars`; the
+  column's 200 px length does not follow the scroll ratio (a thumb would be ~822 px); and hiding the
+  scrollbar changes nothing.
+- **It is not a fade.** The column is present from the first frame to the last, so no readiness
+  wait can remove it. Whether a run gets alpha 254 or 255 is decided per run.
+- **Cause:** a user-scrollable `<dialog>` gets a composited scrolling-contents layer, whose
+  right-edge column comes out at alpha 254 in some runs. A dialog that is not a scroller
+  (`overflow: clip`) is painted without that layer: no column, and its text is rasterised on the
+  other path, hence the RGB change.
+
+**Fix (screenshot environment only):** `SCREENSHOT_CSS` in `cms-visual.spec.ts` adds
+`.ds .adm-dialog { overflow: clip; }`. No threshold, mask or retry changes.
+
+- **What the references lose:** the dialog as a scroller. The crop (282 × 868), the content and
+  scroll position 0 are unchanged.
+- **How scrolling is still checked:** `workspace-media.spec.ts` "picker dialog scrolls at 320"
+  (320 × 568): the dialog overflows, the mouse wheel scrolls it to the end, its Close button comes
+  fully into view, and the last image can be chosen.
+- **References regenerated (approved):** the four `state-picker-dialog-{en,vi}-{light,dark}-320`
+  on web b2826f5, committed in b5d9be0. Compared byte for byte with the old ones:
+  en-light 12,209 px, en-dark 12,443 px, vi-light 12,594 px plus the 200 alpha-only px of the old
+  column, vi-dark 13,041 px. Max Δ105, all at glyph edges, input corners, the drop zone's dashed
+  border and the border's rounded corners. Same size (282 × 868), all opaque RGB, nothing moved.
+  The team lead reviewed the old, new and diff images before the commit.
+- 768 and 1280 are unaffected (no overflow): 8/8 matched with the rule before regeneration.
+
+**Dead click (product, fixed by frontend in b2826f5).** MediaPicker portals its `<dialog>` from an
+effect; a click after hydration but before that effect ran did nothing (default prevented, no
+dialog). It hit 4/120 in the before run. The spec has no readiness wait for it, so the after run
+is also the proof of the product fix.
+
+**After (b2826f5):** the four picker-320 references at `--repeat-each 30`, with no readiness wait:
+**120 passed, 0 failed, 0 dead clicks** (415 s; host load 21–35, median 31). Then the 12 picker
+references once: 12/12, 0 diffs (68 s).
+
+**Residual, not fully root-caused:** the original failure also had 8 px off by one RGB unit at a
+thumbnail edge (x 21–23, y 440–443). It did not recur in 116 comparisons on d2de61a, nor in the
+after run. In the probe, which does not wait for image decoding, two thumbnail corners took one
+of two renderings per run (36 px, max Δ5, at x 30–35 / 120–125, y 311–316 / 401–406), in 3 of 9
+runs and constant within each. This suggests a choice made at the first raster of the thumbnails.
+
+**Final T042 verification on the PR head (15b8a03, 2026-12-31).** Result: **pass**, after two
+test fixes, one approved regeneration of two references, and the reruns below. Every run used the
+pinned image (Chromium 161.0.8219.4), threshold 0, and no masks or retries. It ran on the isolated
+test stack (api and web `15b8a03`, port 8082) with the disposable e2e owner. The owner's own stack
+and database were not used.
+
+- **Full passes, on the 6c07b10 build:** two full runs of the 300 `cms-visual` references gave
+  295 and 291 passed. The failures were:
+  - 5 browser launch crashes on a full disk, and 5 at load 64;
+  - the two `state-delete-refused-vi-{light,dark}-768` references, failing identically in both runs;
+  - three hydration races in the test (below).
+
+  The public `portfolio-visual` references passed 64/64. The web app is identical between 6c07b10
+  and 15b8a03; only one API description string in `packages/api-client` changed. So the
+  unaffected references were not rerun on 15b8a03; only the affected ones and every screen that
+  shows images were.
+- **Regenerated, cause known (C3):** `state-delete-refused-vi-{light,dark}-768`. Against the
+  committed references, 53 and 52 pixels differ, all on the anti-aliased edge of the x-circle icon
+  (x 38–43, y 70). The largest difference is 4 levels per channel, and nothing moved. The
+  references were taken on e938c59 (2026-12-24), before the C3 correction (5bca880). The 104
+  references regenerated after C3 did not include these two, which is the "two Vietnamese
+  references at 768 px" noted under G001. The team lead reviewed the pixel lists before the commit.
+- **Test fixes (no product change):**
+  - **`openPanel`** (c46a81b): the publish panel is server-rendered open, and below 64rem it closes
+    once hydrated. The test checked `open` before that, skipped its click, and the panel then
+    closed before the screenshot (`state-scheduled-*-dark-320` and `state-validation-summary` at
+    768). It now waits for the settled state.
+  - **`state-changed-elsewhere`** (this commit): the test lowers the hidden, React-controlled
+    `version` field. Done before React hydrated the form, the save went through without a
+    conflict: 1280 vi-dark at load 64, and 768 vi-dark at load 36. The test now waits until
+    React owns the field, then checks the lowered value stuck before it saves.
+- **Runs on 15b8a03:**
+
+  | Run | Result | Time |
+  | --- | --- | --- |
+  | Host setup pass | 1/1 | 19 s |
+  | One-test dry run | 1/1 | 8 s |
+  | Pass A over the 43 affected references | 43/43 | 121 s |
+  | Pass B over the same 43 | 42/43, the conflict state at vi-dark-768 | 171 s |
+  | The 12 `state-changed-elsewhere` references with the fix, twice | 12/12 and 12/12 | 36 s and 29 s |
+  | `portfolio-visual` (images now served through N5's storage) | 64/64 | 2.0 min |
+  | The 24 workspace media screens | 24/24 | 77 s |
+  | `workspace-media.spec.ts`, with the new picker-scroll test at 320 | 11/11 | 328 s |
+
+- **Test helper gap, not fixed here:** `freshOwner` (owner-support.ts) creates the e2e owner with
+  `docker compose run api` without pinning the running image, unlike `seedFixtures`. After the
+  `platform-api:dev` image had been pruned, compose built one from the working tree (6 min), and
+  the first setup attempt hit its 5-minute limit. The fix is to pin the tag the same way
+  `seedFixtures` does, as a follow-up.
+
 ### T042, 004 regression: the workspace references after 005
 
 **Result: pass, after an approved rewrite.** All 57 references of `workspace-visual.spec.ts`
@@ -786,3 +907,45 @@ confirmed. These references are left unchanged.
 - **G004, reworded.** 004 is already merged, so its gates cannot block this merge. The gate now asks
   that this branch contains 004's security fixes. **Met on 2026-12-28:** f70799f merges
   `main` at 8728401, with #11 and #13, and its tree equals an automatic merge. `ci-ok` is green on it.
+
+## Merge for development: deferred gates and open items (owner decision, 2026-12-29)
+
+The owner decided to merge 005 into `main` for development before production release acceptance.
+Two gates move to Feature 010 as **release gates**. Neither was performed or met for this merge,
+and neither is recorded as passed.
+
+| Gate | Status at merge | Carried to |
+| --- | --- | --- |
+| **G003**: manual keyboard and screen-reader pass of the editor, publish panel, media picker and upload | **Not performed.** Only the automated evidence exists: axe (WCAG 2.2 AA) on the content pages (T041) and its recheck on the final build. Automated checks do not replace the manual pass. | 010 release gate. Run on the production build before any public release. |
+| **SC-007**: public pages within 10% of 003 (LCP p95) | **Not met** in the controlled re-measure on 448c1a8 (13 of 14 routes within 10%; `/en/experience` over). No product cause found. | 010 release gate. Re-measure on the production host, where host-load noise is removed. |
+| T043 on the production host | Met on the development host (9d493ee); not measured on production hardware. | 010 release gate (already carried). |
+
+`tasks.md` keeps G003 unticked with the deferral noted.
+
+**Security findings at merge** ([security-review.md](security-review.md)): no Critical or High
+finding was raised.
+
+- **Fixed:** N1 (Medium, 0034f58 and 51d8706); N3 (Low,
+  42e969d and 7146dd1); N4 (Low, the `secrets` target mounts the git common dir and fails when it
+  scanned 0 commits); N6 (Info, dd2f8c5); N7 (Info, 2feb8c6: the import refuses symlinked asset
+  files and directories); N5 (Info): content-addressed media files placed before their row
+  ([n5-design.md](n5-design.md)), implemented in 3cb25ec, approved by security-005 in d8caf79 and
+  merged into this branch in 15b8a03. F1–F14 were re-verified earlier.
+- **Partly fixed, Low, open:** N2. A file is now served only while a published, public item
+  uses it (327ed26, 85ac317 and 7aabcbd). Public files, résumé PDFs included, are still sent with
+  `Cache-Control: public, max-age=31536000, immutable`, so a copy fetched before the item was
+  unpublished can stay in a browser or intermediate cache for up to a year. A shorter lifetime for
+  PDFs is the remaining fix, in a follow-up pull request before 010's release (confirmed open by
+  security-005 in its N5 review, 2026-12-29).
+- **Open, Info:**
+  - **N5 review follow-ups I1, I3, I4 and I5** (security-review.md, d8caf79): legacy adoption
+    checks only the original's hash, not the variants' (I1); a lock timeout on the update or event
+    insert answers 500, not 503 (I3); a replace during adoption of a large legacy PDF may answer
+    503 once (I4); the sweep's transaction length must stay below any future
+    `idle_in_transaction_session_timeout` (I5, relevant to #14). I1 and I5 go into the follow-up
+    pull request with N2.
+  - **N8:** the runtime role has DML on base tables. A SELECT-only role for public reads is
+    planned in 010.
+  - **N9:** residual risk of the inline PDF view. Revisit if visitor-supplied PDFs are ever served.
+  - **N10:** the web `mem_limit` is set (7146dd1); a peak-RSS check for a 40 MP ingest is still
+    missing.

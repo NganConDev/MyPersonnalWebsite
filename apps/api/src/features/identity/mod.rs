@@ -7,7 +7,7 @@ pub mod cli;
 pub mod events;
 pub mod extract;
 pub mod jobs;
-mod lock;
+pub mod lock;
 pub mod owner;
 pub mod password;
 pub mod recovery;
@@ -28,6 +28,8 @@ pub struct Settings {
     pub trusted_proxies: Vec<Cidr>,
     pub totp_key: TotpKey,
     pub hasher: password::Hasher,
+    /// The longest lock wait of a request's identity transaction ([`lock::WAIT`]; R21).
+    pub lock_wait: std::time::Duration,
 }
 
 impl Settings {
@@ -38,6 +40,7 @@ impl Settings {
             trusted_proxies: config.trusted_proxies.clone(),
             totp_key: config.totp_key.clone(),
             hasher: password::Hasher::default(),
+            lock_wait: lock::WAIT,
         }
     }
 

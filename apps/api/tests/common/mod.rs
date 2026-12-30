@@ -26,6 +26,9 @@ pub fn identity() -> api::features::identity::Settings {
         trusted_proxies: Vec::new(),
         totp_key: api::config::TotpKey::new("test", [7; 32]),
         hasher: api::features::identity::password::Hasher::default(),
+        // Race tests order requests by holding locks from another connection for as long as a
+        // step takes on a loaded host; the bounded production wait has tests of its own.
+        lock_wait: std::time::Duration::from_secs(60),
     }
 }
 

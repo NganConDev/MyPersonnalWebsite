@@ -431,7 +431,8 @@ pub async fn not_ended<'e>(
 pub enum CreateError {
     #[error(transparent)]
     Random(#[from] RandomError),
-    #[error(transparent)]
+    /// Not transparent: the cause stays in the source chain, where a lock timeout is found.
+    #[error("database error")]
     Database(#[from] sqlx::Error),
 }
 

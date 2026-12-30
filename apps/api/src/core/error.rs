@@ -34,7 +34,7 @@ pub enum ApiError {
     /// Throttled; never says whether the credentials were right (R6).
     #[error("rate limited")]
     RateLimited { retry_after_secs: u64 },
-    /// Password hashing capacity saturated (R6).
+    /// Password hashing capacity saturated (R6), or a lock wait timed out (Feature 004 R21).
     #[error("busy")]
     Busy { retry_after_secs: u64 },
     #[error("payload too large")]
@@ -67,10 +67,19 @@ pub struct Problem {
 
 impl ApiError {
     /// `context` is a fixed, reviewed description of the failed operation (never user input).
+    ///
+    /// A lock wait that passed `lock_timeout` anywhere in the cause chain is [`ApiError::Busy`]
+    /// instead (Feature 004 R21): the request changed nothing and can be retried.
     pub fn internal(
         context: &'static str,
         err: impl std::error::Error + Send + Sync + 'static,
     ) -> Self {
+        if lock_timed_out(&err) {
+            tracing::warn!(context, "lock wait timed out");
+            return Self::Busy {
+                retry_after_secs: crate::core::db::LOCK_RETRY_AFTER_SECS,
+            };
+        }
         Self::Internal {
             context,
             source: Box::new(err),
@@ -181,6 +190,19 @@ impl IntoResponse for ApiError {
         }
         res
     }
+}
+
+fn lock_timed_out(err: &(dyn std::error::Error + 'static)) -> bool {
+    let mut cause = Some(err);
+    while let Some(e) = cause {
+        if e.downcast_ref::<sqlx::Error>()
+            .is_some_and(crate::core::db::is_lock_timeout)
+        {
+            return true;
+        }
+        cause = e.source();
+    }
+    false
 }
 
 pub async fn not_found() -> ApiError {

@@ -151,7 +151,7 @@
             }
           },
           "503": {
-            "description": "Hashing capacity saturated; see Retry-After",
+            "description": "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -242,6 +242,16 @@
           },
           "429": {
             "description": "Rate limited; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy: a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -379,7 +389,7 @@
             }
           },
           "503": {
-            "description": "Hashing capacity saturated; see Retry-After",
+            "description": "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -433,6 +443,16 @@
           },
           "403": {
             "description": "CSRF or Origin check failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy: a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -639,7 +659,7 @@
             }
           },
           "503": {
-            "description": "Hashing capacity saturated; see Retry-After",
+            "description": "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -885,7 +905,7 @@
             }
           },
           "503": {
-            "description": "Hashing capacity saturated; see Retry-After",
+            "description": "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -955,7 +975,7 @@
             }
           },
           "503": {
-            "description": "Hashing capacity saturated; see Retry-After",
+            "description": "Busy: hashing capacity saturated or a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1165,6 +1185,16 @@
               }
             }
           },
+          "503": {
+            "description": "Busy: a lock wait timed out; see Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -1229,6 +1259,16 @@
           },
           "404": {
             "description": "No such live session",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy: a lock wait timed out; see Retry-After",
             "content": {
               "application/problem+json": {
                 "schema": {

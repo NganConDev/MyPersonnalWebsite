@@ -296,7 +296,7 @@ async fn apply_reset(
     mode: ResetMode,
     new_hash: Option<&str>,
 ) -> Result<Option<u64>, sqlx::Error> {
-    let mut tx = lock::begin(pool).await?;
+    let mut tx = lock::begin(pool, lock::WAIT).await?;
     let Some(owner_id) = sqlx::query_scalar!("SELECT id FROM owner FOR UPDATE")
         .fetch_optional(&mut *tx)
         .await?
